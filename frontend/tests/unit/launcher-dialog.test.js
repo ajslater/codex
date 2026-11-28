@@ -12,6 +12,7 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, test, vi } from "vitest";
 
 import { HTTP } from "@/api/v4/base";
+import TAGGING_ESTIMATE from "@/choices/tagging-estimate.json";
 import OnlineTagLauncherDialog from "@/components/online-tag/launcher-dialog.vue";
 import vuetify from "@/plugins/vuetify";
 import { useAdminStore } from "@/stores/admin";
@@ -614,14 +615,16 @@ describe("OnlineTagLauncherDialog", () => {
       wrapper.vm.activeTab = "search";
       wrapper.vm.sources = ["metron", "comicvine"];
       await wrapper.vm.$nextTick();
-      // First-match-wins bills the costliest source: max(metron 2,
-      // comicvine balanced 7) = 7 calls/comic x 10 comics.
-      expect(wrapper.vm.totalCalls).toBe(70);
+      // comicbox prices each source; the dialog only combines the prices.
+      const { metron, comicvine } = TAGGING_ESTIMATE.requestsPerComic;
+      const perComic = [metron.balanced, comicvine.balanced];
+      // First-match-wins bills the costliest source, x 10 comics.
+      expect(wrapper.vm.totalCalls).toBe(Math.max(...perComic) * 10);
 
       wrapper.vm.mergeAllSources = true;
       await wrapper.vm.$nextTick();
-      // Merge sums per-source calls: (metron 2 + comicvine 7) x 10 comics.
-      expect(wrapper.vm.totalCalls).toBe(90);
+      // Merge sums per-source calls, x 10 comics.
+      expect(wrapper.vm.totalCalls).toBe((perComic[0] + perComic[1]) * 10);
     });
   });
 

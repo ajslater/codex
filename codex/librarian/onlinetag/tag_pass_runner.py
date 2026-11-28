@@ -188,10 +188,11 @@ class TagPassRunner:
         Take each lookup's result as it comes, as one pass does.
 
         A Pause stops the pass only after the result in hand is kept. It
-        asks comicbox to stop, and a lookup already under way runs to its
-        end, outside a retry wait, and reports its comic written. Dropping
-        that result would leave the comic matched in the table and out of
-        the resume set, but never written.
+        asks comicbox to stop, which ends a lookup under way at its next
+        wait or request and returns it cancelled. One already past its last
+        request still finishes and reports its comic written. Dropping that
+        result would leave the comic matched in the table and out of the
+        resume set, but never written.
         """
         for result in results:
             if result.cancelled:

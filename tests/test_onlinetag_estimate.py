@@ -16,15 +16,17 @@ from codex.librarian.onlinetag.estimate import (
     source_rate_per_minute,
 )
 
-_METRON_SECONDS: Final = 60.0
 _METRON_RATE: Final = 20
+_COMICS: Final = 10
+# comicbox prices a comic; codex only paces that price.
+_METRON_SECONDS: Final = 60.0 * _COMICS * requests_per_comic("metron") / _METRON_RATE
 _COMICVINE_RATE: Final = 3
 _VERSEDB_RATE: Final = 5
 
 
 def test_estimate_seconds_delegates_to_comicbox() -> None:
-    """Metron: 10 comics x 2 requests / 20 per-minute = 60s."""
-    assert estimate_seconds(10, ("metron",)) == _METRON_SECONDS
+    """Metron costs comicbox's requests per comic, paced at its own rate."""
+    assert estimate_seconds(_COMICS, ("metron",)) == _METRON_SECONDS
 
 
 def test_estimate_seconds_passes_merge_flag() -> None:
@@ -58,7 +60,7 @@ def test_effort_is_the_axis_that_moves_the_estimate() -> None:
 def test_metron_ignores_effort() -> None:
     """Metron has no per-candidate fan-out for effort to bound."""
     for effort in ("minimal", "balanced", "thorough"):
-        assert estimate_seconds(10, ("metron",), effort=effort) == _METRON_SECONDS
+        assert estimate_seconds(_COMICS, ("metron",), effort=effort) == _METRON_SECONDS
 
 
 def test_versedb_is_priced_at_comicbox_s_number() -> None:
