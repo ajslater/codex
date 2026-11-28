@@ -231,11 +231,13 @@ def _release_online_connections() -> None:
     connection, and since comicbox 5.5.0 its response cache's sqlite
     handle too. comicbox 5.2.1 extends the same release to Comic Vine —
     its pooled sockets, its response cache's sqlite handle and its
-    rate-limit buckets (``OnlineSession.close`` is these same calls). No object in codex owns all of them — the prompt applier
-    and the explicit-id fetch each build their own — so release
-    process-wide at the end of each task. Nothing a run has spent is
-    forgotten: Comic Vine's hourly budget lives in the bucket file, not
-    the bucket object.
+    rate-limit buckets (``OnlineSession.close`` is these same calls). No
+    object in codex owns all of them — the prompt applier and the
+    explicit-id fetch each build their own — so release process-wide at
+    the end of each task. Comic Vine's hourly budget is not forgotten: it
+    lives in the bucket file, not the bucket object. Metron's daily-quota
+    figure is, since comicbox 5.8.0: the next run's first response reports
+    it afresh, so a day spent once does not refuse every later run.
 
     Every online path in codex runs on the one ``OnlineTagThread``, so
     this never interrupts another run, and both call sites sit between

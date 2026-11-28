@@ -474,6 +474,9 @@ class PromptApplier:
             action=cast("Literal['choose', 'skip', 'manual']", action),
             payload=payload,
             chosen_volume_id=chosen_volume_id,
+            # A manual id names one issue, so comicbox answers only the
+            # file it is given for: the path the replay tags below.
+            path=Path(path_str) if action == "manual" else None,
         )
         try:
             tags = self._first_tags(session, Path(path_str))

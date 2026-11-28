@@ -6,6 +6,25 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.8.3
+
+### ♻️ Changed
+
+- Issue `1/2` or `½` is issue 0.5, not 1, and sorts there.
+- Tagging refuses a read-only comic file instead of rewriting it, and keeps the
+  other lines of its notes.
+
+### 🐛 Fixed
+
+- Tagging no longer relabels or drops MetronInfo tag ids.
+- Names differing only by case, such as `Stan Lee` and `STAN LEE`, keep both's
+  roles and ids.
+- A Comic Vine outage reports a failed search, not no match.
+
+### 🧑‍💻 Developer
+
+- Require comicbox 5.8.0.
+
 ## v2.8.2
 
 ### 🐛 Fixed

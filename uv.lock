@@ -703,7 +703,7 @@ wheels = [
 
 [[package]]
 name = "codex"
-version = "2.8.2"
+version = "2.8.3"
 source = { editable = "." }
 dependencies = [
     { name = "adrf" },
@@ -789,7 +789,7 @@ requires-dist = [
     { name = "asgiref", specifier = "~=3.12" },
     { name = "bidict", specifier = "~=0.23" },
     { name = "channels", specifier = "~=4.2" },
-    { name = "comicbox", extras = ["pdf"], specifier = "~=5.7.1" },
+    { name = "comicbox", extras = ["pdf"], specifier = "~=5.8.0" },
     { name = "cryptography", specifier = ">=48.0.0" },
     { name = "dateparser", specifier = "~=1.2" },
     { name = "django", specifier = "~=6.0" },
@@ -870,7 +870,7 @@ wheels = [
 
 [[package]]
 name = "comicbox"
-version = "5.7.1"
+version = "5.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bidict" },
@@ -904,9 +904,9 @@ dependencies = [
     { name = "xmltodict" },
     { name = "zipremove" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/bf/af/7c797aeeb1c7dba5c2b7ec675570c20b777c5e04745f4aec91cb8e239ab6/comicbox-5.7.1.tar.gz", hash = "sha256:8038fecdc2384d954c03a4f50d9693e625296c9845dae814e45d3de2a05a707f", size = 1745821, upload-time = "2026-11-25T19:26:55.727Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/79/d3/1bb20038ef536570cb887acf20a5b6b734c07101523255ba44dc87fde1e8/comicbox-5.8.0.tar.gz", hash = "sha256:ceafada8f97683fb51c450818ab0b6a03e6a987bbfafb2f6a6b4bd2827c0f0c7", size = 1854493, upload-time = "2026-11-28T19:15:45.585Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/69/32/5a1ba1dd3ee0b38cc4160494e898e43f24b2838a18afeee4898230b1a982/comicbox-5.7.1-py3-none-any.whl", hash = "sha256:96c70a0cfbea6141123e4aad75671775206e4bcfa43be63ab7714ddd54faffa3", size = 683316, upload-time = "2026-11-25T19:26:54.018Z" },
+    { url = "https://files.pythonhosted.org/packages/b6/88/cb3ee09cb250527fbd7cc6db2eaf99af66aea6dc2b3c16084394a16d9203/comicbox-5.8.0-py3-none-any.whl", hash = "sha256:0335cd7f08fb1bd7e664284f766060270a46811e9c3c1b3ca941e36e2fd3bdb9", size = 712088, upload-time = "2026-11-28T19:15:44.126Z" },
 ]
 
 [package.optional-dependencies]

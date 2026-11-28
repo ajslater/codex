@@ -134,6 +134,7 @@ class FakeSession:
     deferred: ClassVar[list] = []
     tag_results: ClassVar[list] = []
     preloaded: ClassVar[list] = []
+    preload_paths: ClassVar[list] = []
     last_kwargs: ClassVar[dict] = {}
     # Every session built, in order: a Merge all sources run builds one per
     # comic that has stored ids for some of its sources but not all.
@@ -181,9 +182,14 @@ class FakeSession:
         return list(FakeSession.deferred)
 
     def preload_resolution(
-        self, fingerprint, *, action, payload=None, chosen_volume_id=None
+        self, fingerprint, *, action, payload=None, chosen_volume_id=None, path=None
     ) -> None:
+        # comicbox's own contract: a manual answer names one file, and only it.
+        if (action == "manual") != (path is not None):
+            reason = f"preload_resolution: {action=} with {path=}"
+            raise ValueError(reason)
         FakeSession.preloaded.append((fingerprint, action, payload, chosen_volume_id))
+        FakeSession.preload_paths.append(path)
 
     def series_cache_snapshot(self) -> dict[tuple[str, str], int]:
         return dict(self.series_cache)
@@ -257,6 +263,7 @@ class OnlineTagSessionTestCase(TestCase):
         FakeSession.deferred = []
         FakeSession.tag_results = []
         FakeSession.preloaded = []
+        FakeSession.preload_paths = []
         FakeSession.last_kwargs = {}
         FakeSession.instances = []
         ComicboxTaggingDefaults.objects.update_or_create(

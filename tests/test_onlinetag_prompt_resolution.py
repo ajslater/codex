@@ -240,6 +240,29 @@ class OnlineTagPromptResolutionTests(OnlineTagSessionTestCase):
 
         assert FakeSession.last_kwargs["config"] is COMICBOX_ONLINE_CONFIG
 
+    def test_manual_replay_preloads_for_the_comic_it_tags(self) -> None:
+        """
+        A hand-entered id with no source replays for its one comic.
+
+        comicbox answers a manual preload only for the path it is given,
+        the same path the replay then tags.
+        """
+        comic = make_comic()
+        comic_path = Path(comic.path)
+        set_pending_prompts({"fp1": _prompt(comic)})
+        FakeSession.tag_results = [
+            SimpleNamespace(
+                path=comic_path, tags={"series": "X"}, error=None, matched=True
+            )
+        ]
+
+        with patch(APPLY_SESSION_TARGET, FakeSession):
+            self.manager.resolve_prompt("fp1", "manual", "4000", None)
+
+        assert FakeSession.preloaded == [("fp1", "manual", "4000", None)]
+        assert FakeSession.preload_paths == [comic_path]
+        assert len(self.write_tasks()) == 1
+
     def test_resolve_skip_drops_prompt_without_writing(self) -> None:
         set_pending_prompts(
             {"fp1": {"fingerprint": "fp1", "pk": 1, "path": "/c/1.cbz", "source": "x"}}
