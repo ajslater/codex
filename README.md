@@ -1075,9 +1075,11 @@ URL then returns 404.
     - [Chunky Comic Reader](https://apps.apple.com/us/app/chunky-comic-reader/id663567628)
     - [Gutter](https://apps.apple.com/us/app/gutter-comic-reader/id6831270255)
     - [Yomu](https://apps.apple.com/app/yomu/id6760745234)
+    - [TapTap](https://apps.apple.com/app/id6816148181)
 - Android
     - [Moon+](https://play.google.com/store/apps/details?id=com.flyersoft.moonreader)
     - [Librera](https://play.google.com/store/apps/details?id=com.foobnix.pdf.reader)
+    - [TapTap](https://play.google.com/store/apps/details?id=kr.nion.taptap)
 
 Kybook 3 does not seem to support http basic authentication, so Codex users are
 not supported.
