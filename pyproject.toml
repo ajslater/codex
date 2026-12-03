@@ -96,7 +96,7 @@ lint = [
   "pathspec~=1.1.0",
   "radon~=6.0",
   "ruff~=0.17",
-  "ty~=0.0.18",
+  "ty~=1.0",
   "vulture~=2.3",
 ]
 test = [

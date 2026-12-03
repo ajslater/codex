@@ -54,17 +54,22 @@ fix-complexity:
 ## @category Fix
 fix:: fix-python
 
-.PHONY: typecheck
-## Static typecheck
-## @category Lint
-typecheck:
-	uv run --group lint --group test --group build basedpyright .
-
 .PHONY: ty
 ## Static typecheck with ty
 ## @category Lint
 ty:
 	uv run --group lint --group test --group build ty check .
+
+.PHONY: typecheck
+## Static typecheck
+## @category Lint
+typecheck: ty
+
+.PHONY: pyright
+## Static typecheck with basedpyright
+## @category Lint
+pyright:
+	uv run --group lint --group test --group build basedpyright .
 
 .PHONY: vulture
 ## Lint dead code with vulture
