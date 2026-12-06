@@ -620,7 +620,7 @@ class TestImporterRevival(_DeleteTestBase):
 
         ``publish_revival`` also drops the zero-byte cover sentinel that
         a render failing while the file was missing left behind, which
-        would otherwise leave the comic permanently blank, and clears
+        would otherwise leave the comic blank for a day, and clears
         the row out of the admin panel.
         """
         comic = self._create_comic(_GONE)

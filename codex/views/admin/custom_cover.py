@@ -8,6 +8,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from comicbox.images import register_codecs
 from django.db import transaction
 from loguru import logger
 from PIL import Image, UnidentifiedImageError
@@ -34,7 +35,7 @@ from codex.views.admin.json_api import AdminJsonApiMixin
 if TYPE_CHECKING:
     from django.db.models import Model
 
-_ALLOWED_EXTS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"})
+_ALLOWED_EXTS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".jxl"})
 _MODEL_BY_COLLECTION: dict[str, type[Model]] = {
     collection: model for model, collection in CLASS_CUSTOM_COVER_COLLECTION_MAP.items()
 }
@@ -78,6 +79,7 @@ def _validate_image(upload, ext: str) -> None:
         raise ValidationError(msg)
     head = upload.read()
     upload.seek(0)
+    register_codecs()
     try:
         with Image.open(BytesIO(head)) as img:
             img.verify()

@@ -138,7 +138,8 @@ ENV PATH="/opt/codex/bin:${PATH}"
 # Fail the build, not the container start, on a broken venv. comicbox's
 # doctor proves unrar extracts a RAR member, pymupdf-lite loads and every pin
 # is satisfied; HOME keeps the config dir it creates out of the image.
-RUN python -B -c "import django, cryptography, granian, rapidfuzz" \
+# pillow_jxl is the JPEG XL decoder cover thumbnails need.
+RUN python -B -c "import django, cryptography, granian, pillow_jxl, rapidfuzz" \
     && HOME=/tmp comicbox doctor -q
 
 VOLUME /comics
