@@ -40,7 +40,7 @@ def annotate_collection_list(qs: QuerySet) -> QuerySet:
     return (
         qs.only(*only)
         .distinct()
-        .group_by(*only)  # pyright: ignore[reportAttributeAccessIssue]
+        .group_by(*only)  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
         .annotate(ids=JsonGroupArray("id", distinct=True, order_by="id"))
         .values("ids", *only)
     )

@@ -2,20 +2,22 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from inspect import isclass
 from time import monotonic
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
+from django.db.models import Q
 from django.db.models.functions.datetime import Now
-from django.db.models.query import Q
-from django.utils.timezone import datetime, now, timedelta
+from django.utils.timezone import now
 
 from codex.librarian.notifier.tasks import LIBRARIAN_STATUS_TASK
 from codex.models.admin import LibrarianStatus
 
 if TYPE_CHECKING:
     from collections.abc import Collection
+    from datetime import datetime
     from multiprocessing import Queue
 
     from loguru._logger import Logger

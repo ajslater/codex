@@ -127,7 +127,7 @@ class SettingsBaseView(AuthFilterGenericAPIView, ABC):
             model.objects.filter(
                 session_id=session_key, user__isnull=True, **base_filter
             ).delete()
-            instance.session_id = session_key  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[invalid-assignment]
+            instance.session_id = session_key
             instance.save(update_fields=("session_id", "updated_at"))
         return instance
 

@@ -89,8 +89,7 @@ class ResilientFileBasedCache(FileBasedCache):
 # prompts, tag-write errors) lives here because the default cache is
 # ``cache.clear()``-ed broadly (import finish, Library/Group CRUD,
 # startup) and Django's file-based clear ignores key prefixes.
-# django-stubs omits CacheHandler's BaseConnectionHandler base.
-tagging_cache = ConnectionProxy(caches, "tagging")  # pyright: ignore[reportArgumentType], # ty: ignore[invalid-argument-type]
+tagging_cache = ConnectionProxy(caches, "tagging")
 # Reading-list previews waiting for Import; kept apart from the durable
 # tagging state so their cull never reaches it.
-reading_list_preview_cache = ConnectionProxy(caches, "readinglist_previews")  # pyright: ignore[reportArgumentType], # ty: ignore[invalid-argument-type]
+reading_list_preview_cache = ConnectionProxy(caches, "readinglist_previews")

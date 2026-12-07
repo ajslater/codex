@@ -54,9 +54,9 @@ def publish_revival(librarian_queue, comic_pks: Iterable[int]) -> None:
     pks = frozenset(comic_pks)
     if pks:
         # A cover that failed to render while the file was missing left
-        # a permanent zero-byte sentinel that ``_filter_pending_pks``
-        # treats as present and never retries, so the comic would come
-        # back with a permanently blank cover. Remove, then recreate.
+        # a zero-byte sentinel that ``_filter_pending_pks`` treats as
+        # done until it is a day old, so the comic would come back with
+        # a blank cover until then. Remove, then recreate.
         librarian_queue.put(CoverRemoveTask(pks, custom=False))
         librarian_queue.put(CoverCreateTask(tuple(pks), custom=False))
     cache.clear()

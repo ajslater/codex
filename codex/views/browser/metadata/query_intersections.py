@@ -1,6 +1,8 @@
 """Metadata query fk & m2m intersections."""
 
-from django.db.models import CharField, Count, F, ManyToManyField, Value
+from typing import cast
+
+from django.db.models import CharField, Count, F, ManyToManyField, Model, Value
 from django.db.models.query import QuerySet
 
 from codex.librarian.scribe.importer.const import COMIC_FK_FIELDS, COMIC_M2M_FIELDS
@@ -113,7 +115,8 @@ class MetadataQueryIntersectionsView(MetadataAnnotateView):
         field: ManyToManyField, comic_pks: QuerySet, num_comics: int
     ) -> QuerySet:
         """Build a through table queryst for a ManyToManyField."""
-        through = field.remote_field.through  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+        # Resolved to the through model once the app registry is ready.
+        through = cast("type[Model]", field.remote_field.through)
         rel_field_name = field.m2m_reverse_field_name()
         qs = through.objects.filter(comic_id__in=comic_pks)
         qs = qs.values(related_id=F(rel_field_name + "_id"))

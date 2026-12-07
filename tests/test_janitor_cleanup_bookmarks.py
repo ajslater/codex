@@ -13,6 +13,7 @@ rows that *do* have an owner.
 """
 
 import shutil
+from datetime import timedelta
 from multiprocessing import Event
 from threading import Lock
 from typing import Final, override
@@ -77,7 +78,7 @@ class CleanupOrphanBookmarksTests(TestCase):
         self.session = Session.objects.create(  # pyright: ignore[reportUninitializedInstanceVariable]
             session_key=_SESSION_KEY,
             session_data="",
-            expire_date=timezone.now() + timezone.timedelta(days=1),
+            expire_date=timezone.now() + timedelta(days=1),
         )
 
     def _seed(self) -> tuple[Bookmark, Bookmark, Bookmark]:

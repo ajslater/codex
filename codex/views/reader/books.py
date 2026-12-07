@@ -2,8 +2,8 @@
 
 from collections.abc import Callable
 
-from django.db.models import BooleanField, ExpressionWrapper, F
-from django.db.models.query import Q, QuerySet
+from django.db.models import BooleanField, ExpressionWrapper, F, Q
+from django.db.models.query import QuerySet
 from django.urls import reverse
 from rest_framework.exceptions import NotFound
 

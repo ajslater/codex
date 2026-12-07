@@ -7,13 +7,15 @@ page-cache key hashes the ``Vary`` header values — and could only be
 invalidated by clearing that whole cache. They now serve ``ETag`` /
 ``Last-Modified`` derived from the thumb's size and mtime instead, so a
 regenerated cover invalidates itself and a broad ``cache.clear()`` can no
-longer evict a cover.
+longer evict a cover. A failed cover's zero-byte marker answers 404 for a day,
+then the cover is queued again.
 """
 
 from __future__ import annotations
 
 import os
 import shutil
+import time
 from base64 import b64encode
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Final, override
@@ -23,7 +25,7 @@ from django.contrib.auth.models import Group, User
 from django.core.cache import cache, caches
 from django.test import Client, TestCase
 
-from codex.librarian.covers.path import CoverPathMixin
+from codex.librarian.covers.path import FAILED_COVER_RETRY_SECONDS, CoverPathMixin
 from codex.librarian.covers.tasks import CoverCreateTask
 from codex.models import Comic, Imprint, Library, Publisher, Series, Volume
 from codex.models.auth import GroupAuth
@@ -218,6 +220,40 @@ class CoverViewTestCase(TestCase):
         assert response.status_code == HTTPStatus.NOT_FOUND
         assert response.headers["Cache-Control"] == "no-store"
         assert "ETag" not in response.headers
+
+    @staticmethod
+    def _enqueued_creates(mock_queue) -> list[CoverCreateTask]:
+        return [
+            task
+            for call in mock_queue.put.call_args_list
+            if isinstance(task := call.args[0], CoverCreateTask)
+        ]
+
+    @patch(_QUEUE_PATCH)
+    def test_fresh_failure_marker_is_not_retried(self, mock_queue) -> None:
+        """A cover that just failed answers 404 and queues no render."""
+        self._write_cover(b"")
+
+        response = self.client.get(self.url)
+
+        assert response.status_code == HTTPStatus.NOT_FOUND
+        assert not self._enqueued_creates(mock_queue)
+
+    @patch(_QUEUE_PATCH)
+    def test_stale_failure_marker_is_retried(self, mock_queue) -> None:
+        """A day-old failure is queued again, so a fix reaches old covers."""
+        self._write_cover(b"")
+        aged = time.time() - 2 * FAILED_COVER_RETRY_SECONDS
+        os.utime(self.cover_path, (aged, aged))
+
+        response = self.client.get(self.url)
+
+        assert response.status_code == HTTPStatus.ACCEPTED
+        assert response.headers["Retry-After"]
+        assert response.headers["Cache-Control"] == "no-store"
+        (task,) = self._enqueued_creates(mock_queue)
+        assert task.pks == (self.comic.pk,)
+        assert not task.custom
 
     @patch(_QUEUE_PATCH)
     def test_missing_cover_enqueues_and_accepts(self, mock_queue) -> None:

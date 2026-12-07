@@ -8,6 +8,7 @@ from typing import Final, override
 from unittest.mock import patch
 
 import pytest
+from comicbox.images import register_codecs
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
@@ -94,6 +95,29 @@ class AdminCustomCoverUploadTestCase(TestCase):
         # COVERS notification fans out to the WebSocket so connected
         # browsers refresh the changed card without a manual reload.
         _assert_covers_enqueued(mock_queue)
+
+    @patch(_QUEUE_PATCH)
+    def test_upload_jxl(self, mock_queue) -> None:  # noqa: ARG002
+        """A JPEG XL image is accepted and keeps its extension."""
+        register_codecs()
+        buf = io.BytesIO()
+        Image.new("RGB", (10, 10), (0, 0, 255)).save(buf, format="JXL")
+        upload = SimpleUploadedFile(
+            "cover.jxl", buf.getvalue(), content_type="image/jxl"
+        )
+
+        response = self.client.post(
+            "/api/v4/admin/custom-covers/upload",
+            data={
+                "collection": "publishers",
+                "pks": str(self.publisher.pk),
+                "image": upload,
+            },
+        )
+
+        assert response.status_code == HTTPStatus.CREATED
+        cover = CustomCover.objects.get(pk=_v4(response)["customCoverPk"])
+        assert cover.path.endswith(".jxl")
 
     @patch(_QUEUE_PATCH)
     def test_non_admin_forbidden(self, mock_queue) -> None:  # noqa: ARG002

@@ -127,7 +127,7 @@ class OPDS2ManifestMetadataView(OPDS2PublicationBaseView):
             .order_by("source_name", "key")
         )
         return ",".join(
-            f"{identifier.source_name}:{identifier.id_type}:{identifier.key}"  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+            f"{identifier.source_name}:{identifier.id_type}:{identifier.key}"
             for identifier in identifiers
         )
 

@@ -16,9 +16,10 @@ from io import BytesIO
 from pathlib import Path
 from queue import Empty
 from time import perf_counter
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, Final, override
 
 from comicbox.box import Comicbox
+from comicbox.images import register_codecs
 from humanize import naturaldelta
 from PIL import Image
 
@@ -38,6 +39,11 @@ _COVER_RATIO = 1.5372233400402415  # modal cover ratio
 THUMBNAIL_WIDTH = 165
 THUMBNAIL_HEIGHT = round(THUMBNAIL_WIDTH * _COVER_RATIO)
 _THUMBNAIL_SIZE = (THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT)
+# Modes that hold 16-bit greyscale: JPEG XL and PNG pages decode to I;16,
+# 16-bit PGM to I. Pillow narrows them to 8 bits by clipping, not scaling,
+# so their thumbnails came out nearly white.
+_SIXTEEN_BIT_GREY_MODES: Final = frozenset({"I", "I;16"})
+_SIXTEEN_TO_EIGHT_BIT: Final = 257  # 65535 / 255
 
 
 def _init_cover_worker() -> None:
@@ -75,6 +81,10 @@ def _save_cover_to_cache(cover_path_str: str, data: bytes) -> None:
     Empty ``data`` is the zero-byte ``tried-and-failed`` sentinel —
     creates an empty file so the cover endpoint can distinguish
     "not yet tried" (no file) from "tried and failed" (empty file).
+    The marker stands for ``FAILED_COVER_RETRY_SECONDS`` from its mtime
+    (see ``CoverPathMixin.is_cover_pending``), so a repeat failure
+    touches it to start that window again. A non-empty cover is never
+    replaced by a marker.
     """
     cover_path = Path(cover_path_str)
     cover_path.parent.mkdir(exist_ok=True, parents=True)
@@ -87,9 +97,19 @@ def _save_cover_to_cache(cover_path_str: str, data: bytes) -> None:
         except Exception:
             tmp_path.unlink(missing_ok=True)
             raise
-    elif not cover_path.exists():
-        # zero length file is code for missing.
-        cover_path.touch()
+        return
+    with contextlib.suppress(OSError):
+        if cover_path.stat().st_size:
+            return
+    # Creates the marker, or restarts the retry window of an old one.
+    cover_path.touch()
+
+
+def _to_eight_bit(img: Image.Image) -> Image.Image:
+    """Scale 16-bit greyscale to 8 bits, which Pillow's own narrowing clips."""
+    if img.mode not in _SIXTEEN_BIT_GREY_MODES:
+        return img
+    return img.point(lambda value: value / _SIXTEEN_TO_EIGHT_BIT).convert("L")
 
 
 def _render_cover_thumb(args: tuple) -> tuple[int, str, str | None]:
@@ -108,7 +128,8 @@ def _render_cover_thumb(args: tuple) -> tuple[int, str, str | None]:
     On failure, writes the zero-byte ``tried-and-failed`` sentinel
     via ``_save_cover_to_cache(path, b"")`` so the cover endpoint's
     polling loop can distinguish a missing file (not yet tried)
-    from an empty one (tried and failed).
+    from an empty one (tried and failed). The sentinel expires after
+    ``FAILED_COVER_RETRY_SECONDS``, and the next request retries.
     """
     pk, db_path, cover_path_str, custom = args
     try:
@@ -121,6 +142,9 @@ def _render_cover_thumb(args: tuple) -> tuple[int, str, str | None]:
         if not image_data:
             _save_cover_to_cache(cover_path_str, b"")
             return pk, cover_path_str, "empty cover"
+        # Pool workers and direct callers alike, so not only in the pool
+        # initializer. Cached: one import per process.
+        register_codecs()
         with BytesIO(image_data) as image_io, Image.open(image_io) as img:
             img.thumbnail(
                 _THUMBNAIL_SIZE,
@@ -128,7 +152,7 @@ def _render_cover_thumb(args: tuple) -> tuple[int, str, str | None]:
                 reducing_gap=3.0,
             )
             buf = BytesIO()
-            img.save(buf, "WEBP", method=6)
+            _to_eight_bit(img).save(buf, "WEBP", method=6)
         _save_cover_to_cache(cover_path_str, buf.getvalue())
     except Exception as exc:
         # Disk-write attempt for the failure marker — best-effort.
@@ -199,16 +223,18 @@ class CoverCreateThread(QueuedThread, CoverPathMixin, ABC):
 
     def _filter_pending_pks(self, pks: Collection[int], *, custom: bool) -> list[int]:
         """
-        Return only pks whose cover file isn't already on disk.
+        Return only pks whose cover still needs rendering.
 
-        Lifts the per-iteration ``cover_path.exists()`` stat into a
-        single up-front pass so the work loop only runs against pks
-        that genuinely need work — saves dispatch overhead on
-        repeated CoverCreateAllTask runs and gives the multiprocessing
-        path a tight set of work items.
+        Lifts the per-iteration stat into a single up-front pass so the
+        work loop only runs against pks that genuinely need work — saves
+        dispatch overhead on repeated CoverCreateAllTask runs and gives
+        the multiprocessing path a tight set of work items. A failure
+        marker past its retry window is pending again.
         """
         return [
-            pk for pk in pks if not self.get_cover_path(pk, custom=custom).is_file()
+            pk
+            for pk in pks
+            if self.is_cover_pending(self.get_cover_path(pk, custom=custom))
         ]
 
     @classmethod

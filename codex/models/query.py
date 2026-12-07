@@ -67,7 +67,7 @@ class GroupByQuery(Query):
             compiler = super().get_compiler(
                 using=using,
                 connection=connection,
-                elide_empty=elide_empty,  # pyright: ignore[reportCallIssue], # ty: ignore[unknown-argument]
+                elide_empty=elide_empty,
             )
 
         return compiler
@@ -91,13 +91,13 @@ class GroupByQuerySet(QuerySet):
 
     def group_by(self, *fields, model=None) -> Self:
         """Force group_by operator."""
-        obj = self._chain()  # pyright: ignore[reportAttributeAccessIssue]
+        obj = self._chain()  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
         obj.query.set_force_group_by(fields, model=model)
         return obj
 
     def demote_joins(self, tables) -> Self:
         """Force INNER JOINS."""
-        obj = self._chain()  # pyright: ignore[reportAttributeAccessIssue]
+        obj = self._chain()  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
         if valid_tables := tables & set(obj.query.alias_map):
             obj.query.demote_joins(valid_tables)
         return obj

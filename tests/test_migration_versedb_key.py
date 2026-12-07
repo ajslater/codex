@@ -25,7 +25,7 @@ def _migrate(target):
 
 def _columns() -> set[str]:
     with connection.cursor() as cursor:
-        description = connection.introspection.get_table_description(cursor, _TABLE)
+        description = connection.introspection.get_table_description(cursor, _TABLE)  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
     return {column.name for column in description}
 
 

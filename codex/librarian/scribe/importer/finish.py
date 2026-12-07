@@ -154,8 +154,9 @@ class FinishImporter(InitImporter):
         ``_log_finish`` already sends: ``publish_revival`` also drops the
         zero-byte cover sentinel a render that failed while the file was
         missing left behind, which would otherwise leave a revived comic
-        permanently blank. The duplicate ``LIBRARY_CHANGED_TASK`` it
-        sends costs nothing -- the notifier dedupes on message text.
+        blank until the sentinel is old enough to retry. The duplicate
+        ``LIBRARY_CHANGED_TASK`` it sends costs nothing -- the notifier
+        dedupes on message text.
         """
         counts = self.counts
         if self.revived_comic_pks or counts.folders_revived:
