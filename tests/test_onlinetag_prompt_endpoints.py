@@ -1,6 +1,8 @@
 """Integration tests for the session-agnostic online-tag prompt endpoints."""
 
+import os
 import shutil
+import time
 from datetime import timedelta
 from http import HTTPStatus
 from typing import Final, override
@@ -12,7 +14,7 @@ from django.db import connection
 from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
 
-from codex.librarian.covers.path import CoverPathMixin
+from codex.librarian.covers.path import FAILED_COVER_RETRY_SECONDS, CoverPathMixin
 from codex.librarian.onlinetag.session_cache import (
     get_pending_prompts,
     set_pending_prompts,
@@ -217,6 +219,19 @@ class TagPromptsFileCoverTestCase(TestCase):
 
         assert file_cover
         assert file_cover["status"] == "failed"
+
+    def test_pending_on_a_stale_zero_byte_marker(self) -> None:
+        # The cover view retries a marker past its window, so the dialog
+        # probes it as pending rather than giving up.
+        self._write_cover(b"")
+        cover_path = CoverPathMixin.get_cover_path(self.comic.pk, custom=False)
+        aged = time.time() - 2 * FAILED_COVER_RETRY_SECONDS
+        os.utime(cover_path, (aged, aged))
+
+        file_cover = self._file_cover()
+
+        assert file_cover
+        assert file_cover["status"] == "pending"
 
     def test_none_when_the_comic_is_gone(self) -> None:
         gone_pk = max(comic.pk for comic in self.comics) + 1000

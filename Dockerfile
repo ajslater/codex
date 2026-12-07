@@ -40,6 +40,14 @@ RUN pip3 install --no-cache --upgrade pip
 FROM oven/bun:latest AS bun-source
 FROM builder-base AS codex-ci
 
+# Rust for sdists built with maturin. Without it each such build downloads its
+# own toolchain into one shared directory, and two at once collide.
+COPY --from=rust:slim /usr/local/cargo /usr/local/cargo
+COPY --from=rust:slim /usr/local/rustup /usr/local/rustup
+ENV CARGO_HOME=/usr/local/cargo \
+    RUSTUP_HOME=/usr/local/rustup \
+    PATH=/usr/local/cargo/bin:$PATH
+
 COPY --from=bun-source /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=bun-source /usr/local/bin/bunx /usr/local/bin/bunx
 
@@ -138,7 +146,8 @@ ENV PATH="/opt/codex/bin:${PATH}"
 # Fail the build, not the container start, on a broken venv. comicbox's
 # doctor proves unrar extracts a RAR member, pymupdf-lite loads and every pin
 # is satisfied; HOME keeps the config dir it creates out of the image.
-RUN python -B -c "import django, cryptography, granian, rapidfuzz" \
+# pillow_jxl is the JPEG XL decoder cover thumbnails need.
+RUN python -B -c "import django, cryptography, granian, pillow_jxl, rapidfuzz" \
     && HOME=/tmp comicbox doctor -q
 
 VOLUME /comics

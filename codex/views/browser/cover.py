@@ -13,7 +13,8 @@ Accepted with ``Retry-After`` so the client has something to render while
 the cover thread produces the real bytes. When a cover can't be produced
 (or doesn't exist) we respond 404 with an empty body — the web client
 falls back to its ``lazy-src`` SVG and OPDS clients use their own default
-rendering.
+rendering. A failed cover is tried again once its zero-byte marker is a
+day old (``CoverPathMixin.is_cover_pending``).
 
 These endpoints deliberately carry no ``cache_page``. The thumb is already
 a file on disk, so a server-side copy of the response body only duplicated
@@ -175,8 +176,9 @@ class _CoverBaseView(AuthFilterAPIView):
             if validators:
                 cls._add_cover_headers(response, validators, custom=custom)
             return response
-        if cover_bytes == b"":
-            # Zero-byte marker = the cover thread already tried and failed.
+        if cover_bytes == b"" and not CoverPathMixin.is_cover_pending(cover_path):
+            # A fresh zero-byte marker = the cover thread already tried and
+            # failed. A stale one falls through and is tried again.
             return cls._missing_cover_response()
 
         # Defer creation to the cover thread; respond 202 so the web client

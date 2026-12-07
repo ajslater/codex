@@ -1,9 +1,16 @@
 """Cover Path functions."""
 
 from pathlib import Path
+from stat import S_ISREG
+from time import time
+from typing import Final
 
 from codex.models import Comic, CustomCover
 from codex.settings import ROOT_CACHE_PATH
+
+# How long a failed render's zero-byte marker stands before the cover is
+# tried again, so a fix such as a newly installed codec reaches it unaided.
+FAILED_COVER_RETRY_SECONDS: Final = 24 * 60 * 60
 
 
 class CoverPathMixin:
@@ -46,6 +53,25 @@ class CoverPathMixin:
         cover_path = cls._hex_path(pk)
         root = cls.get_cover_root(custom=custom)
         return root / cover_path.with_suffix(".webp")
+
+    @staticmethod
+    def is_cover_pending(cover_path: Path) -> bool:
+        """
+        Return whether a cover still needs rendering.
+
+        Pending is no regular file at the path (missing or unreadable, as
+        ``Path.is_file()`` sees it), or a zero-byte failure marker older than
+        ``FAILED_COVER_RETRY_SECONDS``. A fresh marker is done: the cover
+        thread tried and failed. The cover thread and the cover endpoint
+        both decide with this, so they never disagree about a retry.
+        """
+        try:
+            stat = cover_path.stat()
+        except OSError:
+            return True
+        if not S_ISREG(stat.st_mode):
+            return True
+        return not stat.st_size and time() - stat.st_mtime > FAILED_COVER_RETRY_SECONDS
 
     @classmethod
     def get_cover_paths(cls, pks, *, custom: bool) -> set:

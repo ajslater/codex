@@ -6,6 +6,16 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.8.4
+
+### 🐛 Fixed
+
+- Comics with JPEG XL pages get covers, and failed covers retry after a day.
+
+### 🧑‍💻 Developer
+
+- Require comicbox 5.9.1 with its `jxl` extra.
+
 ## v2.8.3
 
 ### ♻️ Changed
