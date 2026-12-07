@@ -37,7 +37,7 @@
     "@unhead/bundler": "^3.5.5",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/test-utils": "^2.6.0",
-    "@vue/typescript-plugin": "^3.4.0",
+    "@vue/typescript-plugin": "^3.4.1",
     "happy-dom": "^21.0.4",
     "rollup-plugin-visualizer": "^7.3.0",
     "sass": "^1.108.2",
