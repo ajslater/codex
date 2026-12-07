@@ -14,7 +14,7 @@ border-radius: 128px;
 
 ### 🧑‍💻 Developer
 
-- Require comicbox 5.8.1 with its `jxl` extra.
+- Require comicbox 5.9.0 with its `jxl` extra.
 
 ## v2.8.3
 
