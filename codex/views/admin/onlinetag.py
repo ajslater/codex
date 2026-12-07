@@ -344,7 +344,7 @@ class _FileCoverStatus(StrEnum):
     (``frontend/src/components/online-tag/file-cover-thumb.vue``). Mirrors how
     ``CoverView`` answers the same thumb: a present file is served, a missing
     one is queued with a 202, and a zero-byte one is the cover thread's
-    failure marker and a 404.
+    failure marker and a 404 until it is old enough to retry.
     """
 
     READY = "ready"
@@ -354,11 +354,16 @@ class _FileCoverStatus(StrEnum):
 
 def _file_cover_status(pk: int) -> _FileCoverStatus:
     """Classify the comic's thumb without reading it."""
+    cover_path = CoverPathMixin.get_cover_path(pk, custom=False)
     try:
-        size = CoverPathMixin.get_cover_path(pk, custom=False).stat().st_size
+        size = cover_path.stat().st_size
     except OSError:
         return _FileCoverStatus.PENDING
-    return _FileCoverStatus.READY if size else _FileCoverStatus.FAILED
+    if size:
+        return _FileCoverStatus.READY
+    if CoverPathMixin.is_cover_pending(cover_path):
+        return _FileCoverStatus.PENDING
+    return _FileCoverStatus.FAILED
 
 
 def _prompt_pk(prompt: Mapping[str, Any]) -> int | None:

@@ -64,7 +64,7 @@ def is_ignored_path(path: Path | str, root: Path | str | None = None) -> bool:
     return any(is_ignored_basename(part) for part in rel.parts)
 
 
-_IMAGE_REGEX = r"\.(jpe?g|webp|png|gif|bmp)"
+_IMAGE_REGEX = r"\.(jpe?g|webp|png|gif|bmp|jxl)"
 _IMAGE_MATCHER: re.Pattern = re.compile(_IMAGE_REGEX, re.IGNORECASE)
 
 #: Every comic archive suffix, lowercase with its dot, derived from
