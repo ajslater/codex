@@ -105,7 +105,7 @@ class MenuTickTests(ReadingListFixture):
         """The librarian could otherwise read the list before the item exists."""
         publisher = self.comics[0].publisher_id
         with patch.object(live, "LIVE_INLINE_LIMIT", 2), patch(_QUEUE) as queue:
-            with self.captureOnCommitCallbacks() as callbacks:  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+            with self.captureOnCommitCallbacks() as callbacks:
                 assert self._patch({"add": {"publishers": [publisher]}})["queued"]
                 queue.put.assert_not_called()
             assert len(callbacks) == 1
@@ -121,7 +121,7 @@ class MenuTickTests(ReadingListFixture):
         with (
             patch.object(live, "LIVE_INLINE_LIMIT", 2),
             patch(_QUEUE),
-            self.captureOnCommitCallbacks(),  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+            self.captureOnCommitCallbacks(),
         ):
             data = self._patch(
                 {"add": {"publishers": [publisher], "comics": [comic.pk]}}

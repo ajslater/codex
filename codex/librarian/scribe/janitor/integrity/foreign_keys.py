@@ -16,7 +16,7 @@ from codex.models.util import get_sort_name
 
 if TYPE_CHECKING:
     from django.db.models.fields.reverse_related import ManyToManyRel
-    from django.db.models.manager import BaseManager
+    from django.db.models.query import QuerySet
 
     from codex.models.comic import Comic
 
@@ -116,7 +116,7 @@ def _mark_comics_for_update(fix_comic_pks, log, apps_registry=None) -> None:
     # A comic kept for its retention window must not have its mtime
     # faked or its ``updated_at`` bumped: both lie to the poller about a
     # row whose file is not on disk to be re-read.
-    outdated_comics: BaseManager[Comic] = comic_model.objects.filter(
+    outdated_comics: QuerySet[Comic] = comic_model.objects.filter(
         pk__in=fix_comic_pks, **_live_only(comic_model)
     ).only("stat", "updated_at")
     if not outdated_comics:

@@ -9,7 +9,7 @@ therefore goes through the unfiltered admin API rather than a browse.
 """
 
 import shutil
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Final, override
 
 from django.contrib.auth.models import User
@@ -122,7 +122,7 @@ class AdminPendingDeletesTestCase(TestCase):
         assert row["collection"] == "comics"
         assert row["path"] == str(comic.path)
         # Computed server-side so one definition of the window exists.
-        reap_after = timezone.datetime.fromisoformat(row["reapAfter"])
+        reap_after = datetime.fromisoformat(row["reapAfter"])
         assert reap_after - when == PENDING_DELETE_WINDOW
 
     def test_comics_and_folders_share_one_list(self) -> None:

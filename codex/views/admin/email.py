@@ -123,9 +123,7 @@ class AdminEmailTestSendView(AdminAPIView):
             to=[recipient],
         )
         try:
-            # django-types declares __exit__ params non-optional, breaking
-            # the context-manager protocol only in the stubs.
-            with DBEmailBackend(**conn_kwargs) as connection:  # ty: ignore[invalid-context-manager]
+            with DBEmailBackend(**conn_kwargs) as connection:
                 sent = connection.send_messages([message])
         except Exception as exc:
             logger.warning("Codex Email test send failed: {exc}", exc=exc)

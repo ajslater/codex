@@ -192,7 +192,7 @@ class BrowserAnnotateOrderView(BrowserOrderByView, SharedAnnotationsMixin):
 
         return Right(
             path_rel,
-            StrIndex(  # pyright: ignore[reportArgumentType],# ty: ignore[invalid-argument-type]
+            StrIndex(
                 Reverse(F(path_rel)),
                 Value(sep),
             )

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from time import monotonic
 from typing import TYPE_CHECKING, Any
 
-from django.utils.timezone import now, timedelta
+from django.utils.timezone import now
 
 from codex.librarian.onlinetag.estimate import estimate_seconds
 from codex.librarian.onlinetag.status import OnlineLookupStatus

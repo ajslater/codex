@@ -54,13 +54,13 @@ def _without_bookmark_constraints():
     constraints = tuple(Bookmark._meta.constraints)
     with connection.schema_editor(atomic=False) as editor:
         for constraint in constraints:
-            editor.remove_constraint(Bookmark, constraint)
+            editor.remove_constraint(Bookmark, constraint)  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
     try:
         yield
     finally:
         with connection.schema_editor(atomic=False) as editor:
             for constraint in constraints:
-                editor.add_constraint(Bookmark, constraint)
+                editor.add_constraint(Bookmark, constraint)  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
 
 
 def _age(bookmark: Bookmark, minutes: int) -> None:

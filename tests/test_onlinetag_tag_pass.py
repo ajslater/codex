@@ -6,13 +6,14 @@ comic factory live in ``tests.onlinetag_session_fakes``.
 """
 
 import shutil
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import override
 
 import pytest
 from django.test import TestCase
-from django.utils.timezone import now, timedelta
+from django.utils.timezone import now
 from loguru import logger
 
 from codex.models import Identifier, IdentifierSource
