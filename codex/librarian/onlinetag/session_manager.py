@@ -21,6 +21,7 @@ from __future__ import annotations
 import sys
 import threading
 from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 from time import monotonic
 from typing import TYPE_CHECKING, Any, Final
@@ -47,7 +48,7 @@ from comicbox.online_session import (
     OnlineSession,
     Prompts,
 )
-from django.utils.timezone import now, timedelta
+from django.utils.timezone import now
 from humanize import naturaldelta
 
 from codex.librarian.notifier.tasks import (

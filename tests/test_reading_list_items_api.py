@@ -148,7 +148,7 @@ class AddTests(ItemsFixture):
         with (
             patch.object(live, "LIVE_INLINE_LIMIT", 2),
             patch("codex.views.readinglists.items.LIBRARIAN_QUEUE") as queue,
-            self.captureOnCommitCallbacks(execute=True),  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+            self.captureOnCommitCallbacks(execute=True),
         ):
             response = self.patch_items(
                 self.mine, {"add": {"series": [self.series.pk]}}

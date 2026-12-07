@@ -26,4 +26,4 @@ class CardSourcesTests(ReadingListFixture):
         attach_list_sources(lists)
         (row,) = lists
         # The comma may wrap; a source and its attribution stay together.
-        assert row.list_sources == "Tags, Upload\u00a0·\u00a0CBRO"  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+        assert row.list_sources == "Tags, Upload\u00a0·\u00a0CBRO"

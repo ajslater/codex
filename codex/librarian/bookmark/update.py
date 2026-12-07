@@ -4,8 +4,8 @@ from collections.abc import Collection, Iterable
 from datetime import datetime
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.db.models.expressions import F
-from django.db.models.query import Q
 from django.utils import timezone as django_timezone
 
 from codex.choices.notifications import Notifications

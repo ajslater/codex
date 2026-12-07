@@ -20,9 +20,7 @@ from typing import Final, NamedTuple
 from comicbox.config import get_config
 from comicbox.config.settings import ComicboxSettings
 from comicbox.formats.comicbox.schema.yaml import ComicboxYamlSubSchema
-from django.utils.csp import (  # pyright: ignore[reportMissingImports], # ty: ignore[import-not-found]
-    CSP,
-)
+from django.utils.csp import CSP
 from loguru import logger
 
 from codex.choices.limits import PASSWORD_MIN_LENGTH

@@ -15,7 +15,7 @@ class HrefData:
     """Data for creating hrefs."""
 
     kwargs: Mapping[str, str | Sequence[int] | int] | None = None
-    query_params: Mapping[str, str | int | Mapping] | None = None
+    query_params: Mapping[str, str | int | Sequence | Mapping] | None = None
     inherit_query_params: bool = False
     url_name: str | None = None
     min_page: int | None = None

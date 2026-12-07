@@ -93,7 +93,8 @@ IDENTIFIER_SOURCES = _vuetify_choices(
 # The TextChoices labels supply the UI titles (ARC -> "Arc", ISSUE ->
 # "Issue", ROLE -> "Role", CREATOR -> "Creator", ...).
 IDENTIFIER_TYPES = _vuetify_choices(
-    (id_type.label, to_comicbox_id_type(id_type.value)) for id_type in IdentifierType
+    (str(id_type.label), to_comicbox_id_type(id_type.value))
+    for id_type in IdentifierType
 )
 
 # What the metadata endpoint calls each type, keyed by what the editor

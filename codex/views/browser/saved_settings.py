@@ -234,7 +234,7 @@ class SavedBrowserSettingsListView(_SavedSettingsOwnerMixin, AuthFilterGenericAP
                 **direct_kwargs,
             )
             # Clone filters
-            src_filters = current.filters  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+            src_filters = current.filters
             new_filters = SettingsBrowserFilters(browser=new_sb)
             for key in SettingsBrowserFilters.FILTER_KEYS:
                 val = getattr(src_filters, key)
@@ -244,7 +244,7 @@ class SavedBrowserSettingsListView(_SavedSettingsOwnerMixin, AuthFilterGenericAP
             new_filters.save()
 
             # Clone last_route
-            src_route = current.last_route  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+            src_route = current.last_route
             SettingsBrowserLastRoute.objects.create(
                 browser=new_sb,
                 collection=src_route.collection,
@@ -294,7 +294,7 @@ class SavedBrowserSettingsLoadView(SettingsBaseView):
         data = self.browser_instance_to_dict(saved)
 
         # Validate filter PKs, persist cleaned data, and collect warnings.
-        filters_obj = saved.filters  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+        filters_obj = saved.filters
         filter_warnings = _validate_filter_pks(
             data.get("filters", {}), filters_obj, owner.get("user")
         )
