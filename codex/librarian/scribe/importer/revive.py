@@ -44,12 +44,12 @@ from itertools import batched
 
 from codex.librarian.pending_deletes import clear_stamps
 from codex.librarian.scribe.importer.delete.existence import split_extant
-from codex.librarian.scribe.importer.read import ReadMetadataImporter
+from codex.librarian.scribe.importer.spelling import SpellingImporter
 from codex.models import Comic, Folder
 from codex.settings import IMPORTER_LINK_FK_BATCH_SIZE
 
 
-class ReviveImporter(ReadMetadataImporter):
+class ReviveImporter(SpellingImporter):
     """Clear pending-delete stamps for paths this task observed."""
 
     def _observed_paths(self) -> dict[str, str]:

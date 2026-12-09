@@ -90,7 +90,13 @@ class DeletedFoldersImporter(DeletedComicsImporter):
             if not self.task.dirs_deleted:
                 return 0, 0, deleted_comic_collections
             self.status_controller.start(status)
-            paths = confirm_deleted(self.task.dirs_deleted, self.log, "folders")
+            # A stale spelling always answers ``stat``, so the probe would
+            # keep it forever. ``reconcile_spellings`` proved it stale.
+            aliases = self.task.dirs_deleted & self.spelling_alias_dirs
+            paths = (
+                *confirm_deleted(self.task.dirs_deleted - aliases, self.log, "folders"),
+                *sorted(aliases),
+            )
             self.task.dirs_deleted = frozenset()
             if paths:
                 paths = self._confirm_cascade(paths)
