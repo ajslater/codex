@@ -19,6 +19,12 @@ from comicbox.write import BulkWriteItem, DestinationOccupiedError, bulk_write
 from django.core.cache import cache
 from django.utils.timezone import now
 
+from codex.librarian.fs.spelling import (
+    Listings,
+    are_aliases,
+    fold,
+    rename_spelling,
+)
 from codex.librarian.notifier.tasks import (
     LIBRARY_CHANGED_TASK,
     TAG_WRITE_ERRORS_CHANGED_TASK,
@@ -52,6 +58,46 @@ class TwinRef(NamedTuple):
     pk: int
     name: str
     library_path: str
+
+
+type ClaimKey = tuple[Path, str]
+
+
+def _claim_key(path: Path) -> ClaimKey:
+    """
+    Key a rename destination the way a case-insensitive disk sees it.
+
+    ``A.cbz`` and ``a.cbz`` are one file there, so two comics claiming them
+    in one batch collide: the second rename would replace the first comic.
+    """
+    return path.parent, fold(path.name)
+
+
+def _occupied(source: Path, destination: Path) -> str:
+    """
+    Return why ``destination`` is taken by something other than ``source``.
+
+    A respelling of ``source`` always "exists" on a case-insensitive disk —
+    as ``source`` itself — so only the exact listed name says another file
+    is there. Every other destination keeps the ``exists()`` test, which on
+    such a disk also catches another spelling of it.
+    """
+    if are_aliases(source, destination):
+        names = Listings().names(destination.parent)
+        if names is None:
+            return f"could not list {destination.parent} to check {destination.name}"
+        taken = destination.name in names
+    else:
+        taken = destination.exists()
+    return f"rename target already exists: {destination}" if taken else ""
+
+
+def _rename_file(source: Path, destination: Path) -> None:
+    """Rename one archive; a respelling goes through the verified swap."""
+    if are_aliases(source, destination):
+        rename_spelling(source, destination)
+    else:
+        source.rename(destination)
 
 
 class TagWriter(WorkerStatusAbortableBase):
@@ -427,7 +473,7 @@ class TagWriter(WorkerStatusAbortableBase):
         """
         config = build_predict_config(task.delete_keys, task.mode)
         plans: list[RenamePlan] = []
-        claimed: dict[Path, int] = {}
+        claimed: dict[ClaimKey, int] = {}
         for pk, old_path in comic_paths.items():
             if not task.delete_original and self._converts(pk, old_path):
                 # Renamed after the write instead; the row stays put.
@@ -451,8 +497,8 @@ class TagWriter(WorkerStatusAbortableBase):
             if reason := self._claim_conflict(plan, claimed, comic_paths):
                 self._report_error(old_path, reason)
                 continue
-            claimed[plan.target] = pk
-            claimed[plan.final_path] = pk
+            claimed[_claim_key(plan.target)] = pk
+            claimed[_claim_key(plan.final_path)] = pk
             plans.append(plan)
         return plans
 
@@ -465,36 +511,37 @@ class TagWriter(WorkerStatusAbortableBase):
 
     @staticmethod
     def _destination_conflict(
-        plan: RenamePlan, destination: Path, claimed: dict[Path, int]
+        plan: RenamePlan, destination: Path, claimed: dict[ClaimKey, int]
     ) -> str:
         """Return why one destination is unavailable, or ""."""
-        other = claimed.get(destination)
+        other = claimed.get(_claim_key(destination))
         if other is not None and other != plan.pk:
             return f"another comic in this batch renames to {destination}"
         if destination == plan.old_path:
             return ""
-        if destination.exists() and not (
-            # A case-only rename on a case-insensitive filesystem finds
-            # itself at the destination; that is the file we are moving.
-            plan.old_path.exists() and destination.samefile(plan.old_path)
-        ):
-            return f"rename target already exists: {destination}"
+        if reason := _occupied(plan.old_path, destination):
+            return reason
         if Comic.objects.filter(path=str(destination)).exclude(pk=plan.pk).exists():
             return f"another comic already holds {destination}"
         return ""
 
     @classmethod
     def _claim_conflict(
-        cls, plan: RenamePlan, claimed: dict[Path, int], comic_paths: dict[int, Path]
+        cls,
+        plan: RenamePlan,
+        claimed: dict[ClaimKey, int],
+        comic_paths: dict[int, Path],
     ) -> str:
         """Return why this plan's destinations are unavailable, or ""."""
         for destination in (plan.target, plan.final_path):
             if reason := cls._destination_conflict(plan, destination, claimed):
                 return reason
         # A path another comic in this batch is renaming *away* from is
-        # only free once that rename runs, which it may not.
+        # only free once that rename runs, which it may not. Compared as a
+        # case-insensitive disk would, where any spelling of it is it.
+        keys = {_claim_key(plan.target), _claim_key(plan.final_path)}
         for other_pk, other_path in comic_paths.items():
-            if other_pk != plan.pk and other_path in (plan.target, plan.final_path):
+            if other_pk != plan.pk and _claim_key(other_path) in keys:
                 return f"{plan.target} is another comic's current path"
         return ""
 
@@ -514,8 +561,10 @@ class TagWriter(WorkerStatusAbortableBase):
             if plan.target == plan.old_path:
                 continue
             try:
-                plan.old_path.rename(plan.target)
+                _rename_file(plan.old_path, plan.target)
             except OSError as exc:
+                # A respelling that could not be verified was rolled back,
+                # or its error says where the comic is; the row stays put.
                 self._report_error(plan.old_path, f"rename failed: {exc}")
                 continue
             renamed[plan.pk] = plan.target
@@ -533,13 +582,20 @@ class TagWriter(WorkerStatusAbortableBase):
         return renamed
 
     def _revert_rename(self, pk: int, move: tuple[str, str]) -> None:
-        """Undo a disk rename whose database move did not take."""
+        """
+        Undo a disk rename whose database move did not take.
+
+        A respelling is undone by listing, not ``exists()``: on a
+        case-insensitive disk both spellings always exist, so the old test
+        never let it revert. ``rename_spelling`` itself refuses unless the
+        new spelling is listed and the old one is not.
+        """
         src, dest = move
         old_path = Path(src)
         new_path = Path(dest)
         try:
-            if new_path.exists() and not old_path.exists():
-                new_path.rename(old_path)
+            if new_path.exists() and not _occupied(new_path, old_path):
+                _rename_file(new_path, old_path)
         except OSError as exc:
             self.log.warning(f"Could not undo rename of {dest}: {exc}")
         self._report_error(new_path, f"rename reverted; database move failed (pk {pk})")
@@ -566,14 +622,14 @@ class TagWriter(WorkerStatusAbortableBase):
                 target = written_path.parent / name
                 if target == written_path:
                     continue
-                if target.exists():
+                if _occupied(written_path, target):
                     reason = (
                         f"converted, but {target.name} is taken so it keeps"
                         f" its old name; remove one of the two files"
                     )
                     self._report_error(written_path, reason)
                     continue
-                written_path.rename(target)
+                _rename_file(written_path, target)
             except Exception as exc:
                 self._report_error(written_path, f"rename failed: {exc}")
                 continue

@@ -141,6 +141,10 @@ class InitImporter(WorkerStatusBase):
         # file was gone. Held off ``metadata`` for the same reason as
         # ``cover_create_pks``.
         self.revived_comic_pks: set[int] = set()
+        # Folder deletes ``reconcile_spellings`` found to be stale spellings
+        # of a folder the disk lists under another. They still answer
+        # ``stat``, so the folder delete phase counts them as gone itself.
+        self.spelling_alias_dirs: frozenset[str] = frozenset()
         # Per-chunk FK-link instance maps built by
         # ``prepare_fk_link_instance_maps`` after the FK create/update
         # steps; consumed by ``get_comic_fk_links`` during comic
