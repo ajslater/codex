@@ -189,7 +189,15 @@ const baseConfig = defineConfig([
   },
   eslintPluginNoUseExtendNative.configs.recommended,
   eslintPluginSecurity.configs.recommended,
-  eslintPluginStylistic.configs.all,
+  {
+    // @stylistic rules only understand JavaScript. Unscoped, configs.all also
+    // runs them on Markdown and JSON, whose SourceCode has no
+    // getAllComments(); since 6.1.0 multiline-comment-style calls it as soon
+    // as it starts and crashes ESLint. HTML stays for its inline scripts.
+    ...eslintPluginStylistic.configs.all,
+    files: ["**/*.js", "**/*.html"],
+    name: "devenv/stylistic",
+  },
   eslintPluginPrettierRecommended,
   {
     languageOptions: {
