@@ -27,7 +27,7 @@
     "vue": "^3.5.47",
     "vue-pdf-embed": "^2.1.7",
     "vue-router": "^5.6.1",
-    "vuetify": "^4.3.6",
+    "vuetify": "^4.4.0",
     "xior": "^0.8.5"
   },
   "devDependencies": {
@@ -40,10 +40,10 @@
     "@vue/typescript-plugin": "^3.4.1",
     "happy-dom": "^21.0.4",
     "rollup-plugin-visualizer": "^7.3.0",
-    "sass": "^1.108.2",
+    "sass": "^1.109.0",
     "sass-loader": "^17.1.1",
     "toml": "^5.0.1",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vite-plugin-checker": "^1.1.0",
     "vite-plugin-dynamic-base": "^1.4.1",
     "vite-plugin-run": "^0.9.1",
