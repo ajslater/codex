@@ -6,6 +6,13 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.8.5
+
+### 🐛 Fixed
+
+- Case-only renames work on case-insensitive mounts like Docker Desktop on
+  macOS, and the duplicate comics they left merge back.
+
 ## v2.8.4
 
 ### 🐛 Fixed

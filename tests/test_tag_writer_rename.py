@@ -37,6 +37,7 @@ from codex.models import (
     Series,
     Volume,
 )
+from tests.spelling_fakes import FakeAliasingMount
 from tests.tmp_dirs import tmp_dir
 
 _TMP_DIR: Final = tmp_dir("codex.tests.tagrename")
@@ -593,3 +594,125 @@ class TagWriterRenameEdgeCaseTests(TestCase):
         comic.refresh_from_db()
         assert comic.path == str(old_path)
         assert get_tag_write_errors()
+
+
+class _CaseClashComicbox(_FakeComicbox):
+    """Predict two spellings of one name for ``a.cbz`` and ``b.cbz``."""
+
+    def predict_filename(self) -> str:
+        stem = "Clash #001" if self._path.stem == "a" else "clash #001"
+        return f"{stem}{self._path.suffix}"
+
+
+class TagWriterAliasingMountTests(TestCase):
+    """
+    A case-insensitive bind mount that ignores a case-only rename.
+
+    Docker Desktop over APFS returns success for ``The.cbz`` -> ``the.cbz``
+    and changes nothing. The fake mount reproduces that on any platform
+    through the spelling helper's seams; a native macOS rename would
+    succeed and hide the swap.
+    """
+
+    @override
+    def setUp(self) -> None:
+        caches["default"].clear()
+        caches["tagging"].clear()
+
+    @override
+    def tearDown(self) -> None:
+        shutil.rmtree(_TMP_DIR, ignore_errors=True)
+
+    @staticmethod
+    def _rename_only(*comics: Comic) -> BulkTagWriteTask:
+        return BulkTagWriteTask(
+            comic_pks=frozenset(comic.pk for comic in comics), rename=True
+        )
+
+    @staticmethod
+    def _listed() -> set[str]:
+        return {path.name for path in _TMP_DIR.iterdir()}
+
+    def test_an_ignored_case_rename_lands_and_the_row_follows(self) -> None:
+        comic = _make_comic(events=False, name=_TARGET_NAME.lower())
+        inode = Path(comic.path).stat().st_ino
+        queue = _FakeQueue()
+
+        with patch(_COMICBOX_TARGET, _FakeComicbox), FakeAliasingMount() as mount:
+            _make_writer(queue).write_tags(self._rename_only(comic))
+
+        # The plain rename was ignored, so the swap ran.
+        assert len(mount.renames) > 1
+        assert self._listed() == {_TARGET_NAME}
+        assert (_TMP_DIR / _TARGET_NAME).stat().st_ino == inode
+        comic.refresh_from_db()
+        assert comic.path == str(_TMP_DIR / _TARGET_NAME)
+        assert not get_tag_write_errors()
+
+    def test_a_failed_swap_leaves_the_file_and_the_row(self) -> None:
+        old_name = _TARGET_NAME.lower()
+        comic = _make_comic(events=False, name=old_name)
+        old_path = Path(comic.path)
+        queue = _FakeQueue()
+
+        # Call 4 is the comic replacing the placeholder at the new spelling.
+        with (
+            patch(_COMICBOX_TARGET, _FakeComicbox),
+            FakeAliasingMount(broken={4: "ignore"}),
+        ):
+            _make_writer(queue).write_tags(self._rename_only(comic))
+
+        assert self._listed() == {old_name}
+        assert old_path.read_text() == "comic"
+        comic.refresh_from_db()
+        assert comic.path == str(old_path)
+        errors = get_tag_write_errors()
+        assert len(errors) == 1
+        assert "rename failed" in errors[0]["error"]
+        assert TAG_WRITE_ERRORS_CHANGED_TASK in queue.items
+
+    def test_a_refused_move_is_reverted_on_an_aliasing_mount(self) -> None:
+        """``exists()`` is true for both spellings there; the listing decides."""
+        old_name = _TARGET_NAME.lower()
+        comic = _make_comic(events=False, name=old_name)
+        old_path = Path(comic.path)
+        queue = _FakeQueue()
+
+        with (
+            patch(_COMICBOX_TARGET, _FakeComicbox),
+            patch(
+                "codex.librarian.scribe.tag_writer.ComicImporter.bulk_comics_moved",
+                return_value=0,
+            ),
+            FakeAliasingMount(),
+        ):
+            _make_writer(queue).write_tags(self._rename_only(comic))
+
+        assert self._listed() == {old_name}
+        comic.refresh_from_db()
+        assert comic.path == str(old_path)
+        assert any("rename reverted" in e["error"] for e in get_tag_write_errors())
+
+    def test_two_spellings_of_one_target_in_a_batch_refuse_the_second(self) -> None:
+        """On an aliasing mount the second rename would replace the first comic."""
+        library = _make_library(events=False)
+        first = _make_comic(events=False, name="a.cbz", library=library)
+        second = _make_comic(
+            events=False, name="b.cbz", library=library, issue_number=2
+        )
+        queue = _FakeQueue()
+
+        with patch(_COMICBOX_TARGET, _CaseClashComicbox), FakeAliasingMount():
+            _make_writer(queue).write_tags(self._rename_only(first, second))
+
+        paths = {
+            Comic.objects.get(pk=first.pk).path,
+            Comic.objects.get(pk=second.pk).path,
+        }
+        assert len(paths) == _DISTINCT_PATHS
+        # Exactly one comic was renamed; both files are still there.
+        assert len(self._listed()) == _DISTINCT_PATHS
+        assert {Path(path).name for path in paths} == self._listed()
+        errors = get_tag_write_errors()
+        assert len(errors) == 1
+        assert "another comic in this batch renames to" in errors[0]["error"]

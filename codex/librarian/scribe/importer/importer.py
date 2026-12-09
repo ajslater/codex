@@ -27,7 +27,15 @@ _CHUNK_CEILING = 500000
 # ``init_apply`` sets ``start_time``, which the delete phase's collection
 # re-stamp compares against, and before ``move_and_modify_dirs`` rewrites
 # ``Folder.path`` out from under its source-path keying.
-_PRE_PHASES = ("init_apply", "unstamp_revived", "move_and_modify_dirs")
+# ``reconcile_spellings`` runs first of the two: the stale spellings it
+# turns into moves must be in ``files_moved`` before revival probes the
+# task's paths and before the move phase applies them.
+_PRE_PHASES = (
+    "init_apply",
+    "reconcile_spellings",
+    "unstamp_revived",
+    "move_and_modify_dirs",
+)
 _PER_COMIC_PHASES = ("read", "query", "create_and_update", "link")
 _POST_PHASES = ("fail_imports", "delete", "sync_reading_lists", "full_text_search")
 
