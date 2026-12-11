@@ -1081,6 +1081,8 @@ URL then returns 404.
     - [Librera](https://play.google.com/store/apps/details?id=com.foobnix.pdf.reader)
     - [TapTap](https://play.google.com/store/apps/details?id=kr.nion.taptap)
 
+[OPDS Reader](https://play.google.com/store/apps/details?id=ru.grimsel.opdsreader.play) is a free Android reader with OPDS catalog support; testing against Codex is pending.
+
 Kybook 3 does not seem to support http basic authentication, so Codex users are
 not supported.
 
