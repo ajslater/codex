@@ -354,6 +354,21 @@ Bookmarks reattach by comic path, reading list items by name-chain (e.g.
 publisher → imprint → series), and tag filters by tag name. As long as your
 library paths and tag names match, everything reattaches.
 
+#### Moving a library's folder
+
+A library's folder can't be changed once the library exists. If the comics move:
+
+- **Docker:** change the host side of the volume and keep the container path,
+  such as `/comics`. Codex sees no change.
+- **Otherwise:** leave a symbolic link at the old path pointing to the new
+  folder. On Linux, filesystem events and polling both follow the link. On macOS
+  only polling does, so leave _Poll Filesystem Periodically_ on for that
+  library.
+
+Don't delete the library and add it again. Deleting a library erases its reading
+progress for every user, and a user data backup can't restore it at the new
+folder, because bookmarks reattach by comic path.
+
 ### Private Libraries
 
 In the Admin Panel you may configure private libraries that are only accessible

@@ -53,7 +53,12 @@ class LibrarySerializer(BaseModelSerializer):
         resource_name = "libraries"
 
     def validate_path(self, path):
-        """Validate new library paths."""
+        """Validate new library paths; an existing library's path is fixed."""
+        if self.instance is not None:
+            if path == self.instance.path:
+                return path
+            reason = "A library's folder cannot be changed."
+            raise ValidationError(reason)
         ppath = Path(path).resolve()
         if not ppath.is_dir():
             reason = "Not a valid folder on this server"

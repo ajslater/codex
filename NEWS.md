@@ -16,6 +16,8 @@ border-radius: 128px;
   date, not the issue.
 - Panels gets its own sort menu alone, without the duplicate sort folders. Sort
   on macOS needs a current Panels.
+- The library edit dialog says why its folder can't be changed, and the API
+  refuses to change it.
 
 ### 🧑‍💻 Developer
 
