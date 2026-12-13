@@ -32,8 +32,8 @@ from tests.test_opds_feed import (
 # the first slash, which is all codex parses. The build that follows used
 # to gate facets, until the real user agents below showed macOS 957 and
 # iOS 956 — one apart, interleaved, with identical Darwin tokens. Panels
-# renders facets on iOS only, so codex sends it both the facet links and
-# the navigation folder sort rather than guessing (#855).
+# renders facets on both platforms now, so every build gets the facet
+# links alone, never the navigation folder sort as well.
 _PANELS_MACOS_UA: Final = "Panels/957 CFNetwork/3896.100.1.1.1 Darwin/27.0.0"
 _PANELS_IOS_UA: Final = "Panels/956 CFNetwork/3896.100.1.2.1 Darwin/27.0.0"
 # A dotted version used to parse to no build at all; nothing reads it now.
@@ -164,32 +164,19 @@ class OPDSv1UserAgentTestCase(_OPDSFixtureMixin, TestCase):
         assert _ORDER_BY_ENTRY_TITLE in titles, titles
         assert _ORDER_REVERSE_ENTRY_TITLE in titles, titles
 
-    def test_panels_gets_facet_links_and_sort_entries(self) -> None:
+    def test_panels_gets_facet_links_no_fake_entries(self) -> None:
         """
-        Panels gets both treatments, whatever build it is.
+        Panels reads its sort from the facet links alone, whatever build.
 
-        iOS renders the facet links and macOS ignores them, and nothing
-        in the User-Agent separates the two, so codex stops choosing:
-        every Panels build receives the links *and* the navigation
-        folder sort. The redundant rows on iOS are the accepted cost of
-        macOS having any sort at all (#855).
+        It renders them on iOS and macOS alike, so the navigation folder
+        sort it once got beside them (#855) would only be duplicate rows.
         """
         for user_agent in _PANELS_UAS:
             with self.subTest(user_agent=user_agent):
                 cache.clear()
                 response = self.client.get(_FEED, headers={"user-agent": user_agent})
                 assert response.status_code == _HTTP_OK
-
-                facet_links = [
-                    link
-                    for link in _feed_links(response.content)
-                    if link.get("rel") == _FACET_REL
-                ]
-                assert facet_links, "no facet links for Panels"
-
-                titles = _entry_titles(response.content)
-                assert _ORDER_BY_ENTRY_TITLE in titles, titles
-                assert _ORDER_REVERSE_ENTRY_TITLE in titles, titles
+                self._assert_facet_feed(response.content)
 
     def test_facet_group_display_names(self) -> None:
         """Facet groups are display strings, not internal query params."""

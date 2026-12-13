@@ -103,23 +103,13 @@ class UserAgentNames:
     """Control whether to hack in facets with nav links."""
 
     CLIENT_REORDERS = frozenset({"Chunky"})
-    FACET_SUPPORT = frozenset({"yar", "Panels"})  # kybooks, Panels iOS 3.13+
-    # Clients codex cannot classify, which therefore get the navigation
-    # folder sort entries *as well as* the real facet links.
-    #
-    # Panels renders facets on iOS and not on macOS, and ships both
-    # platforms from one build counter: the field-reported builds are
-    # macOS 957 and iOS 956 — one apart, interleaved, with identical
-    # Darwin tokens. No floor separates them, and a denylist or allowlist
-    # of builds grows by one entry per Panels release forever. So codex
-    # stops guessing and sends both: iOS users see three Order By and two
-    # Order Direction rows they do not need, macOS users get a working
-    # sort instead of none (#855).
-    #
-    # Revisit only if the CFNetwork build's fourth component (``.1.`` on
-    # macOS, ``.2.`` on iOS in the two samples) proves a reliable
-    # platform discriminator across OS releases.
-    FACET_ALSO_ENTRIES = frozenset({"Panels"})
+    # Clients that render facet links, and so read their sort from those
+    # alone: kybooks and Panels. Panels renders them on iOS and macOS
+    # alike now. It used to get the navigation folder sort as well,
+    # because macOS builds up to 957 ignored facet links and nothing in
+    # the User-Agent tells the platforms apart (#855); those builds have
+    # no sort until they update.
+    FACET_SUPPORT = frozenset({"yar", "Panels"})
     SIMPLE_DOWNLOAD_MIME_TYPES = frozenset({"PocketBook Reader"})
     REQUIRE_ABSOLUTE_URL = frozenset()
 
