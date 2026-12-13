@@ -33,7 +33,7 @@
                 <v-btn
                   :aria-label="`Options for ${internalItem.raw.name}`"
                   class="savedSettingsOptionsBtn"
-                  density="compact"
+                  density="comfortable"
                   :icon="mdiDotsVertical"
                   size="small"
                   title="Options"
@@ -336,6 +336,8 @@ export default {
   display: flex;
   align-items: center;
   gap: 2px;
+  /* A long name must not run into the icon. */
+  margin-inline-start: 8px;
 }
 
 .savedSettingsOptions .savedSettingsOpdsCheckbox {

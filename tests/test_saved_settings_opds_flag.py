@@ -3,12 +3,14 @@
 import json
 from datetime import timedelta
 from typing import Final, override
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.test import Client, TestCase
 from django.utils import timezone
 
 from codex.choices.admin import AdminFlagChoices
+from codex.librarian.notifier.tasks import ADMIN_FLAGS_CHANGED_TASK
 from codex.models.admin import AdminFlag
 from codex.models.settings import SettingsBrowser
 from codex.startup import init_admin_flags, init_timestamps
@@ -197,3 +199,23 @@ class SessionOPDSFlagTestCase(TestCase):
     def test_anonymous_gets_no_flag(self):
         AdminFlag.objects.filter(key=AdminFlagChoices.NON_USERS.value).update(on=True)
         assert "opds" not in self._flags(Client())
+
+    def test_turning_opds_off_tells_open_pages(self):
+        """Open pages refetch the session, so the checkbox's hint follows."""
+        admin = User.objects.create_user(
+            username="session_opds_admin", password=_TEST_PASSWORD, is_staff=True
+        )
+        client = Client()
+        client.force_login(admin)
+        key = AdminFlagChoices.OPDS.value
+        body = {"data": {"type": "flags", "id": key, "attributes": {"on": False}}}
+
+        with patch("codex.views.admin.flag.LIBRARIAN_QUEUE") as queue:
+            response = client.patch(
+                f"/api/v4/admin/flags/{key}",
+                data=json.dumps(body),
+                content_type="application/json",
+            )
+
+        assert response.status_code == _HTTP_OK, response.content
+        queue.put.assert_called_once_with(ADMIN_FLAGS_CHANGED_TASK)

@@ -18,6 +18,8 @@ _REFRESH_LIBRARY_FLAGS = frozenset(
         AdminFlagChoices.BANNER_TEXT,
         AdminFlagChoices.FOLDER_VIEW,
         AdminFlagChoices.NON_USERS,
+        # The session carries it, for the saved view options dialog.
+        AdminFlagChoices.OPDS,
     )
 )
 
