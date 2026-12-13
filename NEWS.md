@@ -10,6 +10,8 @@ border-radius: 128px;
 
 ### 🐛 Fixed
 
+- Add Library refuses a folder that overlaps an existing library through a
+  symlink.
 - Metron reading lists name their curator by code, such as CBRO, and type core
   entries `core`.
 - A day before a month name in a filename, as in `(26 Feb 1977)`, reads as the
