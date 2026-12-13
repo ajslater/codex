@@ -1078,6 +1078,7 @@ URL then returns 404.
     - [TapTap](https://apps.apple.com/app/id6816148181)
 - Android
     - [Moon+](https://play.google.com/store/apps/details?id=com.flyersoft.moonreader)
+    - [OPDS Reader](https://play.google.com/store/apps/details?id=ru.grimsel.opdsreader.play)
     - [Librera](https://play.google.com/store/apps/details?id=com.foobnix.pdf.reader)
     - [TapTap](https://play.google.com/store/apps/details?id=kr.nion.taptap)
 
