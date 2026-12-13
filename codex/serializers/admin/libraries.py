@@ -60,7 +60,8 @@ class LibrarySerializer(BaseModelSerializer):
             raise ValidationError(reason)
         existing_path_strs = Library.objects.values_list("path", flat=True)
         for existing_path_str in existing_path_strs:
-            existing_path = Path(existing_path_str)
+            # A stored path may run through a symlink: compare real folders.
+            existing_path = Path(existing_path_str).resolve()
             if existing_path.is_relative_to(ppath):
                 reason = "Parent of existing library path"
                 raise ValidationError(reason)
