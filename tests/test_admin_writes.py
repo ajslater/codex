@@ -1,6 +1,7 @@
 """Smoke tests for the v4 admin write paths (JSON:API resource envelope)."""
 
 import json
+import shutil
 import tempfile
 from http import HTTPStatus
 from pathlib import Path
@@ -9,12 +10,24 @@ from typing import Final, override
 from django.contrib.auth.models import Group, User
 from django.test import Client, TestCase
 
+from codex.models import Library
+from tests.tmp_dirs import tmp_dir
+
 _TEST_PASSWORD: Final = "test-pw-hush-S106"  # noqa: S105
+# Resolved, because validate_path resolves the path it checks but compares it
+# to the stored paths as written, and macOS's /tmp is a link to /private/tmp.
+_LIBRARY_DIR: Final = tmp_dir("codex.tests.admin_writes.library").resolve()
+_OTHER_DIR: Final = tmp_dir("codex.tests.admin_writes.other").resolve()
 
 
 def _post_jsonapi(client, url, resource_type, attributes):
     body = {"data": {"type": resource_type, "attributes": attributes}}
     return client.post(url, data=json.dumps(body), content_type="application/json")
+
+
+def _patch_jsonapi(client, url, resource_type, pk, attributes):
+    body = {"data": {"type": resource_type, "id": str(pk), "attributes": attributes}}
+    return client.patch(url, data=json.dumps(body), content_type="application/json")
 
 
 class AdminWriteTestCase(TestCase):
@@ -137,3 +150,72 @@ class AdminWriteTestCase(TestCase):
         self.admin.refresh_from_db()
         assert self.admin.is_staff
         assert self.admin.is_active
+
+
+class AdminLibraryPathTestCase(TestCase):
+    """A library's folder cannot be changed once the library exists."""
+
+    @override
+    def setUp(self) -> None:
+        _LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
+        _OTHER_DIR.mkdir(parents=True, exist_ok=True)
+        self.library = Library.objects.create(path=str(_LIBRARY_DIR))  # pyright: ignore[reportUninitializedInstanceVariable]
+        admin = User.objects.create_user(
+            username="adminp", password=_TEST_PASSWORD, is_staff=True
+        )
+        self.client = Client()
+        self.client.force_login(admin)
+
+    @override
+    def tearDown(self) -> None:
+        shutil.rmtree(_LIBRARY_DIR, ignore_errors=True)
+        shutil.rmtree(_OTHER_DIR, ignore_errors=True)
+        super().tearDown()
+
+    def _patch(self, attributes):
+        return _patch_jsonapi(
+            self.client,
+            f"/api/v4/admin/libraries/{self.library.pk}",
+            "libraries",
+            self.library.pk,
+            attributes,
+        )
+
+    def test_changing_the_path_is_a_400(self) -> None:
+        """PATCHing another existing folder is refused and re-points nothing."""
+        resp = self._patch({"path": str(_OTHER_DIR)})
+        assert resp.status_code == HTTPStatus.BAD_REQUEST, resp.content
+        assert resp.json()["errors"]["path"] == [
+            "A library's folder cannot be changed."
+        ]
+        self.library.refresh_from_db()
+        assert self.library.path == str(_LIBRARY_DIR)
+
+    def test_sending_the_unchanged_path_succeeds(self) -> None:
+        """The library no longer counts as its own parent."""
+        resp = self._patch({"path": str(_LIBRARY_DIR), "poll": False})
+        assert resp.status_code == HTTPStatus.OK, resp.content
+        self.library.refresh_from_db()
+        assert self.library.path == str(_LIBRARY_DIR)
+        assert not self.library.poll
+
+    def test_patching_another_field_succeeds(self) -> None:
+        """Leaving the path out is the frontend's normal update."""
+        resp = self._patch({"poll": False})
+        assert resp.status_code == HTTPStatus.OK, resp.content
+        self.library.refresh_from_db()
+        assert not self.library.poll
+
+    def test_create_still_refuses_a_child_of_a_library(self) -> None:
+        """Creating a library keeps its overlap checks."""
+        child = _LIBRARY_DIR / "child"
+        child.mkdir()
+        resp = _post_jsonapi(
+            self.client,
+            "/api/v4/admin/libraries",
+            "libraries",
+            {"path": str(child)},
+        )
+        assert resp.status_code == HTTPStatus.BAD_REQUEST, resp.content
+        assert resp.json()["errors"]["path"] == ["Child of existing library path"]
+        assert not Library.objects.filter(path=str(child)).exists()

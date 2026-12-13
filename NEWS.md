@@ -14,6 +14,8 @@ border-radius: 128px;
   entries `core`.
 - A day before a month name in a filename, as in `(26 Feb 1977)`, reads as the
   date, not the issue.
+- The library edit dialog says why its folder can't be changed, and the API
+  refuses to change it.
 
 ### 🧑‍💻 Developer
 

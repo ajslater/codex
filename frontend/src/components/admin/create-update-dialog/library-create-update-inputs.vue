@@ -7,9 +7,17 @@
       label="Library Folder"
       @change="row.path = $event"
     />
-    <div v-else>
-      {{ oldRow.path }}
-    </div>
+    <v-input
+      v-else
+      hide-details="auto"
+      hint="A library's folder can't be changed. If the comics move, mount or link them at this path again. Deleting the library erases its reading progress for everyone."
+      :persistent-hint="true"
+    >
+      <div>
+        <div class="text-body-small text-medium-emphasis">Library Folder</div>
+        <div class="text-break">{{ oldRow.path }}</div>
+      </div>
+    </v-input>
     <v-checkbox
       v-model="row.events"
       hide-details="auto"
