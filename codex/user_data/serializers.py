@@ -198,6 +198,7 @@ def serialize_settings_browser(
             "show_i": int(show.imprints),
             "show_s": int(show.series),
             "show_v": int(show.volumes),
+            "opds_start": int(browser.opds_start),
             "updated_at": _datetime_str(getattr(browser, "updated_at", None)),
         },
     )

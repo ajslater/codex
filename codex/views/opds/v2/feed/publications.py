@@ -1,6 +1,6 @@
 """Publication Methods for OPDS v2.0 feed."""
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from functools import cached_property
 from math import floor
@@ -18,7 +18,7 @@ from codex.models.identifier import Identifier
 from codex.models.named import Credit
 from codex.settings.db import get_browser_max_obj_per_page
 from codex.views.auth import GroupACLMixin
-from codex.views.const import STORY_ARC_COLLECTION
+from codex.views.const import ROOT_COLLECTION, STORY_ARC_COLLECTION
 from codex.views.opds.const import (
     AUTHOR_ROLES,
     OPDS_M2M_MODELS,
@@ -546,7 +546,16 @@ class OPDS2PublicationsView(OPDS2PublicationBaseView):
         link_spec: Link,
         pks: tuple[int, ...] = (0,),
         limit: int = _PUBLICATION_PREVIEW_LIMIT,
+        preview_params: Mapping | None = None,
     ):
+        """
+        Build a feed view that browses one preview.
+
+        By default it browses the link's group with the link's query. With
+        ``preview_params``, internal-form params, it browses the root with
+        those instead; the link then only titles the preview and leads to
+        View All.
+        """
         feed_view = OPDS2FeedLinksView()
         feed_view.request = self.request
         # Share request-scoped caches with the parent so each preview
@@ -556,14 +565,25 @@ class OPDS2PublicationsView(OPDS2PublicationBaseView):
         # share across the 3 preview iterations (sub-plan 02 #2 / 04 #3).
         feed_view.admin_flags = self.admin_flags
         feed_view._cached_visible_library_pks = self._cached_visible_library_pks  # noqa: SLF001
-        feed_view.kwargs = {"collection": link_spec.group, "pks": list(pks), "page": 1}
         params = self.get_browser_factory_params()
-        if link_spec.query_params:
-            for key, value in link_spec.query_params.items():
-                snake_key = snakecase(key)
-                params[snake_key] = value
+        if preview_params is not None:
+            feed_view.kwargs = {"collection": ROOT_COLLECTION, "pks": [0], "page": 1}
+            params.update(preview_params)
+        else:
+            feed_view.kwargs = {
+                "collection": link_spec.group,
+                "pks": list(pks),
+                "page": 1,
+            }
+            if link_spec.query_params:
+                for key, value in link_spec.query_params.items():
+                    snake_key = snakecase(key)
+                    params[snake_key] = value
         params["show"].update(_PREVIEW_SHOW_PARAMS)
         params["limit"] = limit
+        # ``set_params`` skips the ``params`` property, which is where an
+        # empty sort normally takes its route's default.
+        feed_view.set_order_by_default(params)
 
         feed_view.set_params(params)
         return feed_view
@@ -596,9 +616,13 @@ class OPDS2PublicationsView(OPDS2PublicationBaseView):
             number_of_items=1,
         )
 
-    def get_publications_preview(self, link_spec: Link) -> list:
+    def get_publications_preview(
+        self, link_spec: Link, preview_params: Mapping | None = None
+    ) -> list:
         """Get a limited preview of publications outside the main query."""
-        feed_view = self._get_publications_preview_feed_view(link_spec)
+        feed_view = self._get_publications_preview_feed_view(
+            link_spec, preview_params=preview_params
+        )
         book_qs, book_count, zero_pad = feed_view.get_book_qs()
         if not book_count:
             return []

@@ -622,6 +622,7 @@ def _restore_settings_browser(
         for r in store.fetchall("settings_last_route")
     }
 
+    carried = store.carried_columns("settings_browser")
     for row in store.fetchall("settings_browser"):
         _restore_one_settings_browser(
             row,
@@ -629,6 +630,7 @@ def _restore_settings_browser(
             filters_by_key,
             last_route_by_key,
             report,
+            carried=carried,
             dry_run=dry_run,
         )
 
@@ -754,8 +756,15 @@ _BROWSER_BOOL_COLUMNS: Final[tuple[str, ...]] = (
 )
 
 
-def _build_browser_defaults(row, show) -> dict[str, Any]:
-    """Map a sidecar settings_browser row to ``update_or_create`` defaults."""
+def _build_browser_defaults(
+    row, show, carried: frozenset[str] = frozenset()
+) -> dict[str, Any]:
+    """
+    Map a sidecar settings_browser row to ``update_or_create`` defaults.
+
+    ``carried`` is the columns the backup itself had, as for the site
+    defaults: a column it lacks leaves the live setting alone.
+    """
     defaults: dict[str, Any] = {
         "show": show,
         "order_by": _rename_sort_key(row["order_by"]),
@@ -772,6 +781,9 @@ def _build_browser_defaults(row, show) -> dict[str, Any]:
     # Newer than some backups; on unless the backup says otherwise.
     show_missing = _row_column(row, "show_missing_issues")
     defaults["show_missing_issues"] = show_missing is None or bool(show_missing)
+    # A backup older than the column leaves a view placed or not as it is.
+    if "opds_start" in carried:
+        defaults["opds_start"] = bool(row["opds_start"])
     return defaults
 
 
@@ -782,6 +794,7 @@ def _restore_one_settings_browser(
     last_route_by_key: dict,
     report: RestoreReport,
     *,
+    carried: frozenset[str],
     dry_run: bool,
 ) -> None:
     """Restore one settings_browser row + cascade into filters / last_route."""
@@ -804,7 +817,7 @@ def _restore_one_settings_browser(
         user=user,
         client=row["client"],
         name=row["name"],
-        defaults=_build_browser_defaults(row, show),
+        defaults=_build_browser_defaults(row, show, carried),
     )
     report.note_written("settings_browser")
 

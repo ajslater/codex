@@ -1323,6 +1323,18 @@ export const useBrowserStore = defineStore("browser", {
         console.error(error);
       }
     },
+    async setSavedSettingsOpdsStart(pk, value) {
+      if (!this.isAuthorized) {
+        return;
+      }
+      try {
+        await API.setSavedSettingsOpdsStart(pk, value);
+      } catch (error) {
+        console.error(error);
+      }
+      // Reload even after a failure, so the list shows the server's state.
+      this.loadSavedSettingsList();
+    },
     async deleteSavedSettings(pk) {
       if (!this.isAuthorized) {
         return;

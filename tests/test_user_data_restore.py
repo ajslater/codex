@@ -393,6 +393,63 @@ class RestoreRoundTripTests(_SidecarRestoreCase):
         assert browser.show.series is False
         assert browser.show.volumes is True
 
+    def test_round_trip_restores_opds_start(self) -> None:
+        """A saved view's place on the OPDS start pages survives a rebuild."""
+        from codex.models.settings import SettingsBrowser, SettingsBrowserShow
+
+        user = User.objects.create_user(username="alice", password=_TEST_PASSWORD)
+        show, _ = SettingsBrowserShow.objects.get_or_create()
+        SettingsBrowser.objects.create(
+            user=user, show=show, name="Placed", opds_start=True
+        )
+        SettingsBrowser.objects.create(user=user, show=show, name="Unplaced")
+        snapshot = self._snapshot_sidecar()
+        SettingsBrowser.objects.all().delete()
+
+        restore(sidecar_path=snapshot)
+
+        placed = dict(
+            SettingsBrowser.objects.filter(user=user)
+            .exclude(name="")
+            .values_list("name", "opds_start")
+        )
+        assert placed == {"Placed": True, "Unplaced": False}
+
+    def test_backup_without_opds_start_leaves_a_view_placed(self) -> None:
+        """
+        A backup older than the column restores, and unplaces nothing.
+
+        Opening an old backup adds the column, holding its default, so only
+        the dump itself says the column was never there.
+        """
+        from codex.models.settings import SettingsBrowser, SettingsBrowserShow
+
+        user = User.objects.create_user(username="alice", password=_TEST_PASSWORD)
+        show, _ = SettingsBrowserShow.objects.get_or_create()
+        saved = SettingsBrowser.objects.create(
+            user=user, show=show, name="Placed", order_by="date"
+        )
+        snapshot = self._snapshot_sidecar()
+        conn = sqlite3.connect(snapshot)
+        try:
+            conn.execute("ALTER TABLE settings_browser DROP COLUMN opds_start")
+            conn.commit()
+            dump = snapshot.with_name("old-backup.sql")
+            dump.write_text("\n".join(conn.iterdump()), encoding="utf-8")
+        finally:
+            conn.close()
+        SettingsBrowser.objects.filter(pk=saved.pk).update(
+            opds_start=True, order_by="created_at"
+        )
+
+        report = restore(sidecar_path=dump)
+
+        assert report.written.get("settings_browser", 0) >= 1
+        saved.refresh_from_db()
+        assert saved.opds_start
+        # The rest of the row still came from the backup.
+        assert saved.order_by == "date"
+
     def test_round_trip_restores_reprints_filter(self) -> None:
         """
         A reprints filter survives a rebuild that renumbers its PKs.

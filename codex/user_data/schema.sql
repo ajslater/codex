@@ -170,6 +170,7 @@ CREATE TABLE IF NOT EXISTS settings_browser (
     show_i INTEGER NOT NULL DEFAULT 0,
     show_s INTEGER NOT NULL DEFAULT 1,
     show_v INTEGER NOT NULL DEFAULT 0,
+    opds_start INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT,
     PRIMARY KEY (username, client, name)
 );
