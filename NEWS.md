@@ -6,6 +6,19 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.8.6
+
+### 🐛 Fixed
+
+- Metron reading lists name their curator by code, such as CBRO, and type core
+  entries `core`.
+- A day before a month name in a filename, as in `(26 Feb 1977)`, reads as the
+  date, not the issue.
+
+### 🧑‍💻 Developer
+
+- Require comicbox 5.9.2.
+
 ## v2.8.5
 
 ### 🐛 Fixed

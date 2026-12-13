@@ -97,6 +97,12 @@ export default defineConfig([
       "unicorn/name-replacements": "off",
       // Nulls come from the JSON API and the database and are meaningful.
       "unicorn/no-null": "off",
+      // A default applies only to undefined, so it is no substitute for
+      // `items || []` or `applied ?? {}` where the value may be null.
+      "unicorn/prefer-default-parameters": [
+        "error",
+        { checkFallbackExpressions: false },
+      ],
       // Vue Options API mixins and Pinia option stores use `this`.
       "unicorn/no-this-outside-of-class": "off",
       // Application wiring: app.use(), axios interceptors, vi.mock().

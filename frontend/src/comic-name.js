@@ -33,9 +33,9 @@ export const formattedIssue = function ({ issueNumber, issueSuffix }, zeroPad) {
       zeroPad = 0;
     }
     if (floatIssue === intIssue) {
-      issueStr = intIssue.toString();
+      issueStr = String(intIssue);
     } else {
-      issueStr = floatIssue.toString();
+      issueStr = String(floatIssue);
       zeroPad += issueStr.split(".", 2)[1].length + 1;
     }
     issueStr = sign + issueStr.padStart(zeroPad, "0");

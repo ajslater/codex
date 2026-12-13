@@ -3,8 +3,8 @@ revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
-    "python_full_version < '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.13' and platform_python_implementation == 'PyPy'",
+    "python_full_version < '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version < '3.13' and platform_python_implementation == 'PyPy'",
 ]
 
@@ -595,7 +595,7 @@ wheels = [
 
 [[package]]
 name = "codex"
-version = "2.8.5"
+version = "2.8.6"
 source = { editable = "." }
 dependencies = [
     { name = "adrf" },
@@ -681,7 +681,7 @@ requires-dist = [
     { name = "asgiref", specifier = "~=3.12" },
     { name = "bidict", specifier = "~=0.23" },
     { name = "channels", specifier = "~=4.2" },
-    { name = "comicbox", extras = ["jxl", "pdf"], specifier = "~=5.9.1" },
+    { name = "comicbox", extras = ["jxl", "pdf"], specifier = "~=5.9.2" },
     { name = "cryptography", specifier = ">=48.0.0" },
     { name = "dateparser", specifier = "~=1.2" },
     { name = "django", specifier = "~=6.0" },
@@ -762,7 +762,7 @@ wheels = [
 
 [[package]]
 name = "comicbox"
-version = "5.9.1"
+version = "5.9.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bidict" },
@@ -796,9 +796,9 @@ dependencies = [
     { name = "xmltodict" },
     { name = "zipremove" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/90/67/5c3ad7805e753c30124a2ef993cfae8114958e782ed909781fd787dacc7e/comicbox-5.9.1.tar.gz", hash = "sha256:9511a737811e438898ad154af051a30c8ae376857f93f2423e88ea3e7dca9566", size = 1867003, upload-time = "2026-12-07T00:49:32.804Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1b/ca/197c2c640b44dcb9d7628a7e8541df2bdcd0e25b07e725f7335c9ee8a47d/comicbox-5.9.2.tar.gz", hash = "sha256:11423141c3bfdc6d2b3d9dd68ccf8248c243de6fd83fd347eb6ca3c51536a393", size = 1854760, upload-time = "2026-12-12T23:09:49.151Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9b/98/6c8050fd25ca94fee6cf50a40bafef576139f7d5c709df0dd44a7290bce8/comicbox-5.9.1-py3-none-any.whl", hash = "sha256:9a592865676297ce9c0e2f38976a9925647d43bd82ac406c183253e45a0c6613", size = 713608, upload-time = "2026-12-07T00:49:31.123Z" },
+    { url = "https://files.pythonhosted.org/packages/06/fb/30564e22f03d625f3326a9c475609590e7e4d3835452dacc6471cf0108a2/comicbox-5.9.2-py3-none-any.whl", hash = "sha256:07264c2181bf2609e61f6e1afe90f43688563e54c45198d83023f0f23c9b7050", size = 713843, upload-time = "2026-12-12T23:09:47.774Z" },
 ]
 
 [package.optional-dependencies]
@@ -2210,15 +2210,15 @@ wheels = [
 
 [[package]]
 name = "mokkari"
-version = "5.2.0"
+version = "5.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/55/61/feccf762c2cb112eead59d777768ac55bb162d4277c358471b22673cdc48/mokkari-5.2.0.tar.gz", hash = "sha256:9b30aacd0768ba2fd26b363f990b6e8e98b13588181990823eec3b1423e4c66e", size = 156118, upload-time = "2026-11-21T16:11:15.34Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e9/8b/ba95825bddc354a450e7bf87d7f7039d3b134fc3500f3cdbbbdbd0154596/mokkari-5.3.0.tar.gz", hash = "sha256:62344b8828bb6c1a0af4fce46eb6e99425886f48a06a091ba0c7cace01cd3d79", size = 162663, upload-time = "2026-12-12T17:59:33.04Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/90/e4/ce3d99662d0277edb79cfe78c56bb8fff6b52f8f2ce7b457b85de4cb16bc/mokkari-5.2.0-py3-none-any.whl", hash = "sha256:40940c980f6fe16230bdb5e3b98dfe076fc575e6eb7bda02deb541d8f935b500", size = 109572, upload-time = "2026-11-21T16:11:14.418Z" },
+    { url = "https://files.pythonhosted.org/packages/41/74/c7b25a1fe4ed869edc13a1b57bb3063c5517959031062e191e904fb6a1f5/mokkari-5.3.0-py3-none-any.whl", hash = "sha256:4cfee80d3328bb39c3ab3ce1881e293c8f48df4a466c239af462128b5ed1046c", size = 112999, upload-time = "2026-12-12T17:59:31.782Z" },
 ]
 
 [[package]]
