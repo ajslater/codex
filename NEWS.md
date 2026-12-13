@@ -8,6 +8,11 @@ border-radius: 128px;
 
 ## v2.8.6
 
+### ✨ Added
+
+- Saved views can go on your OPDS start pages, from each view's new options
+  dialog, which now holds Delete.
+
 ### 🐛 Fixed
 
 - Add Library refuses a folder that overlaps an existing library through a

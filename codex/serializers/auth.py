@@ -94,6 +94,7 @@ class AdminFlagsSerializer(Serializer):
     oidc_provider_name = CharField(read_only=True, allow_blank=True)
     oidc_login_url = CharField(read_only=True, allow_blank=True)
     oidc_logout_url = CharField(read_only=True, allow_blank=True)
+    opds = BooleanField(read_only=True)
 
 
 class UserSerializer(Serializer):

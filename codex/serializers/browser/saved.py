@@ -11,6 +11,7 @@ class SavedSettingNameSerializer(Serializer):
 
     pk = IntegerField(read_only=True)
     name = CharField(read_only=True)
+    opds_start = BooleanField(read_only=True)
 
 
 class SavedBrowserSettingsListSerializer(Serializer):
@@ -29,6 +30,12 @@ class SavedBrowserSettingsSaveSerializer(Serializer):
     name = CharField(max_length=32, required=True)
     # Output-only fields
     created = BooleanField(read_only=True)
+
+
+class SavedSettingsUpdateSerializer(Serializer):
+    """Input for changing a saved setting's options."""
+
+    opds_start = BooleanField(required=True)
 
 
 class SavedSettingsLoadSerializer(Serializer):

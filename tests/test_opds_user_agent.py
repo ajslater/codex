@@ -14,7 +14,7 @@ that ignores facet links would otherwise have no way in (#855).
 
 import re
 import xml.etree.ElementTree as ET
-from typing import Final
+from typing import Final, override
 
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase
@@ -27,6 +27,7 @@ from tests.test_opds_feed import (
     _V1_START,
     _OPDSFixtureMixin,
 )
+from tests.test_opds_saved_views import seed_placed_view
 
 # Panels sends a CFNetwork style UA; the client name is the part before
 # the first slash, which is all codex parses. The build that follows used
@@ -43,6 +44,7 @@ _YAR_UA: Final = "yar/1.0"  # kybooks
 # Every client, however it renders facets, gets the same start feed.
 _UA_MATRIX: Final = (None, _YAR_UA, _PANELS_MACOS_UA, _PANELS_IOS_UA, _PANELS_ODD_UA)
 _PUBLISHERS_VIEW_TITLE: Final = "\u2299 Publishers View"
+_SAVED_VIEW_TITLE: Final = "\u25c8 Saved Imprints"
 
 # A non-start feed: start pages emit the topCollection group instead of
 # the order groups.
@@ -124,6 +126,12 @@ def _entry_hrefs(content: bytes) -> list[str]:
 
 class OPDSv1UserAgentTestCase(_OPDSFixtureMixin, TestCase):
     """Facet emission varies by client User-Agent."""
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        # One more start entry, which must not vary by client either.
+        seed_placed_view(self.user)
 
     def _assert_facet_feed(self, content: bytes) -> None:
         """Assert facet links exist and no fake sort entries or stub entries do."""
@@ -218,6 +226,7 @@ class OPDSv1UserAgentTestCase(_OPDSFixtureMixin, TestCase):
 
                 titles = _entry_titles(response.content)
                 assert _PUBLISHERS_VIEW_TITLE in titles, titles
+                assert _SAVED_VIEW_TITLE in titles, titles
                 # No sort facets on the start page for anyone, so the
                 # entry list is the same for every client.
                 assert not _facet_groups(response.content)

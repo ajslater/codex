@@ -1,5 +1,7 @@
 /*
- * Loading a saved view (``loadSavedSettings`` in ``stores/browser.js``).
+ * Saved view store actions in ``stores/browser.js``.
+ *
+ * Loading a saved view (``loadSavedSettings``).
  *
  * A saved view can carry a different search or top collection than the
  * current one, so the validators may want a new route for it. Staying on
@@ -21,7 +23,9 @@ vi.mock("@/plugins/router", () => ({
 vi.mock("@/api/v4/browser", async (importOriginal) => ({
   ...(await importOriginal()),
   getBrowserPage: vi.fn(() => Promise.resolve({ data: { breadcrumbs: [] } })),
+  getSavedSettingsList: vi.fn(),
   loadSavedSettings: vi.fn(),
+  setSavedSettingsOpdsStart: vi.fn(),
   updateSettings: vi.fn(),
 }));
 
@@ -177,5 +181,56 @@ describe("loadSavedSettings — another top collection", () => {
     expect(router.push).not.toHaveBeenCalled();
     expect(API.getBrowserPage).toHaveBeenCalledOnce();
     expect(API.updateSettings).toHaveBeenCalledOnce();
+  });
+});
+
+describe("setSavedSettingsOpdsStart", () => {
+  const PLACED = Object.freeze([
+    { pk: 7, name: "DC by Year", opdsStart: true },
+  ]);
+
+  beforeEach(() => {
+    API.setSavedSettingsOpdsStart.mockResolvedValue({});
+    API.getSavedSettingsList.mockResolvedValue({
+      data: { savedSettings: PLACED },
+    });
+  });
+
+  it("places a view by pk, then reloads the list", async () => {
+    const store = makeStore();
+
+    await store.setSavedSettingsOpdsStart(7, true);
+    await flushPromises();
+
+    expect(API.setSavedSettingsOpdsStart).toHaveBeenCalledExactlyOnceWith(
+      7,
+      true,
+    );
+    expect(store.savedSettingsList).toStrictEqual(PLACED);
+  });
+
+  it("still reloads when the request fails", async () => {
+    const store = makeStore();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    API.setSavedSettingsOpdsStart.mockRejectedValue(new Error("404"));
+
+    await store.setSavedSettingsOpdsStart(7, false);
+    await flushPromises();
+
+    expect(API.getSavedSettingsList).toHaveBeenCalledOnce();
+    expect(store.savedSettingsList).toStrictEqual(PLACED);
+  });
+
+  it("does nothing when unauthorized", async () => {
+    createTestingPinia({
+      stubActions: false,
+      initialState: { auth: { user: undefined } },
+    });
+    const store = useBrowserStore();
+
+    await store.setSavedSettingsOpdsStart(7, true);
+
+    expect(API.setSavedSettingsOpdsStart).not.toHaveBeenCalled();
+    expect(API.getSavedSettingsList).not.toHaveBeenCalled();
   });
 });

@@ -28,6 +28,7 @@ from codex.settings.db import (
     get_reader_defaults,
     get_settings_defaults,
     oidc_enabled,
+    opds_enabled,
 )
 from codex.views.auth import AuthGenericAPIView, user_payload
 from codex.views.version import version_payload
@@ -108,6 +109,9 @@ class SessionView(AuthGenericAPIView):
             # navigates here only after the local logout POST succeeds.
             if logout_url := oidc_logout_url(self.request):
                 flags["oidc_logout_url"] = logout_url
+            # Only a signed-in user can place a saved view on OPDS. Not
+            # from the row loop: a missing OPDS row counts as on.
+            flags["opds"] = opds_enabled()
         return flags
 
     @staticmethod

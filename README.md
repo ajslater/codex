@@ -1081,6 +1081,12 @@ or
 An admin can turn OPDS off with **Admin → Settings → APIs → OPDS**. Every OPDS
 URL then returns 404.
 
+A signed-in user can put saved views on their OPDS start pages. In the side
+drawer's **Load Saved View** menu, open a view's options (**⋮**) and tick **Show
+on OPDS start page**. The view follows your reading lists on the start page, and
+OPDS v2 clients also show a preview of its first five issues. A change can take
+up to a minute to reach your reader apps.
+
 #### OPDS v1 Clients
 
 - iOS
@@ -1245,6 +1251,9 @@ one reading position.
    download `<author> - <title>` unless **Use server filenames** is on in its
    OPDS catalog settings, so turn that on for Filename matching. A file name
    that two of your comics share matches neither.
+
+KOReader's own OPDS catalog browses Codex through the OPDS v1 URL, and shows the
+saved views you put on the OPDS start page.
 
 Limits:
 
