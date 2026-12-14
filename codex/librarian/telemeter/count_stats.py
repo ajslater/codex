@@ -29,7 +29,7 @@ from codex.models.readinglist import (
     ReadingListSource,
     ReadingListSourceKind,
 )
-from codex.models.settings import SettingsBrowser
+from codex.models.settings import ClientChoices, SettingsBrowser
 
 OTHER_IDENTIFIER_SOURCE: Final = "other"
 # comicbox's closed source vocabulary. A source name read from a comic file
@@ -204,13 +204,40 @@ def _get_list_stats() -> dict[str, Any]:
     }
 
 
+def _get_saved_view_stats() -> dict[str, int]:
+    """
+    Count saved browser views and the ones placed on the OPDS start pages.
+
+    A saved view is a named API browser settings row, as the saved views list
+    selects them. Only registered users' views are counted, so the four counts
+    are one population, views and the users who hold them: an anonymous
+    session can save a view, but its rows are transient and are not counted,
+    as with the personal list counts and the ``per_user`` section. Only a
+    signed-in user can place a view, so the OPDS counts lose nothing by it.
+
+    The name is tested for emptiness and never selected. Nothing else about a
+    view is read: not its filters, search, route or timestamps.
+    """
+    views = SettingsBrowser.objects.filter(
+        user__isnull=False, client=ClientChoices.API
+    ).exclude(name="")
+    placed = views.filter(opds_start=True)
+    return {
+        "saved_view_count": views.count(),
+        "saved_view_user_count": views.values("user").distinct().count(),
+        "opds_saved_view_count": placed.count(),
+        "opds_saved_view_user_count": placed.values("user").distinct().count(),
+    }
+
+
 def get_usage_stats() -> dict[str, Any]:
     """
-    Report reader engagement: bookmarks, reading lists and API keys.
+    Report reader engagement: bookmarks, reading lists, API keys, saved views.
 
-    Counts only; see :func:`_get_list_stats` for the lists. API keys are
-    counted and nothing else: never a name, a prefix, a digest or a
-    timestamp. "Used" is whether ``last_used_at`` is set, never its value.
+    Counts only; see :func:`_get_list_stats` for the lists and
+    :func:`_get_saved_view_stats` for the saved views. API keys are counted
+    and nothing else: never a name, a prefix, a digest or a timestamp. "Used"
+    is whether ``last_used_at`` is set, never its value.
     """
     device_keys = UserApiKey.objects.filter(scope=ApiKeyScope.DEVICE.value)
     universal_keys = UserApiKey.objects.filter(scope=ApiKeyScope.UNIVERSAL.value)
@@ -223,6 +250,7 @@ def get_usage_stats() -> dict[str, Any]:
         "universal_key_used_count": universal_keys.filter(
             last_used_at__isnull=False
         ).count(),
+        **_get_saved_view_stats(),
     }
 
 

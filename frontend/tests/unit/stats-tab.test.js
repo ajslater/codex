@@ -98,6 +98,10 @@ const STATS = {
     listItems: { series: 3, folders: 1 },
     listEntryCount: 310,
     listEntryMissingCount: 12,
+    savedViewCount: 7,
+    savedViewUserCount: 3,
+    opdsSavedViewCount: 2,
+    opdsSavedViewUserCount: 1,
   },
   identifiers: { "metron:comic": 85, "comicvine:comic": 126 },
   adminFlags: {
@@ -232,6 +236,25 @@ describe("AdminStatsTab", () => {
     expect(text).toContain("Reading List Sources by Kind");
     expect(text).toContain("Reading List Issues Missing");
     expect(text).toContain("Top Priority Source");
+  });
+
+  test("labels the saved view counts", () => {
+    // Each label is a substring of a longer one, so containment in the page
+    // text would pass with three of them missing: read the rows by cell.
+    const reading = mountTab()
+      .findAll(".adminKvBlock")
+      .find((block) => block.find(".adminKvCaption").text() === "Reading");
+    const rows = Object.fromEntries(
+      reading
+        .findAll("tr")
+        .map((row) => row.findAll("td").map((cell) => cell.text())),
+    );
+    expect(rows).toMatchObject({
+      "Saved Views": "7",
+      "Users with Saved Views": "3",
+      "Saved Views on OPDS": "2",
+      "Users with Saved Views on OPDS": "1",
+    });
   });
 
   test("boolean buckets read as on and off", () => {
