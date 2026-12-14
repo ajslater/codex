@@ -51,6 +51,9 @@ class BulkTagWriteTask(ScribeTask):
     # filename scheme after its tags are written. With no patch (rename-only),
     # every resolved comic is renamed from its existing on-archive metadata.
     rename: bool = False
+    # True once ``tagwrite_pending`` has counted this write's comics as
+    # queued, so the copy the scribe receives is not counted twice.
+    announced: bool = False
 
 
 class TagWriteAbortTask(ScribeTask):

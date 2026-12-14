@@ -1,5 +1,7 @@
 """Shared pytest fixtures for the Codex test suite."""
 
+from unittest.mock import patch
+
 import pytest
 from rest_registration.settings import registration_settings
 
@@ -53,3 +55,23 @@ def _reset_registration_settings():
     yield
     registration_settings.reset_user_settings()
     registration_settings.reset_attr_cache()
+
+
+@pytest.fixture(autouse=True)
+def _reset_tagwrite_pending():
+    """
+    Forget announced tag writes and drop the queued grace around every test.
+
+    No scribe runs under pytest, so every tag write a test queues stays
+    counted as queued in :mod:`codex.librarian.scribe.tagwrite_pending`. A
+    later read of the same comic (an answer applied after a scan, two answers
+    in a row) would wait the full grace for a write that never starts, and
+    the record would outlive the test. Tests of the grace itself patch it
+    back.
+    """
+    from codex.librarian.scribe import tagwrite_pending
+
+    tagwrite_pending.clear()
+    with patch.object(tagwrite_pending, "QUEUED_GRACE", 0.0):
+        yield
+    tagwrite_pending.clear()
