@@ -25,6 +25,7 @@ border-radius: 128px;
   on macOS needs a current Panels.
 - The library edit dialog says why its folder can't be changed, and the API
   refuses to change it.
+- A community rating filter, and the filters set with it, now saves.
 
 ### 🧑‍💻 Developer
 
