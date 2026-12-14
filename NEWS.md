@@ -12,6 +12,8 @@ border-radius: 128px;
 
 - Saved views can go on your OPDS start pages, from each view's new options
   dialog, which now holds Delete.
+- Online tagging takes a second look when a comic's first page matches no cover:
+  wraparound cover halves, Comic Vine variant covers, then pages 2 and 3.
 
 ### 🐛 Fixed
 
@@ -32,7 +34,7 @@ border-radius: 128px;
 
 ### 🧑‍💻 Developer
 
-- Require comicbox 5.9.2.
+- Require comicbox 5.10.0.
 
 ## v2.8.5
 

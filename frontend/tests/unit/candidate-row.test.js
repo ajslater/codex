@@ -166,6 +166,45 @@ describe("CandidateRow score detail", () => {
     );
   });
 
+  test("names what a second look compared, in the row and its tooltip", () => {
+    /*
+     * comicbox 5.10 can score a cover on page 2, half a wraparound or a
+     * variant cover. The row shows the first page and the main cover, so
+     * it has to say the score came from elsewhere. Touch has no tooltip,
+     * so the row text carries it too.
+     */
+    const wrapper = mountRow({ coverAlternate: "page 2 vs variant cover" });
+
+    const detail = wrapper.find(".candidateScoreDetail");
+    expect(detail.text()).toBe(
+      "Match 100% · Cover 60% (page 2 vs variant cover)",
+    );
+    expect(detail.attributes("title")).toContain("80% metadata");
+    expect(detail.attributes("title")).toContain(
+      "second look (page 2 vs variant cover)",
+    );
+  });
+
+  test.each([null, ""])(
+    "a first-look cover score (coverAlternate %j) reads as before",
+    (coverAlternate) => {
+      const wrapper = mountRow({ coverAlternate });
+
+      const detail = wrapper.find(".candidateScoreDetail");
+      expect(detail.text()).toBe("Match 100% · Cover 60%");
+      expect(detail.attributes("title")).not.toContain("second look");
+    },
+  );
+
+  test("an alternate without a cover score adds nothing", () => {
+    // comicbox sets them together; a stray label must not invent a score.
+    const wrapper = mountRow({ coverScore: null, coverAlternate: "page 2" });
+
+    const detail = wrapper.find(".candidateScoreDetail");
+    expect(detail.text()).toBe("Score excludes cover");
+    expect(detail.attributes("title")).not.toContain("second look");
+  });
+
   test("says the score excludes the cover, without repeating the headline", () => {
     /*
      * A candidate Metron's cover search returned can still carry no cover
