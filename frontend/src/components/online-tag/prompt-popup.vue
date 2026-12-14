@@ -74,22 +74,14 @@
                 </div>
               </div>
             </v-expansion-panel-title>
-            <v-expansion-panel-text>
-              <CandidateRow
-                v-for="(candidate, idx) in prompt.candidates"
-                :key="idx"
-                :candidate="candidate"
-                @pick="pick(prompt, idx)"
-              />
-              <div v-if="coveredCount(prompt) > 1" class="promptCovers">
-                Applies to {{ coveredCount(prompt) }} comics:
-                {{ coveredNames(prompt) }}
-              </div>
-              <div class="promptActions">
-                <!-- None of the candidates is right: the issue's id or URL
-                   for the source that asked. -->
+            <v-expansion-panel-text class="promptBody">
+              <!-- The comic's own id: the issue's id or URL for the source
+                 that asked. An id names one issue, so it tags the comic
+                 the title names and no other. It sits in the title's tint,
+                 above the matches and the line that counts the series,
+                 which speak for every comic the question covers. -->
+              <div v-if="takesId(prompt)" class="promptIdRow">
                 <v-text-field
-                  v-if="takesId(prompt)"
                   :model-value="entered[promptKey(prompt)] || ''"
                   :label="idLabel(prompt)"
                   :error-messages="idErrors[promptKey(prompt)] || []"
@@ -102,24 +94,32 @@
                   @keydown.enter="tagById(prompt)"
                 />
                 <v-btn
-                  v-if="takesId(prompt)"
                   variant="text"
                   size="small"
-                  class="promptAction"
+                  class="promptIdAction"
                   :disabled="!canTagById(prompt)"
                   :loading="submittingKey === promptKey(prompt)"
                   @click="tagById(prompt)"
                 >
                   {{ tagByIdLabel(prompt) }}
                 </v-btn>
-                <v-btn
-                  variant="text"
-                  size="small"
-                  class="promptAction"
-                  @click="skip(prompt)"
-                >
-                  Skip
-                </v-btn>
+              </div>
+              <div class="promptMatches">
+                <CandidateRow
+                  v-for="(candidate, idx) in prompt.candidates"
+                  :key="idx"
+                  :candidate="candidate"
+                  @pick="pick(prompt, idx)"
+                />
+                <div v-if="coveredCount(prompt) > 1" class="promptCovers">
+                  Applies to {{ coveredCount(prompt) }} comics:
+                  {{ coveredNames(prompt) }}
+                </div>
+                <div class="promptActions">
+                  <v-btn variant="text" size="small" @click="skip(prompt)">
+                    Skip
+                  </v-btn>
+                </div>
               </div>
             </v-expansion-panel-text>
           </v-expansion-panel>
@@ -404,22 +404,44 @@ export default {
   font-size: 0.75rem;
 }
 
-/*
- * The id field takes the room the buttons leave, and on a phone a line of
- * its own above them. Top-aligned: an error under the field must not move
- * the buttons, which sit level with the field's input.
- */
 .promptActions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+}
+
+/*
+ * The body's own padding moves to its two blocks, so the id row's tint
+ * reaches the panel's edges and joins the title's.
+ */
+.promptBody :deep(.v-expansion-panel-text__wrapper) {
+  padding: 0;
+}
+
+.promptMatches {
+  padding: 8px 24px 16px;
+}
+
+/*
+ * The comic's id, in the title's tint and under its accent line: part of
+ * the file under review, not of the matches below. The field takes the room
+ * the button leaves, and on a phone a line of its own above it. Top-aligned:
+ * an error under the field must not move the button, which sits level with
+ * the field's input.
+ */
+.promptIdRow {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: flex-start;
   column-gap: 8px;
   row-gap: 4px;
-  padding-top: 12px;
+  padding: 4px 24px 12px;
+  background-color: rgba(var(--v-theme-primary), 0.08);
+  border-left: 3px solid rgb(var(--v-theme-primary));
 }
 
-.promptAction {
+.promptIdAction {
   margin-top: 6px;
 }
 

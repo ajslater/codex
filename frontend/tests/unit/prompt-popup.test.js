@@ -430,7 +430,8 @@ describe("OnlineTagPromptPopup", () => {
 /*
  * None of the candidates is right: the admin enters the issue's id or URL
  * for the source that asked. An id names one issue, so on a series prompt
- * it tags the comic shown and the rest is asked again.
+ * it tags the comic shown and the rest is asked again. Its row sits with
+ * the comic's title, apart from what speaks for the whole series.
  */
 const SERIES = Object.freeze([
   { pk: 7, path: "/comics/kapitan.cbz" },
@@ -441,10 +442,15 @@ const idField = (wrapper) =>
     .findAllComponents({ name: "VTextField" })
     .find((f) => f.classes("promptIdField"));
 const idInput = (wrapper) => wrapper.find(".promptIdField input");
-const tagButton = (wrapper) =>
-  wrapper
-    .findAll(".promptActions button")
-    .find((button) => button.text().endsWith("by ID"));
+const tagButton = (wrapper) => wrapper.find(".promptIdRow button");
+const buttonTexts = (wrapper, selector) =>
+  wrapper.findAll(`${selector} button`).map((button) => button.text());
+// Whether ``first`` comes before ``second`` in the document.
+const isBefore = (first, second) =>
+  Boolean(
+    first.element.compareDocumentPosition(second.element) &
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
 
 async function mountWithKeys(configuredSources, promptFields = {}) {
   const mounted = mountPopup([candidate()], promptFields);
@@ -467,15 +473,14 @@ describe("OnlineTagPromptPopup tag by ID", () => {
     expect(useAdminStore().loadTaggingDefaults).toHaveBeenCalled();
   });
 
-  test("one field, named for the source that asked, beside the buttons", async () => {
+  test("one field, named for the source that asked, beside its button", async () => {
     const { wrapper } = await mountWithKeys(["metron", "comicvine"]);
 
-    const fields = wrapper.findAll(".promptActions input");
-    expect(fields).toHaveLength(1);
+    expect(wrapper.findAll("input")).toHaveLength(1);
+    expect(wrapper.findAll(".promptIdRow input")).toHaveLength(1);
     expect(idField(wrapper).props("label")).toBe("Comic Vine ID or URL");
-    expect(
-      wrapper.findAll(".promptActions button").map((b) => b.text()),
-    ).toEqual(["Tag by ID", "Skip"]);
+    expect(buttonTexts(wrapper, ".promptIdRow")).toEqual(["Tag by ID"]);
+    expect(buttonTexts(wrapper, ".promptActions")).toEqual(["Skip"]);
     // No title or hint over it.
     expect(wrapper.text()).not.toContain("None of these?");
     expect(wrapper.text()).not.toContain("beside its source");
@@ -485,7 +490,8 @@ describe("OnlineTagPromptPopup tag by ID", () => {
     const { wrapper } = await mountWithKeys(["metron"]);
 
     expect(idInput(wrapper).exists()).toBe(false);
-    expect(tagButton(wrapper)).toBeUndefined();
+    expect(wrapper.find(".promptIdRow").exists()).toBe(false);
+    expect(buttonTexts(wrapper, ".promptActions")).toEqual(["Skip"]);
   });
 
   test("the button waits for an id", async () => {
@@ -588,6 +594,23 @@ describe("OnlineTagPromptPopup tag by ID", () => {
 
     expect(tagButton(wrapper).text()).toBe("Tag this comic by ID");
     expect(wrapper.text()).not.toContain("asked again");
+  });
+
+  test("on a series prompt the id is the comic's, apart from the series' count", async () => {
+    const { wrapper } = await mountWithKeys(["comicvine"], {
+      comics: [...SERIES],
+    });
+    const idRow = wrapper.find(".promptIdRow");
+    const matches = wrapper.find(".promptMatches");
+
+    // The count of comics speaks for Pick and Skip, which sit with it.
+    expect(matches.text()).toContain("Applies to 2 comics");
+    expect(matches.find(".promptActions").text()).toBe("Skip");
+    // The id row says nothing of them and comes first, under the title.
+    expect(idRow.text()).not.toContain("comics");
+    expect(matches.find("input").exists()).toBe(false);
+    expect(isBefore(wrapper.find(".promptPath"), idRow)).toBe(true);
+    expect(isBefore(idRow, matches)).toBe(true);
   });
 });
 
