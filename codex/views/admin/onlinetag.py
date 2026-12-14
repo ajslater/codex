@@ -126,6 +126,36 @@ def _default_sources(
     return [source for source in order if source in configured]
 
 
+def _entered_ids(raw_ids: Mapping[str, str]) -> dict[str, str]:
+    """Keep the sources whose id field holds more than whitespace."""
+    return {source: raw for source, raw in raw_ids.items() if (raw or "").strip()}
+
+
+def _parse_source_ids(
+    entered: Mapping[str, str], configured: frozenset[str]
+) -> dict[str, int]:
+    """
+    Parse ids entered beside their sources into ``{source: issue_id}``.
+
+    Each id is read with the source it was entered for, so a bare number is
+    that source's. Raises ``ValueError`` with a user-facing message for a
+    source with no key or an id that names another source.
+    """
+    ids: dict[str, int] = {}
+    for source, raw in entered.items():
+        if source not in configured:
+            msg = f"No {source} credentials configured."
+            raise ValueError(msg)
+        parsed_source, issue_id = parse_identifier_input(
+            raw, source_hint=source, configured_sources=configured
+        )
+        if parsed_source != source:
+            msg = f"That id is a {parsed_source} id, but it was entered for {source}."
+            raise ValueError(msg)
+        ids[source] = issue_id
+    return ids
+
+
 class AdminOnlineTagStartView(FilteredComicPksView):
     """Start an online tagging scan."""
 
@@ -140,9 +170,7 @@ class AdminOnlineTagStartView(FilteredComicPksView):
         session can mix id retrieval and search. Raises ``ValueError`` with a
         user-facing message.
         """
-        entered = {
-            source: raw for source, raw in raw_ids.items() if (raw or "").strip()
-        }
+        entered = _entered_ids(raw_ids)
         if not entered:
             return {}
         if not configured:
@@ -151,21 +179,7 @@ class AdminOnlineTagStartView(FilteredComicPksView):
         if unselected := sorted(set(entered) - set(sources)):
             msg = f"Pinned id for unselected source(s): {', '.join(unselected)}."
             raise ValueError(msg)
-        ids: dict[str, int] = {}
-        for source, raw in entered.items():
-            if source not in configured:
-                msg = f"No {source} credentials configured."
-                raise ValueError(msg)
-            parsed_source, issue_id = parse_identifier_input(
-                raw, source_hint=source, configured_sources=configured
-            )
-            if parsed_source != source:
-                msg = (
-                    f"That id is a {parsed_source} id, but it was entered for {source}."
-                )
-                raise ValueError(msg)
-            ids[source] = issue_id
-        return ids
+        return _parse_source_ids(entered, configured)
 
     def _comic_pks_error(self, comic_pks: frozenset[int], *, pinned: bool) -> str:
         """Return a user-facing message when the resolved comics are unusable."""
@@ -422,6 +436,40 @@ class AdminOnlineTagPromptsView(AdminAPIView):
 class AdminOnlineTagPromptResponseView(AdminAPIView):
     """Resolve a single deferred prompt by fingerprint."""
 
+    @staticmethod
+    def _manual_ids(raw_ids: Mapping[str, str]) -> dict[str, int]:
+        """
+        Parse a ``manual`` answer's ids, entered beside their sources.
+
+        The answer when no candidate was right: the issue the admin found,
+        by id or URL, for one source or several. Raises ``ValueError`` with
+        a user-facing message.
+        """
+        entered = _entered_ids(raw_ids)
+        if not entered:
+            msg = "Enter an issue ID or URL for at least one source."
+            raise ValueError(msg)
+        defaults = ComicboxTaggingDefaults.objects.filter(pk=1).first()
+        return _parse_source_ids(entered, frozenset(configured_sources(defaults)))
+
+    @classmethod
+    def _payload(cls, data: Mapping[str, Any]) -> Any:
+        """
+        Return the answer's payload as the daemon takes it.
+
+        A pick is its candidate's index. A ``manual`` answer with ids is
+        ``{source: issue_id}``; one sent the older way, as a
+        ``source:id`` string, passes as it came.
+        """
+        payload = data.get("payload") or None
+        match data["action"]:
+            case "manual" if data.get("ids") or not payload:
+                return cls._manual_ids(data.get("ids") or {})
+            case "choose" if payload:
+                with contextlib.suppress(ValueError):
+                    payload = int(payload)
+        return payload
+
     def post(self, request, fingerprint):
         """Enqueue a prompt response task."""
         serializer = OnlineTagPromptResponseSerializer(data=request.data)
@@ -433,10 +481,10 @@ class AdminOnlineTagPromptResponseView(AdminAPIView):
             with contextlib.suppress(ValueError):
                 chosen_volume_id = int(data["chosen_volume_id"])
 
-        payload = data.get("payload") or None
-        if data["action"] == "choose" and payload:
-            with contextlib.suppress(ValueError):
-                payload = int(payload)
+        try:
+            payload = self._payload(data)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
 
         task = OnlineTagPromptResponseTask(
             prompt_fingerprint=fingerprint,

@@ -32,7 +32,7 @@
         <v-expansion-panels v-if="pendingPrompts.length" v-model="openPanel">
           <v-expansion-panel
             v-for="prompt in pendingPrompts"
-            :key="prompt.fingerprint"
+            :key="promptKey(prompt)"
           >
             <!-- The title is the file under review; the tint sets it
                apart from the candidate matches listed under it. -->
@@ -85,7 +85,43 @@
                 Applies to {{ coveredCount(prompt) }} comics:
                 {{ coveredNames(prompt) }}
               </div>
+              <!-- None of the candidates is right: the admin enters the
+                 issue by id or URL beside its source. -->
+              <section v-if="idSources(prompt).length" class="promptById">
+                <div class="promptByIdTitle">{{ byIdTitle }}</div>
+                <div class="promptByIdHint">
+                  {{ byIdHint }}
+                  <template v-if="coveredCount(prompt) > 1">
+                    {{ byIdOneComicNote(prompt) }}
+                  </template>
+                </div>
+                <OnlineTagSourceIdFields
+                  :model-value="enteredIds[promptKey(prompt)] || {}"
+                  :sources="idSources(prompt)"
+                  :disabled-sources="unconfiguredReasons"
+                  :invalid="Boolean(idsInvalid[promptKey(prompt)])"
+                  @update:model-value="setEnteredIds(prompt, $event)"
+                  @update:invalid="setIdsInvalid(prompt, $event)"
+                  @submit="tagById(prompt)"
+                />
+                <div
+                  v-if="byIdErrors[promptKey(prompt)]"
+                  class="promptByIdError"
+                >
+                  {{ byIdErrors[promptKey(prompt)] }}
+                </div>
+              </section>
               <div class="promptActions">
+                <v-btn
+                  v-if="idSources(prompt).length"
+                  variant="text"
+                  size="small"
+                  :disabled="!canTagById(prompt)"
+                  :loading="submittingKey === promptKey(prompt)"
+                  @click="tagById(prompt)"
+                >
+                  Tag by ID
+                </v-btn>
                 <v-btn variant="text" size="small" @click="skip(prompt)">
                   Skip
                 </v-btn>
@@ -104,8 +140,18 @@ import { mapActions, mapState, mapWritableState } from "pinia";
 
 import CandidateRow from "@/components/online-tag/candidate-row.vue";
 import FileCoverThumb from "@/components/online-tag/file-cover-thumb.vue";
-import { sourceLabel } from "@/components/online-tag/source-labels";
-import { promptComics, useOnlineTagStore } from "@/stores/online-tag";
+import OnlineTagSourceIdFields from "@/components/online-tag/source-id-fields.vue";
+import {
+  SUPPORTED_SOURCES,
+  sourceLabel,
+} from "@/components/online-tag/source-labels";
+import { useAdminStore } from "@/stores/admin";
+import { getErrors } from "@/stores/common";
+import {
+  promptComics,
+  promptKey,
+  useOnlineTagStore,
+} from "@/stores/online-tag";
 
 // How many filenames a prompt lists before it stops naming them.
 const NAMED_COMICS = 3;
@@ -116,6 +162,7 @@ export default {
   components: {
     CandidateRow,
     FileCoverThumb,
+    OnlineTagSourceIdFields,
   },
   data() {
     return {
@@ -125,11 +172,32 @@ export default {
       openPanel: 0,
       closeHint:
         "Matches stay queued — reopen from the menu or the Tagging tab.",
+      byIdTitle: "None of these? Tag by ID",
+      byIdHint: "Enter the issue's ID or URL beside its source.",
+      // Per prompt, by promptKey: the ids typed so far, whether any of them
+      // can't be used, and why the server refused them.
+      enteredIds: {},
+      idsInvalid: {},
+      byIdErrors: {},
+      // The promptKey of the answer in flight, so it can't be sent twice.
+      submittingKey: "",
     };
   },
   computed: {
     ...mapState(useOnlineTagStore, ["pendingPrompts", "snapshot"]),
     ...mapWritableState(useOnlineTagStore, ["promptDialogOpen"]),
+    ...mapState(useAdminStore, ["taggingDefaults"]),
+    configuredSources() {
+      return new Set(this.taggingDefaults?.configuredSources || []);
+    },
+    unconfiguredReasons() {
+      // Why an id naming one of these can't be used here. They get no field.
+      return Object.fromEntries(
+        SUPPORTED_SOURCES.filter(
+          (source) => !this.configuredSources.has(source),
+        ).map((source) => [source, `${sourceLabel(source)} has no API key.`]),
+      );
+    },
     // The session has finished only when a snapshot exists and reports the scan
     // is neither active nor resumable (paused). Until then, closing the dialog
     // is a "Cancel" out of an in-progress session rather than a "Dismiss".
@@ -147,12 +215,24 @@ export default {
       return `Online Tagging Match Review — ${count} pending`;
     },
   },
+  watch: {
+    promptDialogOpen: {
+      handler(open) {
+        // Which sources have keys decides which id fields there are.
+        if (open) this.loadTaggingDefaults();
+      },
+      immediate: true,
+    },
+  },
   methods: {
     ...mapActions(useOnlineTagStore, [
       "resolvePrompt",
+      "resolvePromptByIds",
       "pauseSession",
       "skipAllPrompts",
     ]),
+    ...mapActions(useAdminStore, ["loadTaggingDefaults"]),
+    promptKey,
     sourceLabel,
     promptFilename(path) {
       if (!path) return "Unknown";
@@ -199,6 +279,53 @@ export default {
     },
     skip(prompt) {
       this.resolvePrompt(prompt.fingerprint, "skip", null, null);
+    },
+    idSources(prompt) {
+      // A field for every source with a key, the one that asked first.
+      return [prompt.source, ...SUPPORTED_SOURCES].filter(
+        (source, index, all) =>
+          this.configuredSources.has(source) && all.indexOf(source) === index,
+      );
+    },
+    byIdOneComicNote(prompt) {
+      const rest = this.coveredCount(prompt) - 1;
+      const others =
+        rest === 1 ? "the other comic is" : `the other ${rest} are`;
+      return `An ID tags ${this.promptFilename(prompt.path)} only; ${others} asked again.`;
+    },
+    setEnteredIds(prompt, ids) {
+      const key = promptKey(prompt);
+      this.enteredIds[key] = ids;
+      this.byIdErrors[key] = "";
+    },
+    setIdsInvalid(prompt, invalid) {
+      this.idsInvalid[promptKey(prompt)] = invalid;
+    },
+    canTagById(prompt) {
+      const key = promptKey(prompt);
+      const entered = Object.values(this.enteredIds[key] || {});
+      return (
+        entered.some((token) => String(token).trim()) &&
+        !this.idsInvalid[key] &&
+        !this.submittingKey
+      );
+    },
+    async tagById(prompt) {
+      if (!this.canTagById(prompt)) return;
+      const key = promptKey(prompt);
+      this.submittingKey = key;
+      try {
+        await this.resolvePromptByIds(prompt.fingerprint, {
+          ...this.enteredIds[key],
+        });
+        delete this.enteredIds[key];
+        delete this.idsInvalid[key];
+      } catch (error) {
+        // The prompt and the text stay for another try.
+        this.byIdErrors[key] = getErrors(error).join(" ");
+      } finally {
+        this.submittingKey = "";
+      }
     },
     skipAll() {
       this.skipAllPrompts();
@@ -267,6 +394,27 @@ export default {
 .promptCovers {
   padding-top: 8px;
   color: rgb(var(--v-theme-text-secondary));
+  font-size: 0.75rem;
+}
+
+.promptById {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 12px;
+}
+
+.promptByIdTitle {
+  font-weight: 500;
+}
+
+.promptByIdHint {
+  color: rgb(var(--v-theme-text-secondary));
+  font-size: 0.75rem;
+}
+
+.promptByIdError {
+  color: rgb(var(--v-theme-error));
   font-size: 0.75rem;
 }
 

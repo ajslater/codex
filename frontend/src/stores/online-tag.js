@@ -3,6 +3,23 @@ import { defineStore } from "pinia";
 import { HTTP } from "@/api/v4/base";
 
 /*
+ * The comics an answer speaks for: the ones it writes or skips. Mirrors the
+ * daemon's ``answered_comics``.
+ *
+ * A skip, or a Pick that names a volume, speaks for every comic waiting on
+ * the question. A Pick with no volume, or an id entered by hand, names one
+ * issue: it answers the representative and the rest is asked again. On a
+ * prompt that was itself asked again, a Pick with no volume answers none.
+ */
+export function answeredComics(prompt, action, chosenVolumeId) {
+  const comics = promptComics(prompt);
+  const isWithVolume = (chosenVolumeId ?? "") !== "";
+  if (action === "skip" || (action === "choose" && isWithVolume)) return comics;
+  if (action === "choose" && prompt?.requeued) return [];
+  return comics.slice(0, 1);
+}
+
+/*
  * The document title with a "(N) " prefix while N matches wait for review, so
  * a background tab announces them. No title, nothing to prefix.
  */
@@ -24,15 +41,28 @@ export function promptComics(prompt) {
   return prompt?.pk == undefined ? [] : [{ pk: prompt.pk, path: prompt.path }];
 }
 
+/*
+ * One asking of a prompt: its fingerprint and its representative comic.
+ *
+ * An answer that names one issue (a Pick with no volume, or an id entered by
+ * hand) writes the representative, and the rest of the series is asked again
+ * under the same fingerprint with its first follower as the representative.
+ * A fingerprint alone would keep that re-asked prompt hidden as answered.
+ */
+export function promptKey(prompt) {
+  return `${prompt?.fingerprint ?? ""}:${prompt?.pk ?? ""}`;
+}
+
 export const useOnlineTagStore = defineStore("onlineTag", {
   state: () => ({
     activeSessionId: null,
     pendingPrompts: [],
     promptDialogOpen: false,
-    // Fingerprints the admin just answered. The daemon removes answered
-    // prompts from its cache only when it gets a chance (a busy scan defers
-    // that to between comics), so a re-fetch can briefly resurrect one. We
-    // suppress these until the backend stops returning them — see loadPrompts.
+    // Prompts the admin just answered, by promptKey. The daemon removes
+    // answered prompts from its cache only when it gets a chance (a busy scan
+    // defers that to between comics), so a re-fetch can briefly resurrect
+    // one. We suppress these until the backend stops returning them — see
+    // loadPrompts.
     recentlyResolved: [],
     // Live (or last-finished) status snapshot for the admin Tagging-tab
     // status table: batch progress, per-source rate state, and a capped
@@ -117,15 +147,16 @@ export const useOnlineTagStore = defineStore("onlineTag", {
       if (requestId !== this._promptsRequestId) return;
       const raw = response.data.prompts || [];
       // Reconcile against optimistic local resolutions. Drop any
-      // recently-answered fingerprint the backend still echoes (it's lagging),
+      // recently-answered prompt the backend still echoes (it's lagging),
       // and forget the suppression once it's actually gone — a drifted
-      // re-queue returns under a *new* fingerprint, so it surfaces normally.
-      const rawFingerprints = new Set(raw.map((p) => p.fingerprint));
-      this.recentlyResolved = this.recentlyResolved.filter((fp) =>
-        rawFingerprints.has(fp),
+      // re-queue returns under a *new* fingerprint, and the rest of a series
+      // asked again under a new representative, so both surface normally.
+      const rawKeys = new Set(raw.map((p) => promptKey(p)));
+      this.recentlyResolved = this.recentlyResolved.filter((key) =>
+        rawKeys.has(key),
       );
       this.pendingPrompts = raw.filter(
-        (p) => !this.recentlyResolved.includes(p.fingerprint),
+        (p) => !this.recentlyResolved.includes(promptKey(p)),
       );
       /*
        * Only ever closes the dialog; it opens from a click on a Review
@@ -142,9 +173,10 @@ export const useOnlineTagStore = defineStore("onlineTag", {
         this.promptDialogOpen = false;
       }
     },
-    rememberResolved(fingerprint) {
-      if (fingerprint && !this.recentlyResolved.includes(fingerprint)) {
-        this.recentlyResolved.push(fingerprint);
+    rememberResolved(prompt) {
+      const key = promptKey(prompt);
+      if (prompt?.fingerprint && !this.recentlyResolved.includes(key)) {
+        this.recentlyResolved.push(key);
       }
     },
     rememberLocalOutcome(pk, status, source) {
@@ -178,13 +210,56 @@ export const useOnlineTagStore = defineStore("onlineTag", {
         payload: String(payload ?? ""),
         chosenVolumeId: String(chosenVolumeId ?? ""),
       });
-      this.rememberResolved(fingerprint);
-      // One answer covers every comic of the series that asked, so every one
-      // of their rows leaves "needs review" at once rather than one per click.
+      const answered = answeredComics(prompt, action, chosenVolumeId);
+      // A re-asked prompt picked with no volume answers none of its comics
+      // and is asked again as it stands: suppressing it would hide it.
+      if (!prompt?.requeued || answered.length > 0) {
+        this.rememberResolved(prompt);
+      }
+      // A skip, or a pick with a volume, covers every comic of the series
+      // that asked, so every one of their rows leaves "needs review" at once
+      // rather than one per click. A pick that names one issue covers one.
       const status = action === "skip" ? "user_skipped" : "user_matched";
-      for (const comic of promptComics(prompt)) {
+      for (const comic of answered) {
         this.rememberLocalOutcome(comic.pk, status, prompt?.source);
       }
+      this.dropPrompt(fingerprint);
+    },
+    async resolvePromptByIds(fingerprint, ids) {
+      /*
+       * None of the candidates was right: the admin entered the issue by id
+       * or URL, beside its source ({metron: "123", comicvine: "4000-5"}).
+       * An id names one issue, so it answers the representative alone; the
+       * rest of a series is asked again, first in the queue. A 400 (an id
+       * that isn't one, or a source with no key) throws and changes nothing
+       * here, so the prompt and its text stay for another try.
+       */
+      const prompt = this.pendingPrompts.find(
+        (p) => p.fingerprint === fingerprint,
+      );
+      await HTTP.post(`/admin/tag-prompts/${fingerprint}`, {
+        action: "manual",
+        ids,
+      });
+      this.rememberResolved(prompt);
+      // Only the representative: its followers go back to needs-review, so
+      // an optimistic match on them would never agree with the server. Each
+      // entered source matched, and the source that asked, given no id of
+      // its own, skipped.
+      const [representative] = answeredComics(prompt, "manual", null);
+      for (const source of Object.keys(ids)) {
+        this.rememberLocalOutcome(representative?.pk, "user_matched", source);
+      }
+      if (prompt?.source && !Object.hasOwn(ids, prompt.source)) {
+        this.rememberLocalOutcome(
+          representative?.pk,
+          "user_skipped",
+          prompt.source,
+        );
+      }
+      this.dropPrompt(fingerprint);
+    },
+    dropPrompt(fingerprint) {
       this.pendingPrompts = this.pendingPrompts.filter(
         (p) => p.fingerprint !== fingerprint,
       );
@@ -220,7 +295,7 @@ export const useOnlineTagStore = defineStore("onlineTag", {
     async skipAllPrompts() {
       await HTTP.post("/admin/tag-prompts/skip-all");
       for (const p of this.pendingPrompts) {
-        this.rememberResolved(p.fingerprint);
+        this.rememberResolved(p);
         for (const comic of promptComics(p)) {
           this.rememberLocalOutcome(comic.pk, "user_skipped", p.source);
         }

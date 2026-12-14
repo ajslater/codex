@@ -1,11 +1,12 @@
 /*
  * Tests for the unified Online Tagging dialog.
  *
- * One pane: sources, optional per-source pinned ids, and the search controls.
- * A source with a pinned id is fetched by that id; the rest are searched, in
- * one session — so the action button reads "Search", "Tag by ID", or
- * "Tag by ID & Search" depending on how many selected sources are pinned. The
- * id inputs only appear when the selection is a single, id-taggable comic.
+ * One pane: a row per source, each with an issue id field, and the search
+ * controls. A checked source with an id is fetched by that id; the rest are
+ * searched, in one session — so the action button reads "Search", "Tag by
+ * ID", or "Tag by ID & Search" depending on how many selected sources are
+ * pinned. The id fields only appear when the selection is a single,
+ * id-taggable comic.
  */
 import { createTestingPinia } from "@pinia/testing";
 import { mount } from "@vue/test-utils";
@@ -49,6 +50,31 @@ function sourceInput(wrapper, source) {
     .find(`input[value="${source}"]`);
 }
 
+const LABELS = Object.freeze({
+  metron: "Metron Cloud",
+  comicvine: "Comic Vine",
+  versedb: "VerseDB",
+});
+const METRON_URL = "https://metron.cloud/issue/12345/";
+
+function idField(wrapper, source) {
+  return wrapper.find(`input[aria-label="${LABELS[source]} issue ID or URL"]`);
+}
+
+async function pasteId(wrapper, source, text) {
+  const input = idField(wrapper, source);
+  await input.trigger("paste");
+  input.element.value = text;
+  await input.trigger("input");
+  await wrapper.vm.$nextTick();
+}
+
+async function typeId(wrapper, source, text) {
+  const input = idField(wrapper, source);
+  input.element.value = text;
+  await input.trigger("input");
+}
+
 describe("OnlineTagLauncherDialog", () => {
   describe("action button", () => {
     test("reads Search when nothing is pinned", async () => {
@@ -64,7 +90,7 @@ describe("OnlineTagLauncherDialog", () => {
       const { wrapper } = mountDialog();
 
       wrapper.vm.sources = ["metron"];
-      wrapper.vm.idInputs = ["metron:12345"];
+      wrapper.vm.ids = { metron: "12345" };
       await wrapper.vm.$nextTick();
 
       expect(wrapper.vm.actionLabel).toBe("Tag by ID");
@@ -74,7 +100,7 @@ describe("OnlineTagLauncherDialog", () => {
       const { wrapper } = mountDialog();
 
       wrapper.vm.sources = ["metron", "comicvine"];
-      wrapper.vm.idInputs = ["metron:12345"];
+      wrapper.vm.ids = { metron: "12345" };
       await wrapper.vm.$nextTick();
 
       expect(wrapper.vm.actionLabel).toBe("Tag by ID & Search");
@@ -98,19 +124,21 @@ describe("OnlineTagLauncherDialog", () => {
       expect(wrapper.vm.actionDisabled).toBe(false);
     });
 
-    test("an id for an unconfigured source blocks submit", async () => {
+    test("an id for an unconfigured source blocks submit and says why", async () => {
       const { wrapper } = mountDialog({
         taggingDefaults: {
           configuredSources: ["metron"],
         },
       });
-
       wrapper.vm.sources = ["metron"];
-      wrapper.vm.idInputs = ["comicvine:4000-456"];
       await wrapper.vm.$nextTick();
 
-      expect(wrapper.vm.pinnedIds).toEqual({});
-      expect(wrapper.vm.unconfiguredIdWarning).toContain("Comic Vine");
+      await pasteId(wrapper, "metron", "comicvine:4000-456");
+
+      expect(wrapper.vm.pinnedIds).toEqual({ metron: "comicvine:4000-456" });
+      expect(wrapper.text()).toContain(
+        "That is a Comic Vine ID. Comic Vine has no API key.",
+      );
       expect(wrapper.vm.actionDisabled).toBe(true);
     });
 
@@ -126,7 +154,7 @@ describe("OnlineTagLauncherDialog", () => {
     });
   });
 
-  describe("source checkboxes", () => {
+  describe("source rows", () => {
     test("an unconfigured source is disabled and the group says why", async () => {
       const { wrapper } = mountDialog({
         taggingDefaults: {
@@ -145,6 +173,9 @@ describe("OnlineTagLauncherDialog", () => {
       expect(wrapper.text()).toContain(
         "Comic Vine and VerseDB have no API key. Add one in Admin → Tagging.",
       );
+      // Its id field is disabled too, and says so.
+      expect(idField(wrapper, "comicvine").element.disabled).toBe(true);
+      expect(wrapper.text()).toContain("Comic Vine has no API key.");
     });
 
     test("an empty selection explains the disabled action", async () => {
@@ -167,24 +198,102 @@ describe("OnlineTagLauncherDialog", () => {
       expect(wrapper.text()).not.toContain("Pick at least one source");
     });
 
-    test("a pinned id checks its source's box", async () => {
+    test("entering an id checks its row", async () => {
       const { wrapper } = mountDialog();
       wrapper.vm.sources = ["comicvine"];
       await wrapper.vm.$nextTick();
       expect(sourceInput(wrapper, "metron").element.checked).toBe(false);
 
-      wrapper.vm.idInputs = ["metron:12345"];
-      await wrapper.vm.$nextTick();
+      await typeId(wrapper, "metron", "12345");
       await wrapper.vm.$nextTick();
 
+      expect(wrapper.vm.sources).toContain("metron");
       expect(sourceInput(wrapper, "metron").element.checked).toBe(true);
+    });
+
+    test("unchecking keeps the text and sends nothing for it", async () => {
+      const { wrapper, onlineTagStore } = mountDialog();
+      wrapper.vm.sources = ["comicvine"];
+      await wrapper.vm.$nextTick();
+      await typeId(wrapper, "metron", "12345");
+      await wrapper.vm.$nextTick();
+
+      await sourceInput(wrapper, "metron").setValue(false);
+      // Typing in another row does not check it again.
+      await typeId(wrapper, "comicvine", "4000-456");
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.sources).toEqual(["comicvine"]);
+      expect(idField(wrapper, "metron").element.value).toBe("12345");
+      expect(wrapper.vm.pinnedIds).toEqual({ comicvine: "4000-456" });
+
+      await wrapper.vm.submit();
+      expect(onlineTagStore.startSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sources: ["comicvine"],
+          ids: { comicvine: "4000-456" },
+        }),
+      );
+    });
+
+    test("a bare number in the Comic Vine row pins Comic Vine", async () => {
+      const { wrapper } = mountDialog();
+      wrapper.vm.sources = ["metron", "comicvine"];
+      await wrapper.vm.$nextTick();
+
+      await typeId(wrapper, "comicvine", "12345");
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.pinnedIds).toEqual({ comicvine: "12345" });
+      expect(wrapper.vm.actionLabel).toBe("Tag by ID & Search");
+    });
+
+    test("a Metron url pasted in the Comic Vine row moves to Metron's", async () => {
+      const { wrapper } = mountDialog();
+      wrapper.vm.sources = ["comicvine"];
+      await wrapper.vm.$nextTick();
+
+      await pasteId(wrapper, "comicvine", METRON_URL);
+
+      expect(idField(wrapper, "metron").element.value).toBe(METRON_URL);
+      expect(idField(wrapper, "comicvine").element.value).toBe("");
+      expect(wrapper.vm.sources).toEqual(["comicvine", "metron"]);
+      expect(wrapper.vm.pinnedIds).toEqual({ metron: METRON_URL });
+    });
+
+    test("an id no field can read blocks submit and says why", async () => {
+      const { wrapper } = mountDialog();
+      wrapper.vm.sources = ["metron"];
+      await wrapper.vm.$nextTick();
+
+      await typeId(wrapper, "metron", "issue twelve");
+      await idField(wrapper, "metron").trigger("change");
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.text()).toContain("Not a Metron Cloud issue ID or URL.");
+      expect(wrapper.vm.actionDisabled).toBe(true);
+    });
+
+    test("Enter in an id field submits", async () => {
+      const { wrapper, onlineTagStore } = mountDialog();
+      wrapper.vm.sources = ["metron"];
+      await wrapper.vm.$nextTick();
+
+      await typeId(wrapper, "metron", "12345");
+      await idField(wrapper, "metron").trigger("keydown", { key: "Enter" });
+
+      expect(onlineTagStore.startSession).toHaveBeenCalledWith(
+        expect.objectContaining({ ids: { metron: "12345" } }),
+      );
     });
   });
 
-  describe("idTaggable (whether the id inputs exist)", () => {
-    test("true for a single comic", () => {
+  describe("idTaggable (whether the id fields exist)", () => {
+    test("true for a single comic", async () => {
       const { wrapper } = mountDialog();
+      await wrapper.vm.$nextTick();
       expect(wrapper.vm.idTaggable).toBe(true);
+      expect(idField(wrapper, "metron").exists()).toBe(true);
     });
 
     test("false for a group", () => {
@@ -194,11 +303,14 @@ describe("OnlineTagLauncherDialog", () => {
       expect(wrapper.vm.idTaggable).toBe(false);
     });
 
-    test("false for a multi-comic selection", () => {
+    test("several comics get the checkboxes alone", async () => {
       const { wrapper } = mountDialog({
         book: { collection: "comics", ids: [7, 8] },
       });
+      await wrapper.vm.$nextTick();
       expect(wrapper.vm.idTaggable).toBe(false);
+      expect(idField(wrapper, "metron").exists()).toBe(false);
+      expect(sourceInput(wrapper, "metron").exists()).toBe(true);
     });
   });
 
@@ -245,7 +357,7 @@ describe("OnlineTagLauncherDialog", () => {
       const { wrapper, onlineTagStore } = mountDialog();
 
       wrapper.vm.sources = ["metron", "comicvine"];
-      wrapper.vm.idInputs = ["metron:12345"];
+      wrapper.vm.ids = { metron: "metron:12345" };
       await wrapper.vm.$nextTick();
       await wrapper.vm.submit();
 
@@ -262,12 +374,12 @@ describe("OnlineTagLauncherDialog", () => {
       const { wrapper, onlineTagStore } = mountDialog();
 
       wrapper.vm.sources = ["metron"];
-      wrapper.vm.idInputs = ["metron:12345"];
+      wrapper.vm.ids = { metron: "12345" };
       await wrapper.vm.$nextTick();
       await wrapper.vm.submit();
 
       expect(onlineTagStore.startSession).toHaveBeenCalledWith(
-        expect.objectContaining({ ids: { metron: "metron:12345" } }),
+        expect.objectContaining({ ids: { metron: "12345" } }),
       );
       expect(wrapper.emitted("started")).toBeTruthy();
     });
@@ -276,24 +388,24 @@ describe("OnlineTagLauncherDialog", () => {
       const { wrapper, onlineTagStore } = mountDialog();
 
       wrapper.vm.sources = ["metron", "comicvine"];
-      wrapper.vm.idInputs = ["metron:12345", "comicvine:4000-456"];
+      wrapper.vm.ids = { metron: "12345", comicvine: "4000-456" };
       await wrapper.vm.$nextTick();
       await wrapper.vm.submit();
 
       expect(onlineTagStore.startSession).toHaveBeenCalledWith(
         expect.objectContaining({
-          ids: { metron: "metron:12345", comicvine: "comicvine:4000-456" },
+          ids: { metron: "12345", comicvine: "4000-456" },
         }),
       );
     });
 
-    test("a stale id can't leak from a selection with no id inputs", async () => {
+    test("a stale id can't leak from a selection with no id fields", async () => {
       const { wrapper, onlineTagStore } = mountDialog({
         book: { collection: "comics", ids: [7, 8], childCount: 2 },
       });
 
       wrapper.vm.sources = ["metron"];
-      wrapper.vm.idInputs = ["metron:12345"];
+      wrapper.vm.ids = { metron: "12345" };
       await wrapper.vm.$nextTick();
       await wrapper.vm.submit();
 
@@ -304,93 +416,8 @@ describe("OnlineTagLauncherDialog", () => {
     });
   });
 
-  describe("pinned ids", () => {
-    test("pinning a source that isn't selected selects it", async () => {
-      const { wrapper } = mountDialog();
-
-      wrapper.vm.sources = ["comicvine"];
-      await wrapper.vm.$nextTick();
-      wrapper.vm.idInputs = ["metron:12345"];
-      await wrapper.vm.$nextTick();
-
-      expect(wrapper.vm.sources).toContain("metron");
-    });
-
-    test("clicking an existing-id chip selects its source", async () => {
-      const { wrapper } = mountDialog({
-        identifiers: [
-          {
-            source: "metron",
-            type: "comic",
-            code: "12345",
-            displayName: "Metron",
-          },
-        ],
-      });
-
-      wrapper.vm.sources = ["comicvine"];
-      await wrapper.vm.$nextTick();
-      wrapper.vm.addId(wrapper.vm.existingOptions[0].value);
-      await wrapper.vm.$nextTick();
-
-      expect(wrapper.vm.sources).toContain("metron");
-      expect(wrapper.vm.pinnedIds).toEqual({ metron: "metron:12345" });
-    });
-
-    test("a bare number pins once its source is picked", async () => {
-      const { wrapper } = mountDialog();
-
-      wrapper.vm.idInputs = ["12345"];
-      await wrapper.vm.$nextTick();
-      expect(wrapper.vm.pinnedIds).toEqual({});
-
-      wrapper.vm.sourceChoice = "metron";
-      await wrapper.vm.$nextTick();
-      expect(wrapper.vm.pinnedIds).toEqual({ metron: "12345" });
-    });
-
-    test("only the first id per source is used", async () => {
-      const { wrapper } = mountDialog();
-
-      wrapper.vm.idInputs = ["metron:12345", "metron:99999"];
-      await wrapper.vm.$nextTick();
-
-      expect(wrapper.vm.pinnedIds).toEqual({ metron: "metron:12345" });
-      expect(wrapper.vm.duplicateIdWarning).toContain("Metron");
-    });
-  });
-
-  describe("search controls with every source pinned", () => {
-    test("match mode and prompts are disabled and explain why", async () => {
-      const { wrapper } = mountDialog();
-
-      wrapper.vm.sources = ["metron"];
-      wrapper.vm.idInputs = ["metron:12345"];
-      await wrapper.vm.$nextTick();
-
-      expect(wrapper.vm.searchControlsDisabled).toBe(true);
-      expect(wrapper.vm.matchModeHint).toBe(
-        "Not used when all sources are tagged by ID.",
-      );
-      expect(wrapper.vm.promptsModeHint).toBe(
-        "Not used when all sources are tagged by ID.",
-      );
-    });
-
-    test("they come back for a mixed session", async () => {
-      const { wrapper } = mountDialog();
-
-      wrapper.vm.sources = ["metron", "comicvine"];
-      wrapper.vm.idInputs = ["metron:12345"];
-      await wrapper.vm.$nextTick();
-
-      expect(wrapper.vm.searchControlsDisabled).toBe(false);
-      expect(wrapper.vm.promptsModeHint).toContain("Pauses on ambiguous");
-    });
-  });
-
-  describe("id inputs", () => {
-    test("offers the comic's Metron / Comic Vine ids as options", () => {
+  describe("this comic's ids", () => {
+    test("offers the comic's Metron / Comic Vine ids as chips", async () => {
       const { wrapper } = mountDialog({
         identifiers: [
           {
@@ -408,15 +435,17 @@ describe("OnlineTagLauncherDialog", () => {
           { source: "gcd", type: "comic", code: "999", displayName: "GCD" },
         ],
       });
+      await wrapper.vm.$nextTick();
 
       // GCD isn't a taggable source, so it's excluded.
       expect(wrapper.vm.existingOptions.map((o) => o.value)).toEqual([
         "metron:12345",
         "comicvine:4000-67890",
       ]);
+      expect(wrapper.text()).toContain("This comic's IDs:");
     });
 
-    test("excludes non-issue identifiers from the options", () => {
+    test("excludes non-issue identifiers", () => {
       const { wrapper } = mountDialog({
         identifiers: [
           {
@@ -429,89 +458,102 @@ describe("OnlineTagLauncherDialog", () => {
       });
 
       expect(wrapper.vm.existingOptions).toEqual([]);
+      expect(wrapper.text()).not.toContain("This comic's IDs:");
     });
 
-    test("a bare integer with both sources requires a source pick", async () => {
-      const { wrapper } = mountDialog();
-
-      wrapper.vm.idInputs = ["12345"];
+    test("a chip fills its source's field and checks its row", async () => {
+      const { wrapper } = mountDialog({
+        identifiers: [
+          {
+            source: "metron",
+            type: "comic",
+            code: "12345",
+            displayName: "Metron",
+          },
+          {
+            source: "comicvine",
+            type: "comic",
+            code: "4000-67890",
+            displayName: "Comic Vine",
+          },
+        ],
+      });
+      wrapper.vm.sources = ["comicvine"];
       await wrapper.vm.$nextTick();
 
-      expect(wrapper.vm.needsSourceSelect).toBe(true);
-      expect(wrapper.vm.needsSourcePick).toBe(true);
-      expect(wrapper.vm.actionDisabled).toBe(true);
+      const chips = wrapper.findAll(".existingIdChip");
+      await chips[0].trigger("click");
+      await chips[1].trigger("click");
+      await wrapper.vm.$nextTick();
+
+      expect(idField(wrapper, "metron").element.value).toBe("12345");
+      expect(idField(wrapper, "comicvine").element.value).toBe("4000-67890");
+      expect(wrapper.vm.sources).toContain("metron");
+      expect(wrapper.vm.pinnedIds).toEqual({
+        metron: "12345",
+        comicvine: "4000-67890",
+      });
     });
 
-    test("a bare integer with one configured source needs no pick", async () => {
+    test("a code its field can't read alone keeps its prefix", () => {
       const { wrapper } = mountDialog({
-        taggingDefaults: {
-          configuredSources: ["metron"],
-        },
+        identifiers: [
+          {
+            source: "metron",
+            type: "comic",
+            code: "abc-12",
+            displayName: "Metron",
+          },
+        ],
       });
 
-      wrapper.vm.idInputs = ["12345"];
-      await wrapper.vm.$nextTick();
-
-      expect(wrapper.vm.needsSourceSelect).toBe(false);
-      expect(wrapper.vm.needsSourcePick).toBe(false);
-      expect(wrapper.vm.pinnedIds).toEqual({ metron: "12345" });
-      expect(wrapper.vm.actionDisabled).toBe(false);
+      expect(wrapper.vm.existingOptions[0].fill).toBe("metron:abc-12");
     });
+  });
 
-    test("only the bare-number chip triggers the source select", async () => {
+  describe("search controls with every source pinned", () => {
+    test("match mode and prompts are disabled and explain why", async () => {
       const { wrapper } = mountDialog();
 
-      wrapper.vm.idInputs = ["https://metron.cloud/issue/12345/"];
+      wrapper.vm.sources = ["metron"];
+      wrapper.vm.ids = { metron: "12345" };
       await wrapper.vm.$nextTick();
-      // A URL self-identifies, so no manual source needed.
-      expect(wrapper.vm.needsSourceSelect).toBe(false);
 
-      wrapper.vm.idInputs = ["54321"];
-      await wrapper.vm.$nextTick();
-      expect(wrapper.vm.needsSourceSelect).toBe(true);
+      expect(wrapper.vm.searchControlsDisabled).toBe(true);
+      expect(wrapper.vm.matchModeHint).toBe(
+        "Not used when all sources are tagged by ID.",
+      );
+      expect(wrapper.vm.promptsModeHint).toBe(
+        "Not used when all sources are tagged by ID.",
+      );
     });
 
-    test("a pasted pair splits into one chip per source", async () => {
+    test("they come back for a mixed session", async () => {
       const { wrapper } = mountDialog();
 
-      wrapper.vm.setIdInputs(["metron:12345 comicvine:4000-456"]);
+      wrapper.vm.sources = ["metron", "comicvine"];
+      wrapper.vm.ids = { metron: "12345" };
       await wrapper.vm.$nextTick();
 
-      expect(wrapper.vm.idInputs).toEqual([
-        "metron:12345",
-        "comicvine:4000-456",
-      ]);
-      expect(wrapper.vm.pinnedSources).toEqual(["metron", "comicvine"]);
+      expect(wrapper.vm.searchControlsDisabled).toBe(false);
+      expect(wrapper.vm.promptsModeHint).toContain("Pauses on ambiguous");
     });
   });
 
   describe("source lists", () => {
-    test("the source picker offers the configured sources by short name", () => {
-      const both = mountDialog().wrapper;
-      expect(both.vm.sourceChoices).toEqual([
-        { title: "Auto-detect", value: "auto" },
-        { title: "Metron", value: "metron" },
-        { title: "Comic Vine", value: "comicvine" },
-      ]);
-
-      const one = mountDialog({
-        taggingDefaults: { configuredSources: ["comicvine"] },
-      }).wrapper;
-      expect(one.vm.sourceChoices).toEqual([
-        { title: "Auto-detect", value: "auto" },
-        { title: "Comic Vine", value: "comicvine" },
-      ]);
-      expect(one.vm.soleConfiguredSource).toBe("comicvine");
-    });
-
-    test("the bare-id warning names the configured sources", async () => {
-      const { wrapper } = mountDialog();
-      wrapper.vm.idInputs = ["12345"];
-      await wrapper.vm.$nextTick();
-
-      expect(wrapper.text()).toContain(
-        "Bare ID — choose Metron or Comic Vine.",
+    test("the sources hint says what an id does, for one comic only", async () => {
+      const one = mountDialog().wrapper;
+      await one.vm.$nextTick();
+      expect(one.text()).toContain(
+        "A source with an ID is fetched by it; the rest are searched.",
       );
+
+      const many = mountDialog({
+        book: { collection: "comics", ids: [7, 8] },
+      }).wrapper;
+      await many.vm.$nextTick();
+      expect(many.text()).toContain("Metron Cloud");
+      expect(many.text()).not.toContain("A source with an ID");
     });
 
     test("merge is offered only with two or more configured sources", () => {
@@ -521,29 +563,6 @@ describe("OnlineTagLauncherDialog", () => {
       }).wrapper;
       expect(one.vm.multipleConfigured).toBe(false);
       expect(one.text()).not.toContain("Merge all sources");
-    });
-
-    test("the id field names each source's prefix", () => {
-      const { wrapper } = mountDialog();
-      expect(wrapper.vm.idInputsPlaceholder).toBe(
-        "metron:ID, comicvine:ID, versedb:ID, or issue URL",
-      );
-      expect(wrapper.vm.idInputsHint).toBe(
-        "Enter one or more issue URLs or ids (metron:ID, comicvine:ID, versedb:ID, 4000-ID). A source with an id is fetched directly; the rest are searched.",
-      );
-    });
-
-    test("urls, prefixes and Comic Vine's 4000- code self-identify", () => {
-      const { vm } = mountDialog().wrapper;
-      expect(vm.detectSource("https://metron.cloud/issue/12345/")).toBe(
-        "metron",
-      );
-      expect(vm.detectSource("Comicvine:4000-1")).toBe("comicvine");
-      expect(
-        vm.detectSource("https://comicvine.gamespot.com/x/4000-67890/"),
-      ).toBe("comicvine");
-      expect(vm.detectSource("4000-67890")).toBe("comicvine");
-      expect(vm.detectSource("12345")).toBeNull();
     });
   });
 

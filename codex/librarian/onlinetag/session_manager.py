@@ -61,7 +61,7 @@ from codex.librarian.onlinetag.explicit_id import (
     resolved_id_sources,
 )
 from codex.librarian.onlinetag.outcome_stats import api_cost_lines
-from codex.librarian.onlinetag.prompt_apply import PromptApplier
+from codex.librarian.onlinetag.prompt_apply import PromptApplier, record_answer
 from codex.librarian.onlinetag.session_cache import (
     add_pending_prompts,
     get_pending_prompts,
@@ -76,7 +76,6 @@ from codex.librarian.onlinetag.session_snapshot import (
     clear_resolved_outcomes,
     clear_resume_state,
     clear_snapshot,
-    record_resolution,
     remaining_pks,
     set_resume_state,
     set_snapshot,
@@ -92,7 +91,6 @@ from codex.librarian.onlinetag.sources import (
     build_credentials,
     configured_sources,
 )
-from codex.librarian.onlinetag.statuses import USER_MATCHED, USER_SKIPPED
 from codex.librarian.onlinetag.stored_id_prepass import build_stored_id_map
 from codex.librarian.onlinetag.tag_pass_runner import TagPassRunner
 from codex.librarian.onlinetag.tasks import (
@@ -588,14 +586,23 @@ class OnlineTagSessionManager:
 
     @staticmethod
     def _record_prompt_outcome(
-        state: SessionState, prompt: dict[str, Any], status: str
+        state: SessionState,
+        prompt: dict[str, Any],
+        action: str,
+        payload: Any = None,
+        chosen_volume_id: int | None = None,
     ) -> int:
-        """Record one answer against every comic it speaks for; return how many."""
-        source = prompt.get("source")
+        """
+        Record one answer; return how many comics were waiting on it.
+
+        Every one of them is answered for this scan, so none is asked again
+        while it runs; the outcome is recorded only for those the answer
+        speaks for. The rest are re-asked once the scan applies it.
+        """
         comics = prompt_comics(prompt)
         for comic in comics:
             state.answered_pks.add(comic["pk"])
-            record_resolution(comic["pk"], status, source)
+        record_answer(prompt, action, payload, chosen_volume_id)
         return len(comics)
 
     def _preload_mid_scan_answer(
@@ -633,13 +640,15 @@ class OnlineTagSessionManager:
         remove_pending_prompt(fingerprint)
         self.librarian_queue.put(ONLINE_TAG_PROMPT_TASK)
         if item.action == "skip":
-            count = self._record_prompt_outcome(state, prompt, USER_SKIPPED)
+            count = self._record_prompt_outcome(state, prompt, "skip")
             path = prompt.get("path")
             self.log.info(
                 f"Online tag: skipped prompt for {count} comic(s) mid-scan ({path!r})."
             )
             return
-        self._record_prompt_outcome(state, prompt, USER_MATCHED)
+        self._record_prompt_outcome(
+            state, prompt, item.action, item.payload, item.chosen_volume_id
+        )
         self._preload_mid_scan_answer(state, item)
         state.deferred_applies.append(
             (prompt, item.action, item.payload, item.chosen_volume_id)
@@ -651,7 +660,7 @@ class OnlineTagSessionManager:
         if not prompts:
             return
         for prompt in prompts.values():
-            self._record_prompt_outcome(state, prompt, USER_SKIPPED)
+            self._record_prompt_outcome(state, prompt, "skip")
         set_pending_prompts({})
         self.librarian_queue.put(ONLINE_TAG_PROMPT_TASK)
         self.log.info(f"Online tag: skipped {len(prompts)} prompt(s) mid-scan.")
@@ -1252,21 +1261,17 @@ class OnlineTagSessionManager:
             return
         remove_pending_prompt(fingerprint)
         self.librarian_queue.put(ONLINE_TAG_PROMPT_TASK)
-        source = prompt.get("source")
-        comics = prompt_comics(prompt)
+        # Recorded up front; if the apply drifts it re-queues a fresh
+        # prompt, which the read-time overlay shows as needs-review again
+        # (the live prompt set wins over the recorded outcome).
+        record_answer(prompt, action, payload, chosen_volume_id)
         if action == "skip":
-            for comic in comics:
-                record_resolution(comic["pk"], USER_SKIPPED, source)
+            count = len(prompt_comics(prompt))
             path = prompt.get("path")
             self.log.info(
-                f"Online tag: skipped prompt for {len(comics)} comic(s) ({path!r})."
+                f"Online tag: skipped prompt for {count} comic(s) ({path!r})."
             )
             return
-        # Recorded as user-matched up front; if the apply drifts it re-queues a
-        # fresh prompt, which the read-time overlay shows as needs-review again
-        # (the live prompt set wins over the recorded outcome).
-        for comic in comics:
-            record_resolution(comic["pk"], USER_MATCHED, source)
         try:
             self._prompt_applier.apply(prompt, action, payload, chosen_volume_id)
         finally:
@@ -1281,9 +1286,7 @@ class OnlineTagSessionManager:
         count = len(prompts)
         if count:
             for prompt in prompts.values():
-                source = prompt.get("source")
-                for comic in prompt_comics(prompt):
-                    record_resolution(comic["pk"], USER_SKIPPED, source)
+                record_answer(prompt, "skip", None, None)
             set_pending_prompts({})
             self.librarian_queue.put(ONLINE_TAG_PROMPT_TASK)
         self.log.info(f"Online tag: skipped {count} prompt(s).")

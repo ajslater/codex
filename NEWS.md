@@ -8,10 +8,21 @@ border-radius: 128px;
 
 ## v2.8.7
 
+### ✨ Added
+
+- Online tagging Match Review takes an issue ID or URL when no candidate is
+  right.
+
+### ♻️ Changed
+
+- Tag Online has an issue ID field beside each source.
+
 ### 🐛 Fixed
 
 - A comic's date no longer shows a day early west of UTC in the browser, or a
   month late in its tags dialog.
+- The rest of a series, skipped after picking one issue's match, no longer reads
+  as matched.
 
 ## v2.8.6
 

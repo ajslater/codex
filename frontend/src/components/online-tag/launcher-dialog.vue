@@ -15,71 +15,52 @@
           </router-link>
         </div>
         <template v-else>
+          <!-- One row per source: its checkbox, and for a single comic an
+             issue id field that tags that source by id. -->
           <v-checkbox-group
             v-model="sources"
             label="Sources"
-            :hint="unconfiguredSourcesHint"
+            :hint="sourcesHint"
             :error-messages="sourcesError"
             persistent-hint
             density="compact"
-            inline
             class="mt-4"
           >
-            <v-checkbox
-              v-for="item in sourceItems"
-              :key="item.value"
-              :value="item.value"
-              :label="item.title"
-              :disabled="item.disabled"
-            />
+            <OnlineTagSourceIdFields
+              v-model="ids"
+              v-model:invalid="idsInvalid"
+              :sources="supportedSources"
+              :disabled-sources="disabledSourceReasons"
+              :show-fields="idTaggable"
+              @submit="submit"
+            >
+              <template #row-prepend="{ source }">
+                <v-checkbox
+                  :value="source"
+                  :label="itemFor(source).title"
+                  :disabled="itemFor(source).disabled"
+                  hide-details
+                  density="compact"
+                />
+              </template>
+            </OnlineTagSourceIdFields>
           </v-checkbox-group>
-          <template v-if="idTaggable">
-            <div v-if="existingOptions.length" class="existingIds mt-3">
-              <span class="existingIdsLabel">This comic's IDs:</span>
-              <v-chip
-                v-for="opt in existingOptions"
-                :key="opt.value"
-                class="existingIdChip"
-                size="small"
-                variant="outlined"
-                @click="addId(opt.value)"
-              >
-                {{ opt.title }}
-              </v-chip>
-            </div>
-            <v-combobox
-              :model-value="idInputs"
-              label="Issue URLs or IDs"
-              :placeholder="idInputsPlaceholder"
-              :hint="idInputsHint"
-              persistent-hint
-              multiple
-              chips
-              closable-chips
-              density="compact"
-              class="mt-3"
-              @update:model-value="setIdInputs"
-            />
-            <v-select
-              v-if="needsSourceSelect"
-              v-model="sourceChoice"
-              :items="sourceChoices"
-              label="Source"
-              hint="That id is just a number — choose which source it belongs to."
-              persistent-hint
-              density="compact"
-              class="mt-3"
-            />
-            <div v-if="needsSourcePick" class="pickSourceWarning">
-              Bare ID &mdash; choose {{ configuredSourceNames }}.
-            </div>
-            <div v-if="unconfiguredIdWarning" class="pickSourceWarning">
-              {{ unconfiguredIdWarning }}
-            </div>
-            <div v-if="duplicateIdWarning" class="pickSourceWarning">
-              {{ duplicateIdWarning }}
-            </div>
-          </template>
+          <div
+            v-if="idTaggable && existingOptions.length"
+            class="existingIds mt-3"
+          >
+            <span class="existingIdsLabel">This comic's IDs:</span>
+            <v-chip
+              v-for="opt in existingOptions"
+              :key="opt.value"
+              class="existingIdChip"
+              size="small"
+              variant="outlined"
+              @click="addId(opt)"
+            >
+              {{ opt.title }}
+            </v-chip>
+          </div>
           <v-checkbox
             v-if="multipleConfigured"
             v-model="mergeAllSources"
@@ -180,6 +161,8 @@ import { mapActions, mapState } from "pinia";
 import { HTTP } from "@/api/v4/base";
 import TAGGING_CHOICES from "@/choices/tagging-choices.json";
 import TAGGING_ESTIMATE from "@/choices/tagging-estimate.json";
+import { tokenSource } from "@/components/online-tag/issue-ids";
+import OnlineTagSourceIdFields from "@/components/online-tag/source-id-fields.vue";
 import {
   sourceLabel,
   sourceShortLabel,
@@ -243,12 +226,6 @@ function callsForSource(source, effort) {
 // drive (tagging choices) and this UI can describe. Other identifiers a
 // comic carries aren't offered.
 const TAGGABLE_SOURCES = Object.freeze(new Set(SUPPORTED_SOURCES));
-// A bare number is one source's id only when it says whose: "source:ID".
-const ID_PREFIXES = Object.freeze(
-  SUPPORTED_SOURCES.map((source) => `${source}:ID`),
-);
-// Which configured sources a bare id might belong to: "Metron or Comic Vine".
-const SOURCE_NAME_LIST = new Intl.ListFormat("en", { type: "disjunction" });
 const SOURCE_NAME_AND_LIST = new Intl.ListFormat("en", { type: "conjunction" });
 // Sources that cost the same at every effort, so effort buys them nothing.
 // Read off comicbox's pricing rather than named: Metron and VerseDB today.
@@ -281,6 +258,9 @@ function formatDuration(minutes) {
 
 export default {
   name: "OnlineTagLauncherDialog",
+  components: {
+    OnlineTagSourceIdFields,
+  },
   props: {
     book: {
       type: Object,
@@ -321,11 +301,13 @@ export default {
       renameHint:
         "Rename each tagged comic file to the comicbox scheme derived from its new tags.",
       pinnedControlsHint: "Not used when all sources are tagged by ID.",
-      idInputsPlaceholder: `${ID_PREFIXES.join(", ")}, or issue URL`,
-      idInputsHint: `Enter one or more issue URLs or ids (${[...ID_PREFIXES, "4000-ID"].join(", ")}). A source with an id is fetched directly; the rest are searched.`,
-      // Pinned ids
-      idInputs: [],
-      sourceChoice: "auto",
+      idFieldsHint:
+        "A source with an ID is fetched by it; the rest are searched.",
+      supportedSources: SUPPORTED_SOURCES,
+      // Pinned ids, as typed: {source: token}. Sent only for checked
+      // sources, so unchecking a row keeps its text without using it.
+      ids: {},
+      idsInvalid: false,
     };
   },
   computed: {
@@ -351,11 +333,6 @@ export default {
     multipleConfigured() {
       return this.configuredSources.length >= 2;
     },
-    configuredSourceNames() {
-      return SOURCE_NAME_LIST.format(
-        this.configuredSources.map(sourceShortLabel),
-      );
-    },
     sourceItems() {
       return SUPPORTED_SOURCES.map((source) => ({
         title: sourceLabel(source),
@@ -371,6 +348,23 @@ export default {
       if (names.length === 0) return "";
       const verb = names.length === 1 ? "has" : "have";
       return `${SOURCE_NAME_AND_LIST.format(names)} ${verb} no API key. Add one in Admin → Tagging.`;
+    },
+    sourcesHint() {
+      return [
+        this.idTaggable ? this.idFieldsHint : "",
+        this.unconfiguredSourcesHint,
+      ]
+        .filter(Boolean)
+        .join(" ");
+    },
+    disabledSourceReasons() {
+      // Why a source's id field is disabled, and why a token naming it
+      // can't be moved there.
+      return Object.fromEntries(
+        this.sourceItems
+          .filter((item) => item.disabled)
+          .map((item) => [item.value, `${item.title} has no API key.`]),
+      );
     },
     sourcesError() {
       // Why the action button is disabled.
@@ -412,70 +406,28 @@ export default {
           continue;
         }
         seen.add(value);
+        // A code that reads as its source's own on its own fills the field
+        // bare; anything else keeps the prefix that says whose it is.
+        const bare = tokenSource(row.code, row.source).source === row.source;
         options.push({
           value,
+          source: row.source,
+          fill: bare ? String(row.code) : value,
           title: `${row.displayName || row.source} ${row.code}`,
         });
       }
       return options;
     },
-    sourceChoices() {
-      return [
-        { title: "Auto-detect", value: "auto" },
-        ...this.configuredSources.map((source) => ({
-          title: sourceShortLabel(source),
-          value: source,
-        })),
-      ];
-    },
-    idTokens() {
-      // Each chip is one identifier; trim and drop blanks.
-      return this.idInputs.map((s) => String(s).trim()).filter(Boolean);
-    },
-    needsSourceSelect() {
-      // Only a bare number (or otherwise unrecognizable token) needs a manual
-      // source — URLs, source: prefixes, and 4000- ids self-identify. A lone
-      // configured source resolves a bare number on its own.
-      return (
-        this.multipleConfigured &&
-        this.idTokens.some((t) => this.detectSource(t) === null)
-      );
-    },
-    needsSourcePick() {
-      return this.needsSourceSelect && this.sourceChoice === "auto";
-    },
-    soleConfiguredSource() {
-      return this.configuredSources.length === 1
-        ? this.configuredSources[0]
-        : null;
-    },
-    tokensBySource() {
-      // Group the entered tokens by the source each resolves to. A token whose
-      // source is still unknown (a bare number with nothing to disambiguate it)
-      // is left out; needsSourcePick surfaces that instead.
-      const bySource = {};
-      if (!this.idTaggable) return bySource;
-      for (const token of this.idTokens) {
-        const source = this.resolveTokenSource(token);
-        if (source) {
-          (bySource[source] ||= []).push(token);
-        }
-      }
-      return bySource;
-    },
     pinnedIds() {
-      // One id per source — the first entered wins, which is also all the
-      // server can keep since the payload is a per-source mapping.
+      // The checked sources' ids. The server rejects an id for a source
+      // the run doesn't include, so an unchecked row's text stays unsent.
       const ids = {};
-      for (const [source, tokens] of Object.entries(this.tokensBySource)) {
-        if (this.enabledSources.has(source)) {
-          ids[source] = tokens[0];
-        }
+      if (!this.idTaggable) return ids;
+      for (const source of this.activeSources) {
+        const token = String(this.ids[source] ?? "").trim();
+        if (token) ids[source] = token;
       }
       return ids;
-    },
-    pinnedSources() {
-      return Object.keys(this.pinnedIds);
     },
     anySelectedPinned() {
       return this.activeSources.some((s) => s in this.pinnedIds);
@@ -490,24 +442,6 @@ export default {
       // A pinned id is unambiguous: nothing to match or prompt about.
       return this.allSelectedPinned;
     },
-    unconfiguredIdTokens() {
-      return Object.keys(this.tokensBySource).filter(
-        (source) => !this.enabledSources.has(source),
-      );
-    },
-    unconfiguredIdWarning() {
-      const sources = this.unconfiguredIdTokens;
-      if (sources.length === 0) return "";
-      const names = SOURCE_NAME_LIST.format(sources.map((s) => sourceLabel(s)));
-      return `No ${names} credentials configured.`;
-    },
-    duplicateIdWarning() {
-      const dupes = Object.entries(this.tokensBySource)
-        .filter(([, tokens]) => tokens.length > 1)
-        .map(([source]) => sourceLabel(source));
-      if (dupes.length === 0) return "";
-      return `More than one ${dupes.join(", ")} id — only the first is used.`;
-    },
     // --- action button --------------------------------------------------
     actionLabel() {
       if (!this.anySelectedPinned) return "Search";
@@ -517,11 +451,11 @@ export default {
       return !this.sources.some((s) => this.enabledSources.has(s));
     },
     actionDisabled() {
+      // An id no field can take says why in its field.
       return Boolean(
         this.allSourcesDisabled ||
         this.searchDisabled ||
-        this.needsSourcePick ||
-        this.unconfiguredIdTokens.length,
+        (this.idTaggable && this.idsInvalid),
       );
     },
     // --- search hints / estimates ---------------------------------------
@@ -620,64 +554,35 @@ export default {
   watch: {
     dialog(to) {
       if (to) {
-        this.idInputs = [];
-        this.sourceChoice = "auto";
+        this.ids = {};
         this.initFromDefaults();
       }
     },
-    pinnedSources(to) {
-      // Pinning an id for a source the operator hasn't selected would silently
-      // do nothing (and the server rejects it), so selecting it is the only
-      // sensible reading of entering the id.
-      const missing = to.filter((s) => !this.sources.includes(s));
-      if (missing.length) {
-        this.sources = [...this.sources, ...missing];
+    ids(to, from) {
+      // Entering an id in a row is reading as "use this source", so it
+      // checks the row's box. Only rows whose text just changed: a row the
+      // operator unchecked keeps its text and stays unchecked.
+      const entered = Object.keys(to).filter(
+        (source) =>
+          to[source] !== from?.[source] &&
+          String(to[source] ?? "").trim() &&
+          this.enabledSources.has(source) &&
+          !this.sources.includes(source),
+      );
+      if (entered.length) {
+        this.sources = [...this.sources, ...entered];
       }
     },
   },
   methods: {
     ...mapActions(useAdminStore, ["loadTaggingDefaults"]),
     ...mapActions(useOnlineTagStore, ["startSession"]),
-    resolveTokenSource(token) {
-      // Self-identifying token first, then the manual pick, then the only
-      // source there is. Null when it's still an ambiguous bare number.
-      return (
-        this.detectSource(token) ||
-        (this.sourceChoice === "auto" ? null : this.sourceChoice) ||
-        this.soleConfiguredSource
-      );
+    itemFor(source) {
+      return this.sourceItems.find((item) => item.value === source);
     },
-    detectSource(token) {
-      // Cheap source detection mirroring the backend parser's self-identifying
-      // forms; returns null when the token is just a number (ambiguous) or
-      // otherwise unrecognizable, so the UI can ask which source it is.
-      // A source's name is in its own urls and prefixes; a bare 4000-NNN is
-      // Comic Vine's issue code.
-      const t = String(token).trim().toLowerCase();
-      if (!t) return null;
-      const named = SUPPORTED_SOURCES.find((source) => t.includes(source));
-      if (named) return named;
-      if (/^4000-\d+$/.test(t)) return "comicvine";
-      return null;
-    },
-    setIdInputs(value) {
-      // Chips may arrive with embedded separators (paste / typed "a, b"); split
-      // on whitespace and commas and dedupe so each chip is one identifier.
-      const out = [];
-      for (const item of value || []) {
-        for (const part of String(item).split(/[\s,]+/)) {
-          const token = part.trim();
-          if (token && !out.includes(token)) {
-            out.push(token);
-          }
-        }
-      }
-      this.idInputs = out;
-    },
-    addId(value) {
-      if (!this.idInputs.includes(value)) {
-        this.idInputs = [...this.idInputs, value];
-      }
+    addId(option) {
+      // A chip fills its source's field, which checks the row.
+      this.ids = { ...this.ids, [option.source]: option.fill };
     },
     async initFromDefaults() {
       await this.loadTaggingDefaults();
@@ -767,12 +672,6 @@ export default {
 .existingIdsLabel {
   font-size: 0.85em;
   color: rgb(var(--v-theme-text-secondary));
-}
-
-.pickSourceWarning {
-  font-size: 0.85em;
-  color: rgb(var(--v-theme-warning));
-  padding: 8px 0 0;
 }
 
 .tagInfo {

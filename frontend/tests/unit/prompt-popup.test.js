@@ -21,6 +21,7 @@ import {
 
 import OnlineTagPromptPopup from "@/components/online-tag/prompt-popup.vue";
 import vuetify from "@/plugins/vuetify";
+import { useAdminStore } from "@/stores/admin";
 import { useOnlineTagStore } from "@/stores/online-tag";
 
 // Render the dialog body inline instead of through v-dialog's overlay/teleport
@@ -423,6 +424,163 @@ describe("OnlineTagPromptPopup", () => {
         null,
       );
     });
+  });
+});
+
+/*
+ * None of the candidates is right: the admin enters the issue's id or URL
+ * beside its source. An id names one issue, so on a series prompt it tags
+ * the representative and the rest is asked again.
+ */
+const ID_LABELS = Object.freeze({
+  comicvine: "Comic Vine",
+  metron: "Metron Cloud",
+  versedb: "VerseDB",
+});
+const field = (wrapper, source) =>
+  wrapper.find(`input[aria-label="${ID_LABELS[source]} issue ID or URL"]`);
+const tagButton = (wrapper) =>
+  wrapper.findAll("button").find((button) => button.text() === "Tag by ID");
+
+async function mountWithKeys(configuredSources, promptFields = {}) {
+  const mounted = mountPopup([candidate()], promptFields);
+  useAdminStore().taggingDefaults = { configuredSources };
+  await mounted.wrapper.vm.$nextTick();
+  return mounted;
+}
+
+async function type(wrapper, source, text) {
+  const input = field(wrapper, source);
+  input.element.value = text;
+  await input.trigger("input");
+}
+
+describe("OnlineTagPromptPopup tag by ID", () => {
+  test("loads which sources have keys when the dialog opens", async () => {
+    const { wrapper } = mountPopup([candidate()]);
+    await wrapper.vm.$nextTick();
+
+    expect(useAdminStore().loadTaggingDefaults).toHaveBeenCalled();
+  });
+
+  test("has a field per source with a key, the asking source first", async () => {
+    const { wrapper } = await mountWithKeys(["metron", "comicvine"]);
+
+    expect(wrapper.text()).toContain("None of these? Tag by ID");
+    const labels = wrapper
+      .findAll(".promptById input")
+      .map((input) => input.attributes("aria-label"));
+    expect(labels).toEqual([
+      "Comic Vine issue ID or URL",
+      "Metron Cloud issue ID or URL",
+    ]);
+    expect(field(wrapper, "versedb").exists()).toBe(false);
+  });
+
+  test("has no fields and no button when no source has a key", async () => {
+    const { wrapper } = await mountWithKeys([]);
+
+    expect(wrapper.find(".promptById").exists()).toBe(false);
+    expect(tagButton(wrapper)).toBeUndefined();
+  });
+
+  test("the button waits for an id and says how to give one", async () => {
+    const { wrapper } = await mountWithKeys(["comicvine"]);
+
+    expect(tagButton(wrapper).attributes("disabled")).toBeDefined();
+    expect(wrapper.text()).toContain(
+      "Enter the issue's ID or URL beside its source.",
+    );
+
+    await type(wrapper, "comicvine", "123");
+    expect(tagButton(wrapper).attributes("disabled")).toBeUndefined();
+  });
+
+  test("sends the ids by source", async () => {
+    const { wrapper, store } = await mountWithKeys(["metron", "comicvine"]);
+
+    await type(wrapper, "comicvine", "123");
+    await type(wrapper, "metron", "456");
+    await tagButton(wrapper).trigger("click");
+
+    expect(store.resolvePromptByIds).toHaveBeenCalledWith("fp1", {
+      comicvine: "123",
+      metron: "456",
+    });
+  });
+
+  test("Enter sends them too", async () => {
+    const { wrapper, store } = await mountWithKeys(["comicvine"]);
+
+    await type(wrapper, "comicvine", "123");
+    await field(wrapper, "comicvine").trigger("keydown", { key: "Enter" });
+
+    expect(store.resolvePromptByIds).toHaveBeenCalledWith("fp1", {
+      comicvine: "123",
+    });
+  });
+
+  test("an id that is nobody's keeps the button off and says why", async () => {
+    const { wrapper, store } = await mountWithKeys(["comicvine"]);
+
+    await type(wrapper, "comicvine", "not an id");
+    await field(wrapper, "comicvine").trigger("change");
+
+    expect(wrapper.text()).toContain("Not a Comic Vine issue ID or URL.");
+    expect(tagButton(wrapper).attributes("disabled")).toBeDefined();
+    await tagButton(wrapper).trigger("click");
+    expect(store.resolvePromptByIds).not.toHaveBeenCalled();
+  });
+
+  test("an id for a source with no key says so", async () => {
+    const { wrapper } = await mountWithKeys(["comicvine"]);
+
+    await type(wrapper, "comicvine", "https://versedb.com/issue/77");
+    await field(wrapper, "comicvine").trigger("change");
+
+    expect(wrapper.text()).toContain("That is a VerseDB ID. VerseDB has no");
+  });
+
+  test("a refusal shows its reason and keeps the prompt and the text", async () => {
+    const { wrapper, store } = await mountWithKeys(["comicvine"]);
+    const refused = Object.assign(new Error("Bad Request"), {
+      envelopeError: { detail: "No comicvine credentials configured." },
+    });
+    store.resolvePromptByIds.mockRejectedValueOnce(refused);
+
+    await type(wrapper, "comicvine", "123");
+    await tagButton(wrapper).trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find(".promptByIdError").text()).toBe(
+      "No comicvine credentials configured.",
+    );
+    expect(field(wrapper, "comicvine").element.value).toBe("123");
+    expect(store.pendingPrompts).toHaveLength(1);
+
+    // Editing the id clears the stale reason.
+    await type(wrapper, "comicvine", "1234");
+    expect(wrapper.find(".promptByIdError").exists()).toBe(false);
+  });
+
+  test("says an id tags one comic of a series and the rest are asked again", async () => {
+    const { wrapper } = await mountWithKeys(["comicvine"], {
+      comics: [
+        { pk: 7, path: "/comics/kapitan.cbz" },
+        { pk: 8, path: "/comics/kapitan 2.cbz" },
+        { pk: 9, path: "/comics/kapitan 3.cbz" },
+      ],
+    });
+
+    expect(wrapper.text()).toContain(
+      "An ID tags kapitan.cbz only; the other 2 are asked again.",
+    );
+  });
+
+  test("says nothing of the sort for a prompt covering one comic", async () => {
+    const { wrapper } = await mountWithKeys(["comicvine"]);
+
+    expect(wrapper.text()).not.toContain("asked again");
   });
 });
 
