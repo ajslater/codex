@@ -67,9 +67,13 @@
       <v-text-field
         v-model="saveName"
         autofocus
+        class="saveNameField"
+        :counter="nameMaxLength"
         density="compact"
         hide-details="auto"
         label="View Name"
+        :maxlength="nameMaxLength"
+        persistent-counter
         variant="outlined"
         @keyup.enter="onSaveSubmit"
       />
@@ -77,7 +81,7 @@
         <v-btn size="small" @click="showSaveDialog = false">Cancel</v-btn>
         <v-btn
           color="primary"
-          :disabled="!saveName"
+          :disabled="!canSave"
           size="small"
           @click="onSaveSubmit"
         >
@@ -167,6 +171,7 @@
 import { mdiContentSave, mdiDotsVertical, mdiRss } from "@mdi/js";
 import { mapActions, mapState } from "pinia";
 
+import LIMITS from "@/choices/limits.json";
 import { useAuthStore } from "@/stores/auth";
 import { useBrowserStore } from "@/stores/browser";
 
@@ -183,6 +188,8 @@ export default {
       mdiContentSave,
       mdiDotsVertical,
       mdiRss,
+      // The server's limit on a view name.
+      nameMaxLength: LIMITS.maxNameLen,
       opdsHint:
         "Adds this view to the start page of your OPDS reader apps. " +
         "Changes take up to a minute.",
@@ -205,6 +212,13 @@ export default {
     ...mapState(useAuthStore, ["adminFlags", "user"]),
     existingNames() {
       return new Set(this.savedItems.map((item) => item.name));
+    },
+    // A name the server takes: not blank, and within its limit.
+    canSave() {
+      return (
+        this.saveName.trim().length > 0 &&
+        this.saveName.length <= this.nameMaxLength
+      );
     },
     optionsItem() {
       if (this.optionsPk == null) {
@@ -273,7 +287,7 @@ export default {
       this.selectedName = null;
     },
     onSaveSubmit() {
-      if (!this.saveName) {
+      if (!this.canSave) {
         return;
       }
       if (this.existingNames.has(this.saveName)) {
