@@ -2,7 +2,7 @@
 
 from typing import override
 
-from rest_framework.fields import SerializerMethodField
+from rest_framework.fields import Field, SerializerMethodField
 from rest_framework.serializers import (
     BooleanField,
     CharField,
@@ -40,6 +40,27 @@ def _validate_ordered_sources(value: list) -> list:
         )
         raise ValidationError(msg)
     return sources
+
+
+def _validate_id_sources(value: dict) -> dict:
+    """Require known source names as the keys of a per-source id mapping."""
+    if unknown := sorted(set(value) - KNOWN_SOURCES):
+        msg = (
+            f"Unknown online tagging source(s): {', '.join(unknown)}. "
+            f"Known: {', '.join(sorted(KNOWN_SOURCES))}."
+        )
+        raise ValidationError(msg)
+    return value
+
+
+def _ids_field() -> Field:
+    """
+    Issue ids by source, as entered.
+
+    An issue URL, ``source:id``, ``4000-id``, or a bare number, which the
+    source it was entered for claims.
+    """
+    return DictField(child=CharField(allow_blank=True), required=False, default=dict)
 
 
 def _validate_write_formats(value: object) -> list:
@@ -149,10 +170,12 @@ class OnlineTagStartSerializer(Serializer):
     # None falls back to the admin ComicboxTaggingDefaults default.
     merge_all_sources = BooleanField(required=False, default=None)
     rename = BooleanField(required=False, default=None)
-    # Pinned issue ids by source, as entered: an issue URL, ``source:id``,
-    # ``4000-id``, or a bare number. A pinned source is fetched by id instead
+    # Pinned issue ids by source. A pinned source is fetched by id instead
     # of searched; single-comic sessions only.
-    ids = DictField(child=CharField(allow_blank=True), required=False, default=dict)
+    ids = _ids_field()
+    # Search the unpinned sources even where the comic already holds their
+    # issue id, instead of fetching that id again.
+    rematch = BooleanField(required=False, default=False)
 
     @staticmethod
     def validate_sources(value: list) -> list:
@@ -162,14 +185,7 @@ class OnlineTagStartSerializer(Serializer):
     @staticmethod
     def validate_ids(value: dict) -> dict:
         """Require known source names as the pinned-id keys."""
-        unknown = sorted(set(value) - KNOWN_SOURCES)
-        if unknown:
-            msg = (
-                f"Unknown online tagging source(s): {', '.join(unknown)}. "
-                f"Known: {', '.join(sorted(KNOWN_SOURCES))}."
-            )
-            raise ValidationError(msg)
-        return value
+        return _validate_id_sources(value)
 
 
 class OnlineTagPromptResponseSerializer(Serializer):
@@ -178,6 +194,14 @@ class OnlineTagPromptResponseSerializer(Serializer):
     action = CharField()
     payload = CharField(required=False, allow_blank=True, default="")
     chosen_volume_id = CharField(required=False, allow_blank=True, default="")
+    # A ``manual`` answer's issue ids by source: the issue the admin found
+    # when no candidate was right.
+    ids = _ids_field()
+
+    @staticmethod
+    def validate_ids(value: dict) -> dict:
+        """Require known source names as the answer's id keys."""
+        return _validate_id_sources(value)
 
 
 class TaggingValidateRequestSerializer(Serializer):

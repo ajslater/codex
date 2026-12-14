@@ -232,8 +232,8 @@ class TagByIdStartViewTests(TestCase):
             defaults={"metron_key": "t"},
         )
 
-    def _post(self, ids: dict[str, str], sources: list[str] | None = None):
-        data: dict = {"collection": "comics", "pks": [str(_PK)], "ids": ids}
+    def _post(self, ids: dict[str, str], sources: list[str] | None = None, **extra):
+        data: dict = {"collection": "comics", "pks": [str(_PK)], "ids": ids, **extra}
         if sources is not None:
             data["sources"] = sources
         return self.client.post(_START_URL, data=data, content_type="application/json")
@@ -306,6 +306,16 @@ class TagByIdStartViewTests(TestCase):
         """An empty token is a cleared input, not a pin: plain search."""
         task = self._post_resolving_one_comic({"metron": "  "})
         assert task.ids == {}
+
+    def test_rematch_reaches_the_task(self) -> None:
+        """Search past the comic's stored ids: the flag rides on to the daemon."""
+        task = self._post_resolving_one_comic({}, rematch=True)
+        assert task.rematch is True
+
+    def test_rematch_defaults_off(self) -> None:
+        """A request that doesn't ask trusts the stored ids, as before."""
+        task = self._post_resolving_one_comic({})
+        assert task.rematch is False
 
     def test_success_enqueues_task_with_pinned_id(self) -> None:
         task = self._post_resolving_one_comic({"metron": f"metron:{_ISSUE_ID}"})

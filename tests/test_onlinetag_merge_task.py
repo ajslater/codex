@@ -96,6 +96,7 @@ _RUNNING_PARAMS: Final = {
     "merge_all_sources": False,
     "rename": False,
     "ids": {},
+    "rematch": False,
 }
 
 
@@ -146,6 +147,21 @@ class DrainMergeTests(MergeFixture):
         state, task, left = self._drain(
             _RUNNING_PARAMS, sources=("metron", "comicvine")
         )
+        assert state.pending_paths == []
+        assert left == [task]
+
+    def test_a_rematch_task_is_not_merged(self) -> None:
+        """A task that searches past stored ids never joins one that doesn't."""
+        state, task, left = self._drain(
+            _RUNNING_PARAMS, sources=("metron",), rematch=True
+        )
+        assert state.pending_paths == []
+        assert left == [task]
+
+    def test_a_task_is_not_merged_into_a_rematch_session(self) -> None:
+        """Nor does a plain task join a run that searches past stored ids."""
+        running = {**_RUNNING_PARAMS, "rematch": True}
+        state, task, left = self._drain(running, sources=("metron",))
         assert state.pending_paths == []
         assert left == [task]
 

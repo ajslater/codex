@@ -240,6 +240,54 @@ class OnlineTagPromptResolutionTests(OnlineTagSessionTestCase):
 
         assert FakeSession.last_kwargs["config"] is COMICBOX_ONLINE_CONFIG
 
+    def _replay_pick(self, comic, **prompt_extra) -> dict:
+        """Answer a pick with no issue id, which replays the search."""
+        prompt = {**_prompt(comic, candidates=[{"source": "metron"}]), **prompt_extra}
+        set_pending_prompts({"fp1": prompt})
+        FakeSession.tag_results = [
+            SimpleNamespace(
+                path=Path(comic.path), tags={"series": "X"}, error=None, matched=True
+            )
+        ]
+
+        with patch(APPLY_SESSION_TARGET, FakeSession):
+            self.manager.resolve_prompt("fp1", "choose", 0, None)
+
+        return FakeSession.instances[0].kwargs
+
+    def test_a_rematch_prompt_replays_its_search_under_rematch(self) -> None:
+        """
+        A pick from a run that searched past stored ids replays the same way.
+
+        Built without ``rematch``, the replay would fetch the id the comic's
+        tags already hold and never reach the pick.
+        """
+        kwargs = self._replay_pick(make_comic(), rematch=True)
+
+        assert kwargs["rematch"] is True
+
+    def test_a_prompt_from_an_older_codex_replays_without_rematch(self) -> None:
+        """A prompt cached before ``rematch`` existed reads as not rematching."""
+        kwargs = self._replay_pick(make_comic())
+
+        assert kwargs["rematch"] is False
+
+    def test_a_drifted_rematch_replay_asks_again_under_rematch(self) -> None:
+        """The fresh prompt a drifted replay queues replays the same way."""
+        comic = make_comic()
+        comic_path = Path(comic.path)
+        prompt = {**_prompt(comic, candidates=[{"source": "metron"}]), "rematch": True}
+        set_pending_prompts({"fp1": prompt})
+        FakeSession.tag_results = [
+            SimpleNamespace(path=comic_path, tags={}, error=None, matched=False)
+        ]
+        FakeSession.deferred = [FakeDP(comic_path, "fp2", "metron")]
+
+        with patch(APPLY_SESSION_TARGET, FakeSession):
+            self.manager.resolve_prompt("fp1", "choose", 0, None)
+
+        assert get_pending_prompts()["fp2"]["rematch"] is True
+
     def test_manual_replay_preloads_for_the_comic_it_tags(self) -> None:
         """
         A hand-entered id with no source replays for its one comic.

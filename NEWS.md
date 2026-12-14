@@ -8,12 +8,25 @@ border-radius: 128px;
 
 ## v2.8.7
 
+### ✨ Added
+
+- Online tagging Match Review takes an issue ID or URL when no candidate is
+  right.
+- Tag Online can search again for a comic that already has an ID.
+
+### ♻️ Changed
+
+- Tag Online sets each source to Search or By ID, with the comic's own IDs
+  filled in.
+
 ### 🐛 Fixed
 
 - A comic's date no longer shows a day early west of UTC in the browser, or a
   month late in its tags dialog.
 - Online tagging answers given mid-scan are no longer lost when the scan renames
   or converts their comics.
+- The rest of a series, skipped after picking one issue's match, no longer reads
+  as matched.
 
 ## v2.8.6
 

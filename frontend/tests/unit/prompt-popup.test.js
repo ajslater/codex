@@ -21,6 +21,7 @@ import {
 
 import OnlineTagPromptPopup from "@/components/online-tag/prompt-popup.vue";
 import vuetify from "@/plugins/vuetify";
+import { useAdminStore } from "@/stores/admin";
 import { useOnlineTagStore } from "@/stores/online-tag";
 
 // Render the dialog body inline instead of through v-dialog's overlay/teleport
@@ -423,6 +424,193 @@ describe("OnlineTagPromptPopup", () => {
         null,
       );
     });
+  });
+});
+
+/*
+ * None of the candidates is right: the admin enters the issue's id or URL
+ * for the source that asked. An id names one issue, so on a series prompt
+ * it tags the comic shown and the rest is asked again. Its row sits with
+ * the comic's title, apart from what speaks for the whole series.
+ */
+const SERIES = Object.freeze([
+  { pk: 7, path: "/comics/kapitan.cbz" },
+  { pk: 8, path: "/comics/kapitan 2.cbz" },
+]);
+const idField = (wrapper) =>
+  wrapper
+    .findAllComponents({ name: "VTextField" })
+    .find((f) => f.classes("promptIdField"));
+const idInput = (wrapper) => wrapper.find(".promptIdField input");
+const tagButton = (wrapper) => wrapper.find(".promptIdRow button");
+const buttonTexts = (wrapper, selector) =>
+  wrapper.findAll(`${selector} button`).map((button) => button.text());
+// Whether ``first`` comes before ``second`` in the document.
+const isBefore = (first, second) =>
+  Boolean(
+    first.element.compareDocumentPosition(second.element) &
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+
+async function mountWithKeys(configuredSources, promptFields = {}) {
+  const mounted = mountPopup([candidate()], promptFields);
+  useAdminStore().taggingDefaults = { configuredSources };
+  await mounted.wrapper.vm.$nextTick();
+  return mounted;
+}
+
+async function type(wrapper, text) {
+  const input = idInput(wrapper);
+  input.element.value = text;
+  await input.trigger("input");
+}
+
+describe("OnlineTagPromptPopup tag by ID", () => {
+  test("loads which sources have keys when the dialog opens", async () => {
+    const { wrapper } = mountPopup([candidate()]);
+    await wrapper.vm.$nextTick();
+
+    expect(useAdminStore().loadTaggingDefaults).toHaveBeenCalled();
+  });
+
+  test("one field, named for the source that asked, beside its button", async () => {
+    const { wrapper } = await mountWithKeys(["metron", "comicvine"]);
+
+    expect(wrapper.findAll("input")).toHaveLength(1);
+    expect(wrapper.findAll(".promptIdRow input")).toHaveLength(1);
+    expect(idField(wrapper).props("label")).toBe("Comic Vine ID or URL");
+    expect(buttonTexts(wrapper, ".promptIdRow")).toEqual(["Tag by ID"]);
+    expect(buttonTexts(wrapper, ".promptActions")).toEqual(["Skip"]);
+    // No title or hint over it.
+    expect(wrapper.text()).not.toContain("None of these?");
+    expect(wrapper.text()).not.toContain("beside its source");
+  });
+
+  test("has no field and no button when the asking source has no key", async () => {
+    const { wrapper } = await mountWithKeys(["metron"]);
+
+    expect(idInput(wrapper).exists()).toBe(false);
+    expect(wrapper.find(".promptIdRow").exists()).toBe(false);
+    expect(buttonTexts(wrapper, ".promptActions")).toEqual(["Skip"]);
+  });
+
+  test("the button waits for an id", async () => {
+    const { wrapper } = await mountWithKeys(["comicvine"]);
+
+    expect(tagButton(wrapper).attributes("disabled")).toBeDefined();
+
+    await type(wrapper, "123");
+    expect(tagButton(wrapper).attributes("disabled")).toBeUndefined();
+  });
+
+  test("a bare number is the asking source's", async () => {
+    const { wrapper, store } = await mountWithKeys(["metron", "comicvine"]);
+
+    await type(wrapper, "123");
+    await tagButton(wrapper).trigger("click");
+
+    expect(store.resolvePromptByIds).toHaveBeenCalledWith("fp1", {
+      comicvine: "123",
+    });
+  });
+
+  test("another source's url renames the field and is sent as that source's", async () => {
+    const { wrapper, store } = await mountWithKeys(["metron", "comicvine"]);
+    const url = "https://metron.cloud/issue/456/";
+
+    await type(wrapper, url);
+
+    expect(idField(wrapper).props("label")).toBe("Metron Cloud ID or URL");
+    await tagButton(wrapper).trigger("click");
+    expect(store.resolvePromptByIds).toHaveBeenCalledWith("fp1", {
+      metron: url,
+    });
+  });
+
+  test("Enter sends it too", async () => {
+    const { wrapper, store } = await mountWithKeys(["comicvine"]);
+
+    await type(wrapper, "123");
+    await idInput(wrapper).trigger("keydown", { key: "Enter" });
+
+    expect(store.resolvePromptByIds).toHaveBeenCalledWith("fp1", {
+      comicvine: "123",
+    });
+  });
+
+  test("an id that is nobody's keeps the button off and says why", async () => {
+    const { wrapper, store } = await mountWithKeys(["comicvine"]);
+
+    await type(wrapper, "not an id");
+    expect(wrapper.text()).not.toContain("Not a Comic Vine issue ID");
+    await idInput(wrapper).trigger("change");
+
+    expect(wrapper.text()).toContain("Not a Comic Vine issue ID or URL.");
+    expect(tagButton(wrapper).attributes("disabled")).toBeDefined();
+    await idInput(wrapper).trigger("keydown", { key: "Enter" });
+    expect(store.resolvePromptByIds).not.toHaveBeenCalled();
+  });
+
+  test("an id for a source with no key keeps the field's name and says so", async () => {
+    const { wrapper } = await mountWithKeys(["comicvine"]);
+
+    await type(wrapper, "https://versedb.com/issue/77");
+    await idInput(wrapper).trigger("change");
+
+    expect(idField(wrapper).props("label")).toBe("Comic Vine ID or URL");
+    expect(wrapper.text()).toContain(
+      "That is a VerseDB ID. VerseDB has no API key.",
+    );
+    expect(tagButton(wrapper).attributes("disabled")).toBeDefined();
+  });
+
+  test("a refusal shows under the field and keeps the prompt and the text", async () => {
+    const { wrapper, store } = await mountWithKeys(["comicvine"]);
+    const refused = Object.assign(new Error("Bad Request"), {
+      envelopeError: { detail: "No comicvine credentials configured." },
+    });
+    store.resolvePromptByIds.mockRejectedValueOnce(refused);
+
+    await type(wrapper, "123");
+    await tagButton(wrapper).trigger("click");
+    await flushPromises();
+
+    expect(idField(wrapper).props("errorMessages")).toEqual(
+      "No comicvine credentials configured.",
+    );
+    expect(wrapper.text()).toContain("No comicvine credentials configured.");
+    expect(idInput(wrapper).element.value).toBe("123");
+    expect(store.pendingPrompts).toHaveLength(1);
+
+    // Editing the id clears the stale reason.
+    await type(wrapper, "1234");
+    expect(wrapper.text()).not.toContain("No comicvine credentials");
+  });
+
+  test("on a series prompt the button says it tags this comic", async () => {
+    const { wrapper } = await mountWithKeys(["comicvine"], {
+      comics: [...SERIES],
+    });
+
+    expect(tagButton(wrapper).text()).toBe("Tag this comic by ID");
+    expect(wrapper.text()).not.toContain("asked again");
+  });
+
+  test("on a series prompt the id is the comic's, apart from the series' count", async () => {
+    const { wrapper } = await mountWithKeys(["comicvine"], {
+      comics: [...SERIES],
+    });
+    const idRow = wrapper.find(".promptIdRow");
+    const matches = wrapper.find(".promptMatches");
+
+    // The count of comics speaks for Pick and Skip, which sit with it.
+    expect(matches.text()).toContain("Applies to 2 comics");
+    expect(matches.find(".promptActions").text()).toBe("Skip");
+    // The id row says nothing of them and comes first, under the title.
+    expect(idRow.text()).not.toContain("comics");
+    expect(matches.find("input").exists()).toBe(false);
+    expect(isBefore(wrapper.find(".promptPath"), idRow)).toBe(true);
+    expect(isBefore(idRow, matches)).toBe(true);
   });
 });
 

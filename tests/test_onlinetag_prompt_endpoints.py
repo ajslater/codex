@@ -23,7 +23,15 @@ from codex.librarian.onlinetag.tasks import (
     OnlineTagPromptResponseTask,
     OnlineTagSkipAllPromptsTask,
 )
-from codex.models import Comic, Imprint, Library, Publisher, Series, Volume
+from codex.models import (
+    Comic,
+    ComicboxTaggingDefaults,
+    Imprint,
+    Library,
+    Publisher,
+    Series,
+    Volume,
+)
 from tests.tmp_dirs import tmp_dir
 
 _TEST_PASSWORD: Final = "test-pw-hush-S106"  # noqa: S105
@@ -119,6 +127,19 @@ class TagPromptsTestCase(TestCase):
         assert task.payload == 0
         assert task.chosen_volume_id is None
 
+    def test_an_older_manual_string_answer_still_queues(self) -> None:
+        with patch(_QUEUE_TARGET) as mocked_queue:
+            response = self.client.post(
+                f"{_PROMPTS_URL}/fp1",
+                data={"action": "manual", "payload": "metron:123"},
+                content_type="application/json",
+            )
+
+        assert response.status_code == HTTPStatus.ACCEPTED
+        task = mocked_queue.put.call_args.args[0]
+        assert task.action == "manual"
+        assert task.payload == "metron:123"
+
     def test_skip_all_enqueues_task(self) -> None:
         with patch(_QUEUE_TARGET) as mocked_queue:
             response = self.client.post(f"{_PROMPTS_URL}/skip-all")
@@ -126,6 +147,98 @@ class TagPromptsTestCase(TestCase):
         assert response.status_code == HTTPStatus.ACCEPTED
         task = mocked_queue.put.call_args.args[0]
         assert isinstance(task, OnlineTagSkipAllPromptsTask)
+
+
+class TagPromptManualIdsTestCase(TestCase):
+    """A ``manual`` answer carries issue ids entered beside their sources."""
+
+    @override
+    def setUp(self) -> None:
+        caches["default"].clear()
+        caches["tagging"].clear()
+        ComicboxTaggingDefaults.objects.update_or_create(
+            pk=1, defaults={"metron_key": "t", "comicvine_key": "k"}
+        )
+        self.client = Client()
+        self.client.force_login(_make_admin())
+
+    def _answer(self, ids: dict[str, str]):
+        """Post a manual answer; return the response and what was queued."""
+        with patch(_QUEUE_TARGET) as mocked_queue:
+            response = self.client.post(
+                f"{_PROMPTS_URL}/fp1",
+                data={"action": "manual", "ids": ids},
+                content_type="application/json",
+            )
+        call = mocked_queue.put.call_args
+        return response, call.args[0] if call else None
+
+    def test_ids_are_queued_by_source(self) -> None:
+        response, task = self._answer(
+            {
+                "metron": "https://metron.cloud/issue/12345/",
+                "comicvine": "4000-67890",
+            }
+        )
+
+        assert response.status_code == HTTPStatus.ACCEPTED
+        assert isinstance(task, OnlineTagPromptResponseTask)
+        assert task.action == "manual"
+        assert task.payload == {"metron": 12345, "comicvine": 67890}
+
+    def test_a_bare_number_is_its_fields_source(self) -> None:
+        response, task = self._answer({"comicvine": " 12345 ", "metron": ""})
+
+        assert response.status_code == HTTPStatus.ACCEPTED
+        assert task is not None
+        assert task.payload == {"comicvine": 12345}
+
+    def test_no_id_is_refused(self) -> None:
+        response, task = self._answer({"metron": "  "})
+
+        assert response.status_code == HTTPStatus.BAD_REQUEST
+        assert "Enter an issue ID or URL" in response.content.decode()
+        assert task is None
+
+    def test_neither_ids_nor_a_payload_is_refused(self) -> None:
+        with patch(_QUEUE_TARGET) as mocked_queue:
+            response = self.client.post(
+                f"{_PROMPTS_URL}/fp1",
+                data={"action": "manual"},
+                content_type="application/json",
+            )
+
+        assert response.status_code == HTTPStatus.BAD_REQUEST
+        mocked_queue.put.assert_not_called()
+
+    def test_an_id_naming_another_source_is_refused(self) -> None:
+        response, task = self._answer({"comicvine": "metron:123"})
+
+        assert response.status_code == HTTPStatus.BAD_REQUEST
+        assert (
+            "That id is a metron id, but it was entered for comicvine."
+            in response.content.decode()
+        )
+        assert task is None
+
+    def test_a_source_with_no_key_is_refused(self) -> None:
+        response, task = self._answer({"versedb": "123"})
+
+        assert response.status_code == HTTPStatus.BAD_REQUEST
+        assert "No versedb credentials configured." in response.content.decode()
+        assert task is None
+
+    def test_an_unknown_source_is_refused(self) -> None:
+        response, task = self._answer({"gcd": "123"})
+
+        assert response.status_code == HTTPStatus.BAD_REQUEST
+        assert task is None
+
+    def test_an_unreadable_id_is_refused(self) -> None:
+        response, task = self._answer({"metron": "issue twelve"})
+
+        assert response.status_code == HTTPStatus.BAD_REQUEST
+        assert task is None
 
 
 class TagPromptsFileCoverTestCase(TestCase):

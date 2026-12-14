@@ -223,14 +223,27 @@ def _merge_prompt(
 
 
 @under_state_lock
-def add_pending_prompts(new_prompts: dict[str, Any]) -> dict[str, Any]:
-    """Merge ``new_prompts`` into the map (keyed by fingerprint) and persist."""
+def add_pending_prompts(
+    new_prompts: dict[str, Any], *, first: bool = False
+) -> dict[str, Any]:
+    """
+    Merge ``new_prompts`` into the map (keyed by fingerprint) and persist.
+
+    They join the end of the review queue, or with ``first`` its top: the
+    rest of a question just answered is asked next, not after everything
+    deferred since.
+    """
     if not new_prompts:
         return get_pending_prompts()
     prompts = get_pending_prompts()
     for fingerprint, prompt in new_prompts.items():
         existing = prompts.get(fingerprint)
         prompts[fingerprint] = _merge_prompt(existing, prompt) if existing else prompt
+    if first:
+        prompts = {
+            **{fingerprint: prompts[fingerprint] for fingerprint in new_prompts},
+            **prompts,
+        }
     set_pending_prompts(prompts)
     return prompts
 

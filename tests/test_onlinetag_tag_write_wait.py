@@ -96,7 +96,7 @@ class ProducersAnnounceTests(OnlineTagSessionTestCase):
         applier = self.manager._prompt_applier  # noqa: SLF001
 
         applier._enqueue_resolved_write(  # noqa: SLF001
-            {"formats": ["COMIC_INFO"]}, 1, dict(_TAGS), "c.cbz", source="metron"
+            {"formats": ["COMIC_INFO"]}, 1, dict(_TAGS), "c.cbz", sources=("metron",)
         )
 
         self._assert_announced()

@@ -20,7 +20,11 @@ usually has several comics to write:
   chosen volume.
 - When the pick names no volume there is nothing to transfer, so the followers
   go back in the queue for an answer of their own rather than being written
-  from another issue's match.
+  from another issue's match. An issue id the admin entered by hand, when no
+  candidate was right, names one issue the same way.
+
+An entered answer may carry an id for each of several sources. They are the
+same issue, so they are fetched together and merged in the run's order.
 
 In a Merge all sources run the pick is one source's answer among several,
 and comicbox lets the first source in the run's order win every single-valued
@@ -38,6 +42,7 @@ scan; this owns what happens after one.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, cast
 
@@ -51,14 +56,17 @@ from codex.librarian.notifier.tasks import (
 from codex.librarian.onlinetag.explicit_id import (
     fetch_tags_by_explicit_id,
     fetched_issue_id,
+    resolved_id_sources,
 )
 from codex.librarian.onlinetag.session_cache import (
     add_pending_prompts,
     note_written_ids,
     prompt_comics,
 )
+from codex.librarian.onlinetag.session_snapshot import record_resolution
 from codex.librarian.onlinetag.session_state import CLIENT_NAME, serialize_prompt
-from codex.librarian.onlinetag.sources import configured_sources
+from codex.librarian.onlinetag.sources import SUPPORTED_SOURCES, configured_sources
+from codex.librarian.onlinetag.statuses import USER_MATCHED, USER_SKIPPED
 from codex.librarian.onlinetag.stored_id_prepass import build_stored_id_map
 from codex.librarian.scribe.tagwrite_errors import add_tag_write_error
 from codex.librarian.scribe.tagwrite_pending import queue_tag_write, wait_settled
@@ -67,7 +75,7 @@ from codex.models.comic import Comic
 from codex.settings import COMICBOX_ONLINE_CONFIG
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable
     from multiprocessing import Queue
     from typing import Literal
 
@@ -99,6 +107,78 @@ def comic_prompt(prompt: dict[str, Any], comic: dict[str, Any]) -> dict[str, Any
         "path": comic.get("path") or "",
         "comics": [dict(comic)],
     }
+
+
+def answered_comics(
+    prompt: Mapping[str, Any], action: str, chosen_volume_id: int | None
+) -> tuple[dict[str, Any], ...]:
+    """
+    Return the comics an answer speaks for: the ones it writes or skips.
+
+    A skip, or a pick that names a volume, speaks for every comic waiting on
+    the question. A pick with no volume, or a hand-entered id, names one
+    issue: it answers the representative and the rest of the series is
+    asked again (see ``PromptApplier._apply_to_comics``). On a prompt that
+    was itself re-asked, a pick with no volume answers none of them.
+    """
+    comics = prompt_comics(prompt)
+    if action == "skip" or (action == "choose" and chosen_volume_id is not None):
+        return comics
+    if action == "choose" and prompt.get(REQUEUED_KEY):
+        return ()
+    return comics[:1]
+
+
+def answer_statuses(
+    prompt: Mapping[str, Any], action: str, payload: Any
+) -> dict[str, str]:
+    """
+    Return the outcome an answer records for each source it speaks for.
+
+    Ids entered by hand match their sources, and the source that asked,
+    given none of its own, is skipped. Otherwise the answer is the asking
+    source's alone.
+    """
+    source = str(prompt.get("source") or "")
+    if action == "skip":
+        return {source: USER_SKIPPED}
+    if action == "manual" and isinstance(payload, Mapping):
+        statuses = dict.fromkeys(map(str, payload), USER_MATCHED)
+        if source:
+            statuses.setdefault(source, USER_SKIPPED)
+        return statuses
+    return {source: USER_MATCHED}
+
+
+def record_answer(
+    prompt: Mapping[str, Any], action: str, payload: Any, chosen_volume_id: int | None
+) -> None:
+    """Record an answer's outcome for every comic and source it speaks for."""
+    statuses = answer_statuses(prompt, action, payload)
+    for comic in answered_comics(prompt, action, chosen_volume_id):
+        for source, status in statuses.items():
+            record_resolution(comic["pk"], status, source or None)
+
+
+def _run_order(prompt: Mapping[str, Any]) -> tuple[str, ...]:
+    """Name the run's sources in priority order, then any it left out."""
+    order = tuple(str(name) for name in prompt.get("source_order") or ())
+    return (*order, *(name for name in SUPPORTED_SOURCES if name not in order))
+
+
+def _in_run_order(prompt: Mapping[str, Any], ids: Mapping[str, int]) -> dict[str, int]:
+    """Sort an answer's ids by the run's source order."""
+    ranked = _run_order(prompt)
+
+    def rank(item: tuple[str, int]) -> int:
+        return ranked.index(item[0]) if item[0] in ranked else len(ranked)
+
+    return dict(sorted(ids.items(), key=rank))
+
+
+def _named(ids: Mapping[str, int]) -> str:
+    """Name ids as the error panel shows them: ``metron:1, comicvine:2``."""
+    return ", ".join(f"{source}:{issue_id}" for source, issue_id in ids.items())
 
 
 class PromptApplier:
@@ -185,9 +265,9 @@ class PromptApplier:
         # rate limiting (a different candidate set misses the preloaded
         # fingerprint), which would silently discard the admin's choice and
         # re-queue a fresh, often worse, prompt. Direct id fetch is immune.
-        explicit = self._explicit_issue_id(action, payload, source)
-        if explicit is not None:
-            self._apply_explicit_id(scoped, pk, explicit, path_str, credentials)
+        # Ids the admin entered by hand are fetched the same way.
+        if ids := self._explicit_ids(action, payload, source):
+            self._apply_explicit_ids(scoped, pk, ids, path_str, credentials)
         else:
             replay = (action, payload, chosen_volume_id)
             self._apply_replayed_search(scoped, pk, path_str, credentials, replay)
@@ -259,11 +339,12 @@ class PromptApplier:
             "comics": list(followers),
             REQUEUED_KEY: True,
         }
-        add_pending_prompts({prompt["fingerprint"]: remaining})
+        # Asked next: the admin is answering this series now.
+        add_pending_prompts({prompt["fingerprint"]: remaining}, first=True)
         self.librarian_queue.put(ONLINE_TAG_PROMPT_TASK)
         count = len(followers)
         self.log.info(
-            f"Online tag: the pick named no volume; re-queued {count} more comics."
+            f"Online tag: the answer named one issue; re-queued {count} more comics."
         )
 
     # --- one comic ------------------------------------------------------
@@ -294,20 +375,32 @@ class PromptApplier:
         return action, payload
 
     @staticmethod
-    def _explicit_issue_id(
-        action: str, payload: Any, default_source: str
-    ) -> tuple[str, int] | None:
-        """Parse a ``manual`` ``source:issue_id`` payload into (source, id)."""
-        if action != "manual" or not isinstance(payload, str):
-            return None
+    def _explicit_ids(action: str, payload: Any, default_source: str) -> dict[str, int]:
+        """
+        Return the issue ids a ``manual`` answer names, by source.
+
+        A mapping is the ids the admin entered beside their sources. A
+        ``source:issue_id`` string, a pinned pick or an answer sent the
+        older way, names one. Anything else names none and is replayed.
+        """
+        if action != "manual":
+            return {}
+        if isinstance(payload, Mapping):
+            return {
+                str(source): issue_id
+                for source, issue_id in payload.items()
+                if isinstance(issue_id, int)
+            }
+        if not isinstance(payload, str):
+            return {}
         src, sep, id_str = payload.partition(":")
         if not sep:
-            return None
+            return {}
         try:
             issue_id = int(id_str)
         except (TypeError, ValueError):
-            return None
-        return (src or default_source), issue_id
+            return {}
+        return {src or default_source: issue_id}
 
     @staticmethod
     def _sources_above(
@@ -318,15 +411,19 @@ class PromptApplier:
 
         Empty, so the pick applies on its own, for a first-wins run, a
         prompt cached before the run's order was recorded, and the run's
-        top source. A source that has lost its credentials since is left
-        out.
+        top source. A source the run left out, which an id entered by hand
+        can name, ranks below all of the run's. A source that has lost its
+        credentials since is left out.
         """
         order = tuple(str(name) for name in prompt.get("source_order") or ())
-        if not prompt.get("merge_all_sources") or source not in order:
+        ranked = _run_order(prompt)
+        if not prompt.get("merge_all_sources") or not order or source not in ranked:
             return ()
         configured = configured_sources(credentials)
         return tuple(
-            name for name in order[: order.index(source)] if name in configured
+            name
+            for name in ranked[: ranked.index(source)]
+            if name in order and name in configured
         )
 
     @staticmethod
@@ -362,22 +459,42 @@ class PromptApplier:
         found = {name: stored.get(name) or scanned.get(name) for name in higher}
         return {name: id_ for name, id_ in found.items() if isinstance(id_, int)}
 
+    @classmethod
+    def _merge_ids(
+        cls,
+        prompt: dict[str, Any],
+        pk: int,
+        entered: Mapping[str, int],
+        credentials: OnlineCredentials,
+    ) -> dict[str, int]:
+        """
+        Name the stored ids merged in with the ones an answer names.
+
+        In a merge run the sources ranked above the lowest one answered
+        keep their say, as they do over a pick, except where the answer
+        gives an id of its own.
+        """
+        *_, lowest = entered
+        higher = cls._higher_priority_ids(prompt, pk, lowest, credentials)
+        return {name: id_ for name, id_ in higher.items() if name not in entered}
+
     @staticmethod
     def _fetch_in_run_order(
-        explicit: tuple[str, int],
-        higher: dict[str, int],
+        prompt: Mapping[str, Any],
+        primary: tuple[str, int],
+        extras: Mapping[str, int],
         path_str: str,
         credentials: OnlineCredentials,
     ) -> dict[str, Any] | None:
-        """Fetch the picked issue by id, merged under the higher-priority ids."""
-        src, issue_id = explicit
+        """Fetch the primary issue by id, merged with the others in run order."""
+        src, issue_id = primary
         return fetch_tags_by_explicit_id(
             Path(path_str),
             src,
             issue_id,
             credentials,
-            extra_ids=tuple(higher.items()),
-            order=(*higher, src),
+            extra_ids=tuple(extras.items()),
+            order=_run_order(prompt),
         )
 
     def _report_apply_failure(self, path_str: str, msg: str) -> None:
@@ -409,34 +526,65 @@ class PromptApplier:
         )
         return ""
 
-    def _apply_explicit_id(
+    def _fetch_entered(
+        self,
+        prompt: dict[str, Any],
+        entered: Mapping[str, int],
+        merged: Mapping[str, int],
+        path_str: str,
+        credentials: OnlineCredentials,
+    ) -> tuple[dict[str, Any] | None, tuple[str, ...]]:
+        """
+        Fetch the answer's ids, each in turn the primary until one resolves.
+
+        comicbox decides whether a fetch by id resolved on its primary
+        source alone, so one that does not hands that role to the next.
+        Returns the tags and the answer's sources whose ids came back in
+        them.
+        """
+        remaining = dict(entered)
+        while remaining:
+            primary, *rest = remaining.items()
+            others = dict(rest)
+            tags = self._fetch_in_run_order(
+                prompt, primary, {**others, **merged}, path_str, credentials
+            )
+            if tags:
+                return tags, (primary[0], *resolved_id_sources(tags, others))
+            remaining = others
+        return None, ()
+
+    def _apply_explicit_ids(
         self,
         prompt: dict[str, Any],
         pk: int,
-        explicit: tuple[str, int],
+        ids: Mapping[str, int],
         path_str: str,
         credentials: OnlineCredentials,
     ) -> None:
-        """Fetch the picked issue by id and enqueue its write (no re-search)."""
-        src, issue_id = explicit
-        higher = self._higher_priority_ids(prompt, pk, src, credentials)
+        """Fetch the chosen issue by id and enqueue its write (no re-search)."""
+        entered = _in_run_order(prompt, ids)
+        merged = self._merge_ids(prompt, pk, entered, credentials)
         try:
-            tags = self._fetch_in_run_order(explicit, higher, path_str, credentials)
+            tags, resolved = self._fetch_entered(
+                prompt, entered, merged, path_str, credentials
+            )
         except (ComicboxError, OSError) as exc:
             # The prompt is already consumed, so a swallowed failure would
             # silently discard the admin's pick — put it on the error panel.
             self._report_apply_failure(
-                path_str, f"fetching chosen issue {src}:{issue_id} failed: {exc}"
+                path_str, f"fetching chosen issue {_named(entered)} failed: {exc}"
             )
             return
-        if tags:
-            self._enqueue_resolved_write(prompt, pk, tags, path_str, source=src)
-        else:
-            # The id itself didn't resolve (wrong/unknown issue). Don't re-queue
-            # a fresh ambiguous prompt — the admin made an explicit choice.
+        if unresolved := {s: i for s, i in entered.items() if s not in resolved}:
+            # A wrong or unknown id. Don't re-queue a fresh ambiguous
+            # prompt — the admin made an explicit choice. What did resolve
+            # is still written.
             self._report_apply_failure(
-                path_str, f"chosen issue {src}:{issue_id} did not resolve"
+                path_str, f"chosen issue {_named(unresolved)} did not resolve"
             )
+        if tags:
+            self._enqueue_resolved_write(prompt, pk, tags, path_str, sources=resolved)
 
     def _apply_replayed_search(
         self,
@@ -466,6 +614,9 @@ class PromptApplier:
             # rename and is codex's cache format, versioned by
             # PROMPT_VERSION; only the comicbox kwarg moved.
             match=MatchMode(prompt.get("mode") or "auto"),
+            # As the run searched: under rematch a stored issue id would
+            # otherwise answer before the search the pick is preloaded for.
+            rematch=bool(prompt.get("rematch")),
             defer_prompts=True,
             # The same settings the search ran with, so the replay reads
             # the response cache that search filled under /config rather
@@ -493,7 +644,7 @@ class PromptApplier:
             self._handle_unresolved(prompt, path_str, session)
             return
         tags = self._merge_in_run_order(prompt, pk, path_str, credentials, tags)
-        self._enqueue_resolved_write(prompt, pk, tags, path_str, source=source)
+        self._enqueue_resolved_write(prompt, pk, tags, path_str, sources=(source,))
 
     def _merge_in_run_order(
         self,
@@ -521,7 +672,7 @@ class PromptApplier:
             return tags
         try:
             merged = self._fetch_in_run_order(
-                (source, issue_id), higher, path_str, credentials
+                prompt, (source, issue_id), higher, path_str, credentials
             )
         except (ComicboxError, OSError) as exc:
             msg = f"merging in the run's source order failed: {exc}"
@@ -547,9 +698,9 @@ class PromptApplier:
         tags: dict[str, Any],
         path_str: str,
         *,
-        source: str,
+        sources: tuple[str, ...],
     ) -> None:
-        """Queue the write for ``source``'s resolved match on one comic."""
+        """Queue the write for the resolved match of ``sources`` on one comic."""
         write_task = BulkTagWriteTask(
             comic_pks=frozenset({pk}),
             per_comic_patches={pk: tags},
@@ -560,20 +711,27 @@ class PromptApplier:
         )
         queue_tag_write(self.librarian_queue, write_task)
         self.log.info(f"Online tag: applied resolved match for {path_str}.")
-        self._note_written(pk, source, tags)
+        self._note_written(pk, sources, tags)
 
-    def _note_written(self, pk: int, source: str, tags: Mapping[str, Any]) -> None:
+    def _note_written(
+        self, pk: int, sources: tuple[str, ...], tags: Mapping[str, Any]
+    ) -> None:
         """
-        Note the queued write's issue id on the comic's other pending prompts.
+        Note the queued write's issue ids on the comic's other pending prompts.
 
-        The id is the one the written tags carry, so a replay is noted with
-        the issue it landed on. Nothing is noted for a write without one.
+        Each id is the one the written tags carry for its source, so a
+        replay is noted with the issue it landed on. A source the tags carry
+        no id for is not noted.
         """
-        issue_id = fetched_issue_id(tags, source)
-        if issue_id is None:
+        ids = {
+            source: issue_id
+            for source in sources
+            if (issue_id := fetched_issue_id(tags, source)) is not None
+        }
+        if not ids:
             return
-        self._written.setdefault(pk, {})[source] = issue_id
-        if note_written_ids({pk: {source: issue_id}}):
+        self._written.setdefault(pk, {}).update(ids)
+        if note_written_ids({pk: ids}):
             # The review dialog's copy of those prompts is now stale.
             self.librarian_queue.put(ONLINE_TAG_PROMPT_TASK)
 
@@ -608,6 +766,7 @@ class PromptApplier:
                 rename=rename,
                 source_order=tuple(prompt.get("source_order") or ()),
                 merge_all_sources=bool(prompt.get("merge_all_sources")),
+                rematch=bool(prompt.get("rematch")),
             )
             for dp in session.deferred_prompts()
         }
