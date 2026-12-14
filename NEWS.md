@@ -29,6 +29,8 @@ border-radius: 128px;
   refuses to change it.
 - A community rating filter, and the filters set with it, now saves.
 - Saved view names can be up to 128 characters, and Save View shows the limit.
+- Polls stop rechecking the same unchanged comics every time, and read a comic
+  replaced by an older file.
 
 ### 🧑‍💻 Developer
 
