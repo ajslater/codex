@@ -14,7 +14,7 @@ that ignores facet links would otherwise have no way in (#855).
 
 import re
 import xml.etree.ElementTree as ET
-from typing import Final
+from typing import Final, override
 
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase
@@ -27,13 +27,14 @@ from tests.test_opds_feed import (
     _V1_START,
     _OPDSFixtureMixin,
 )
+from tests.test_opds_saved_views import seed_placed_view
 
 # Panels sends a CFNetwork style UA; the client name is the part before
 # the first slash, which is all codex parses. The build that follows used
 # to gate facets, until the real user agents below showed macOS 957 and
 # iOS 956 — one apart, interleaved, with identical Darwin tokens. Panels
-# renders facets on iOS only, so codex sends it both the facet links and
-# the navigation folder sort rather than guessing (#855).
+# renders facets on both platforms now, so every build gets the facet
+# links alone, never the navigation folder sort as well.
 _PANELS_MACOS_UA: Final = "Panels/957 CFNetwork/3896.100.1.1.1 Darwin/27.0.0"
 _PANELS_IOS_UA: Final = "Panels/956 CFNetwork/3896.100.1.2.1 Darwin/27.0.0"
 # A dotted version used to parse to no build at all; nothing reads it now.
@@ -43,6 +44,7 @@ _YAR_UA: Final = "yar/1.0"  # kybooks
 # Every client, however it renders facets, gets the same start feed.
 _UA_MATRIX: Final = (None, _YAR_UA, _PANELS_MACOS_UA, _PANELS_IOS_UA, _PANELS_ODD_UA)
 _PUBLISHERS_VIEW_TITLE: Final = "\u2299 Publishers View"
+_SAVED_VIEW_TITLE: Final = "\u25c8 Saved Imprints"
 
 # A non-start feed: start pages emit the topCollection group instead of
 # the order groups.
@@ -125,6 +127,12 @@ def _entry_hrefs(content: bytes) -> list[str]:
 class OPDSv1UserAgentTestCase(_OPDSFixtureMixin, TestCase):
     """Facet emission varies by client User-Agent."""
 
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        # One more start entry, which must not vary by client either.
+        seed_placed_view(self.user)
+
     def _assert_facet_feed(self, content: bytes) -> None:
         """Assert facet links exist and no fake sort entries or stub entries do."""
         facet_links = [
@@ -164,32 +172,19 @@ class OPDSv1UserAgentTestCase(_OPDSFixtureMixin, TestCase):
         assert _ORDER_BY_ENTRY_TITLE in titles, titles
         assert _ORDER_REVERSE_ENTRY_TITLE in titles, titles
 
-    def test_panels_gets_facet_links_and_sort_entries(self) -> None:
+    def test_panels_gets_facet_links_no_fake_entries(self) -> None:
         """
-        Panels gets both treatments, whatever build it is.
+        Panels reads its sort from the facet links alone, whatever build.
 
-        iOS renders the facet links and macOS ignores them, and nothing
-        in the User-Agent separates the two, so codex stops choosing:
-        every Panels build receives the links *and* the navigation
-        folder sort. The redundant rows on iOS are the accepted cost of
-        macOS having any sort at all (#855).
+        It renders them on iOS and macOS alike, so the navigation folder
+        sort it once got beside them (#855) would only be duplicate rows.
         """
         for user_agent in _PANELS_UAS:
             with self.subTest(user_agent=user_agent):
                 cache.clear()
                 response = self.client.get(_FEED, headers={"user-agent": user_agent})
                 assert response.status_code == _HTTP_OK
-
-                facet_links = [
-                    link
-                    for link in _feed_links(response.content)
-                    if link.get("rel") == _FACET_REL
-                ]
-                assert facet_links, "no facet links for Panels"
-
-                titles = _entry_titles(response.content)
-                assert _ORDER_BY_ENTRY_TITLE in titles, titles
-                assert _ORDER_REVERSE_ENTRY_TITLE in titles, titles
+                self._assert_facet_feed(response.content)
 
     def test_facet_group_display_names(self) -> None:
         """Facet groups are display strings, not internal query params."""
@@ -231,6 +226,7 @@ class OPDSv1UserAgentTestCase(_OPDSFixtureMixin, TestCase):
 
                 titles = _entry_titles(response.content)
                 assert _PUBLISHERS_VIEW_TITLE in titles, titles
+                assert _SAVED_VIEW_TITLE in titles, titles
                 # No sort facets on the start page for anyone, so the
                 # entry list is the same for every client.
                 assert not _facet_groups(response.content)

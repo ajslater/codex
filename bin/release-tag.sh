@@ -161,8 +161,8 @@ SHORT=${SHA:0:7}
 git show "$SHA:pyproject.toml" >"$TMP/pyproject.toml" ||
   die "no pyproject.toml at $SHORT"
 git show "$SHA:NEWS.md" >"$TMP/NEWS.md" || die "no NEWS.md at $SHORT"
-INFO_ARGS=(info --pyproject "$TMP/pyproject.toml" --news "$TMP/NEWS.md"
-  --notes-file "$TMP/notes.md")
+INFO_ARGS=(info --pyproject "$TMP/pyproject.toml" --news "$TMP/NEWS.md")
+INFO_ARGS+=(--notes-file "$TMP/notes.md")
 if [ "$EXPECTED" != "" ]; then
   INFO_ARGS+=(--version "$EXPECTED")
 fi

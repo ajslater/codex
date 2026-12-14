@@ -4,6 +4,8 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Any
 
+from loguru import logger
+
 from codex.collection import Collection
 from codex.models.collections import (
     BrowserCollectionModel,
@@ -27,6 +29,7 @@ from codex.views.opds.v2.const import (
     LinkData,
     LinkGroup,
     list_preview_link,
+    saved_view_link,
 )
 from codex.views.opds.v2.feed.publications import OPDS2PublicationsView
 
@@ -211,6 +214,24 @@ class OPDS2FeedGroupsView(OPDS2PublicationsView):
         # comics are all hidden from this user yields no section.
         for link_spec in self._list_preview_links():
             groups += self.get_publications_preview(link_spec)
+        groups += self._saved_view_previews()
+        return groups
+
+    def _saved_view_previews(self) -> list:
+        """
+        Return one preview per placed saved view, after the lists.
+
+        A view that matches nothing yields no section. One that fails is
+        logged and skipped, so it cannot take the start page down with it.
+        """
+        groups = []
+        for view in self.opds_saved_views:
+            try:
+                groups += self.get_publications_preview(
+                    saved_view_link(view), preview_params=view.preview_params
+                )
+            except Exception:
+                logger.exception("Building an OPDS saved view preview")
         return groups
 
     def get_start_groups(self):

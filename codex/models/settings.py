@@ -398,6 +398,11 @@ class SettingsBrowser(SettingsBase):
         related_name="+",
     )
 
+    # A saved view the user placed on their OPDS start pages. Not a browse
+    # setting, so it stays out of ``DIRECT_KEYS``: overwriting a saved view
+    # keeps it, a new one starts unplaced and it never reaches the params.
+    opds_start = BooleanField(default=False)
+
     # filters and last_route live in their own tables
     # linked back by OneToOneField with related_name="filters" / "last_route".
 

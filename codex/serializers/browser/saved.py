@@ -3,6 +3,7 @@
 from rest_framework.fields import BooleanField, CharField, IntegerField
 from rest_framework.serializers import ListSerializer, Serializer
 
+from codex.choices.limits import MAX_NAME_LEN
 from codex.serializers.browser.settings import BrowserSettingsSerializer
 
 
@@ -11,6 +12,7 @@ class SavedSettingNameSerializer(Serializer):
 
     pk = IntegerField(read_only=True)
     name = CharField(read_only=True)
+    opds_start = BooleanField(read_only=True)
 
 
 class SavedBrowserSettingsListSerializer(Serializer):
@@ -26,9 +28,16 @@ class SavedBrowserSettingsListSerializer(Serializer):
 class SavedBrowserSettingsSaveSerializer(Serializer):
     """Input for saving browser settings with a name."""
 
-    name = CharField(max_length=32, required=True)
+    # The column's width, which the client bounds its field at too.
+    name = CharField(max_length=MAX_NAME_LEN, required=True)
     # Output-only fields
     created = BooleanField(read_only=True)
+
+
+class SavedSettingsUpdateSerializer(Serializer):
+    """Input for changing a saved setting's options."""
+
+    opds_start = BooleanField(required=True)
 
 
 class SavedSettingsLoadSerializer(Serializer):

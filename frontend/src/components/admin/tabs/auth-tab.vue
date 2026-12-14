@@ -122,10 +122,9 @@
               aria-hidden="true"
               class="clientIdProxy"
             />
-            <v-text-field
+            <v-password-input
               v-model="clientSecretDraft"
               label="Client Secret"
-              type="password"
               autocomplete="new-password"
               hide-details="auto"
               density="compact"

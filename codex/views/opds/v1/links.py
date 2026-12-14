@@ -15,6 +15,7 @@ from codex.views.opds.v1.const import (
     TopLinks,
     list_top_link,
     reading_list_continue_top_link,
+    saved_view_top_link,
 )
 from codex.views.opds.v1.entry.entry import OPDS1Entry
 from codex.views.opds.v1.facets import OPDS1FacetsView
@@ -24,10 +25,15 @@ class OPDS1LinksView(OPDS1FacetsView):
     """OPDS 1 Links methods."""
 
     def root_top_links(self) -> tuple[TopLink, ...]:
-        """Root top links for this user, then one entry per non-empty list."""
+        """
+        Root top links for this user.
+
+        Then one entry per non-empty list and one per placed saved view.
+        """
         return (
             *RootTopLinks.ALL,
             *(list_top_link(pk, name) for pk, name in self.user_lists()),
+            *(saved_view_top_link(view) for view in self.opds_saved_views),
         )
 
     def reading_list_top_links(self) -> tuple[TopLink, ...]:

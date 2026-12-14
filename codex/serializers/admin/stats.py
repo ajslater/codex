@@ -153,6 +153,10 @@ class StatsUsageSerializer(Serializer):
     device_key_user_count = IntegerField(required=False, read_only=True)
     device_key_used_count = IntegerField(required=False, read_only=True)
     universal_key_used_count = IntegerField(required=False, read_only=True)
+    saved_view_count = IntegerField(required=False, read_only=True)
+    saved_view_user_count = IntegerField(required=False, read_only=True)
+    opds_saved_view_count = IntegerField(required=False, read_only=True)
+    opds_saved_view_user_count = IntegerField(required=False, read_only=True)
 
 
 class StatsAdminFlagsSerializer(Serializer):

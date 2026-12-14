@@ -36,7 +36,7 @@
         class="hidden"
         :value="user.username"
       />
-      <v-text-field
+      <v-password-input
         v-if="!isAdminMode"
         ref="oldPassword"
         v-model="credentials.oldPassword"
@@ -44,29 +44,26 @@
         label="Old Password"
         :rules="rules.oldPassword"
         clearable
-        type="password"
         autofocus
         @keydown.enter="$refs.password.focus()"
       />
-      <v-text-field
+      <v-password-input
         ref="password"
         v-model="credentials.password"
         autocomplete="new-password"
         label="New Password"
         :rules="rules.password"
         clearable
-        type="password"
         :autofocus="isAdminMode"
         @keydown.enter="$refs.passwordConfirm.focus()"
       />
-      <v-text-field
+      <v-password-input
         ref="passwordConfirm"
         v-model="credentials.passwordConfirm"
         autocomplete="new-password"
         label="Confirm Password"
         :rules="rules.passwordConfirm"
         clearable
-        type="password"
       />
       <SubmitFooter
         verb="Change"

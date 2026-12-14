@@ -354,6 +354,21 @@ Bookmarks reattach by comic path, reading list items by name-chain (e.g.
 publisher → imprint → series), and tag filters by tag name. As long as your
 library paths and tag names match, everything reattaches.
 
+#### Moving a library's folder
+
+A library's folder can't be changed once the library exists. If the comics move:
+
+- **Docker:** change the host side of the volume and keep the container path,
+  such as `/comics`. Codex sees no change.
+- **Otherwise:** leave a symbolic link at the old path pointing to the new
+  folder. On Linux, filesystem events and polling both follow the link. On macOS
+  only polling does, so leave _Poll Filesystem Periodically_ on for that
+  library.
+
+Don't delete the library and add it again. Deleting a library erases its reading
+progress for every user, and a user data backup can't restore it at the new
+folder, because bookmarks reattach by comic path.
+
 ### Private Libraries
 
 In the Admin Panel you may configure private libraries that are only accessible
@@ -1066,6 +1081,12 @@ or
 An admin can turn OPDS off with **Admin → Settings → APIs → OPDS**. Every OPDS
 URL then returns 404.
 
+A signed-in user can put saved views on their OPDS start pages. In the side
+drawer's **Load Saved View** menu, open a view's options (**⋮**) and tick **Show
+on OPDS start page**. The view follows your reading lists on the start page, and
+OPDS v2 clients also show a preview of its first five issues. A change can take
+up to a minute to reach your reader apps.
+
 #### OPDS v1 Clients
 
 - iOS
@@ -1231,6 +1252,9 @@ one reading position.
    download `<author> - <title>` unless **Use server filenames** is on in its
    OPDS catalog settings, so turn that on for Filename matching. A file name
    that two of your comics share matches neither.
+
+KOReader's own OPDS catalog browses Codex through the OPDS v1 URL, and shows the
+saved views you put on the OPDS start page.
 
 Limits:
 

@@ -6,6 +6,8 @@
  *   - The minimum comes from the generated ``limits.json``, which the
  *     server derives from the same constant it enforces, so a hardcoded
  *     4 in the component can never drift from it again (#867).
+ *   - The password field is a VPasswordInput: masked until its show button
+ *     is pressed, and still focusable from the username's Enter key.
  */
 import { createTestingPinia } from "@pinia/testing";
 import { flushPromises, mount } from "@vue/test-utils";
@@ -80,6 +82,25 @@ describe("AuthLoginDialog password minimum", () => {
       password: "a".repeat(MIN - 1),
     });
     expect(valid).toBe(true);
+  });
+});
+
+describe("AuthLoginDialog show password", () => {
+  test("the password is masked until its show button is pressed", async () => {
+    const wrapper = mountDialog();
+    // An unresolved <v-password-input> only warns; this fails instead.
+    const field = wrapper.findComponent({ name: "VPasswordInput" });
+    expect(field.exists()).toBe(true);
+    const input = field.find("input");
+    expect(input.attributes("type")).toBe("password");
+    await field.find(".v-password-input__toggle").trigger("click");
+    expect(input.attributes("type")).toBe("text");
+  });
+
+  test("the username's Enter key can still focus it", () => {
+    // $refs.password.focus() relies on the component forwarding its input.
+    const wrapper = mountDialog();
+    expect(wrapper.vm.$refs.password.focus).toBeTypeOf("function");
   });
 });
 

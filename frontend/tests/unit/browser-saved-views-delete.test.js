@@ -1,6 +1,7 @@
 /*
- * Deleting saved browser views: the store action and the trash icon
- * on each saved view in the settings drawer's "Load Saved View" menu.
+ * Deleting saved browser views: the store action, and the Delete button
+ * in the options dialog of each saved view in the settings drawer's
+ * "Load Saved View" menu.
  */
 import { createTestingPinia } from "@pinia/testing";
 import { flushPromises, mount } from "@vue/test-utils";
@@ -47,9 +48,19 @@ const makeStore = (isLoggedIn = true) => {
   return useBrowserStore();
 };
 
-const deleteButtons = () => [
-  ...document.querySelectorAll(".savedSettingsDeleteBtn"),
+const optionsButtons = () => [
+  ...document.querySelectorAll(".savedSettingsOptionsBtn"),
 ];
+
+// Open the second view's options dialog and press its Delete button.
+const pressDelete = async () => {
+  optionsButtons()[1].click();
+  await flushPromises();
+  document
+    .querySelector(".savedSettingsOptions .savedSettingsDeleteBtn")
+    .click();
+  await flushPromises();
+};
 
 describe("deleteSavedSettings store action", () => {
   test("deletes by pk, then reloads the list", async () => {
@@ -84,7 +95,7 @@ describe("deleteSavedSettings store action", () => {
   });
 });
 
-describe("saved view trash icon", () => {
+describe("saved view Delete button", () => {
   let wrapper;
 
   beforeAll(() => {
@@ -119,18 +130,12 @@ describe("saved view trash icon", () => {
     document.body.replaceChildren();
   });
 
-  test("every saved view gets a trash icon", async () => {
-    await mountSaved();
-
-    expect(deleteButtons()).toHaveLength(SAVED.length);
-  });
-
-  test("the trash icon asks to confirm and doesn't load the view", async () => {
+  test("Delete closes the options and asks to confirm", async () => {
     const store = await mountSaved();
 
-    deleteButtons()[1].click();
-    await flushPromises();
+    await pressDelete();
 
+    expect(document.querySelector(".savedSettingsOptions")).toBeNull();
     expect(document.body.textContent).toContain(
       'Delete the saved view "DC by Year"?',
     );
@@ -140,8 +145,7 @@ describe("saved view trash icon", () => {
 
   test("confirming deletes that view", async () => {
     const store = await mountSaved();
-    deleteButtons()[1].click();
-    await flushPromises();
+    await pressDelete();
 
     const confirm = [...document.querySelectorAll("button")].find(
       (button) => button.textContent.trim() === "Delete",

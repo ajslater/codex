@@ -199,3 +199,21 @@ class DumpUserDataTests(TestCase):
         assert row["show_i"] == 1
         assert row["show_s"] == 0
         assert row["show_v"] == 1
+
+    def test_dump_settings_browser_opds_start(self) -> None:
+        """A saved view placed on the OPDS start pages dumps as 1, others as 0."""
+        user = User.objects.create_user(username="alice", password=_TEST_PASSWORD)
+        show, _ = SettingsBrowserShow.objects.get_or_create()
+        SettingsBrowser.objects.create(
+            user=user, show=show, name="Placed", opds_start=True
+        )
+        SettingsBrowser.objects.create(user=user, show=show, name="Unplaced")
+
+        dump_user_data()
+
+        placed = {
+            r["name"]: r["opds_start"]
+            for r in self.store.fetchall("settings_browser")
+            if r["username"] == "alice"
+        }
+        assert placed == {"Placed": 1, "Unplaced": 0}

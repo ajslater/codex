@@ -6,6 +6,37 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.8.6
+
+### ✨ Added
+
+- Saved views can go on your OPDS start pages, from each view's new options
+  dialog, which now holds Delete.
+- Online tagging takes a second look when a comic's first page matches no cover:
+  wraparound cover halves, Comic Vine variant covers, then pages 2 and 3.
+- Password, token and API key fields have a show button.
+
+### 🐛 Fixed
+
+- Add Library refuses a folder that overlaps an existing library through a
+  symlink.
+- Metron reading lists name their curator by code, such as CBRO, and type core
+  entries `core`.
+- A day before a month name in a filename, as in `(26 Feb 1977)`, reads as the
+  date, not the issue.
+- Panels gets its own sort menu alone, without the duplicate sort folders. Sort
+  on macOS needs a current Panels.
+- The library edit dialog says why its folder can't be changed, and the API
+  refuses to change it.
+- A community rating filter, and the filters set with it, now saves.
+- Saved view names can be up to 128 characters, and Save View shows the limit.
+- Polls stop rechecking the same unchanged comics every time, and read a comic
+  replaced by an older file.
+
+### 🧑‍💻 Developer
+
+- Require comicbox 5.10.0.
+
 ## v2.8.5
 
 ### 🐛 Fixed

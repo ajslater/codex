@@ -61,28 +61,25 @@
         <v-expansion-panel value="password">
           <v-expansion-panel-title>Change Password</v-expansion-panel-title>
           <v-expansion-panel-text>
-            <v-text-field
+            <v-password-input
               v-model="profile.oldPassword"
               :rules="passwordRules.oldPassword"
               autocomplete="current-password"
               label="Old Password"
-              type="password"
               clearable
             />
-            <v-text-field
+            <v-password-input
               v-model="profile.password"
               :rules="passwordRules.password"
               autocomplete="new-password"
               label="New Password"
-              type="password"
               clearable
             />
-            <v-text-field
+            <v-password-input
               v-model="profile.passwordConfirm"
               :rules="passwordRules.passwordConfirm"
               autocomplete="new-password"
               label="Confirm New Password"
-              type="password"
               clearable
             />
           </v-expansion-panel-text>

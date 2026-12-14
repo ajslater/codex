@@ -71,7 +71,7 @@ class SavedSettingsDeleteTestCase(TestCase):
         self.client.delete(f"{_SAVED_URL}/{drop.pk}")
 
         listed = self.client.get(_SAVED_URL).json()["data"]["savedSettings"]
-        assert listed == [{"pk": keep.pk, "name": "Keep"}]
+        assert listed == [{"pk": keep.pk, "name": "Keep", "opdsStart": False}]
 
     def test_another_users_view_is_not_found(self):
         _other, other_client = _login("saved_delete_other")

@@ -68,6 +68,7 @@ from tests.test_opds_feed import (
     _v1_links,
     _v2_links,
 )
+from tests.test_opds_saved_views import seed_placed_view
 
 
 def _format(violations: dict[str, list[str]]) -> str:
@@ -91,6 +92,8 @@ class _SchemaWalkMixin(_OPDSFixtureMixin):
         """Attach rich metadata so feeds exercise the heavy code paths."""
         super().setUp()
         self._enrich_comics()
+        # A placed saved view adds a start entry and a preview to walk.
+        seed_placed_view(self.user)
 
     def _enrich_comics(self) -> None:
         """

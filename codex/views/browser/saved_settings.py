@@ -3,6 +3,7 @@
 from types import MappingProxyType
 
 from django.db.models import QuerySet
+from drf_spectacular.utils import extend_schema
 from loguru import logger
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
@@ -35,7 +36,9 @@ from codex.models.settings import (
 from codex.serializers.browser.saved import (
     SavedBrowserSettingsListSerializer,
     SavedBrowserSettingsSaveSerializer,
+    SavedSettingNameSerializer,
     SavedSettingsLoadSerializer,
+    SavedSettingsUpdateSerializer,
 )
 from codex.views.auth import AuthFilterGenericAPIView
 from codex.views.readinglists.access import visible_lists
@@ -158,7 +161,7 @@ class SavedBrowserSettingsListView(_SavedSettingsOwnerMixin, AuthFilterGenericAP
             SettingsBrowser.objects.filter(client=ClientChoices.API, **owner)
             .exclude(name="")
             .order_by("name")
-            .values("pk", "name")
+            .values("pk", "name", "opds_start")
         )
         serializer = self.get_serializer({"savedSettings": list(qs)})
         return Response(serializer.data)
@@ -260,7 +263,7 @@ class SavedBrowserSettingsListView(_SavedSettingsOwnerMixin, AuthFilterGenericAP
 
 
 class SavedBrowserSettingsLoadView(SettingsBaseView):
-    """GET: load a saved setting by pk.  DELETE: delete a saved setting."""
+    """GET: load a saved setting by pk.  PATCH: its options.  DELETE: delete it."""
 
     MODEL = SettingsBrowser
     CLIENT = ClientChoices.API
@@ -305,6 +308,36 @@ class SavedBrowserSettingsLoadView(SettingsBaseView):
         }
         serializer = self.get_serializer(result)
         return Response(serializer.data)
+
+    @extend_schema(
+        request=SavedSettingsUpdateSerializer, responses=SavedSettingNameSerializer
+    )
+    def patch(self, *args, **kwargs) -> Response:
+        """
+        Place a saved setting on the OPDS start pages, or take it off.
+
+        Only a signed-in user's own views: OPDS clients never share an
+        anonymous session, so a session's views could never appear there.
+        """
+        serializer = SavedSettingsUpdateSerializer(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+        saved = None
+        if user := self._get_request_user():
+            saved = (
+                SettingsBrowser.objects.filter(
+                    pk=self.kwargs["pk"], client=ClientChoices.API, user=user
+                )
+                .exclude(name="")
+                .first()
+            )
+        if not saved:
+            return Response({"detail": "Saved setting not found."}, status=404)
+
+        saved.opds_start = serializer.validated_data["opds_start"]
+        # ``save`` rather than a queryset ``update`` so ``updated_at`` moves.
+        saved.save(update_fields=("opds_start", "updated_at"))
+        item = {"pk": saved.pk, "name": saved.name, "opds_start": saved.opds_start}
+        return Response(SavedSettingNameSerializer(item).data)
 
     def delete(self, *args, **kwargs) -> Response:
         """Delete saved settings by pk."""

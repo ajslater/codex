@@ -28,6 +28,13 @@
   one image is already full size. The gate is "coverUrlFull is truthy",
   never "it differs from coverUrl" — comicbox owns that judgement. A
   prompt cached before the field existed simply has no affordance.
+
+  The cover score usually compares the file's first page with the cover
+  shown here. When those are far apart comicbox takes a second look, at
+  each half of a wraparound cover, Comic Vine's variant covers, then
+  pages 2 and 3, and coverAlternate names what matched: "page 2",
+  "right half", "variant cover". The row repeats it beside the score,
+  because the two covers on screen are then not the ones compared.
 -->
 <template>
   <div class="candidateRow">
@@ -171,12 +178,17 @@ export default {
       }
       const md = Math.round(metadataScore * PERCENT);
       const cover = Math.round(coverScore * PERCENT);
-      return `Match ${md}% · Cover ${cover}%`;
+      const { coverAlternate } = this.candidate;
+      const alternate = coverAlternate ? ` (${coverAlternate})` : "";
+      return `Match ${md}% · Cover ${cover}%${alternate}`;
     },
     scoreTitle() {
-      const { coverScore } = this.candidate;
-      return coverScore === undefined || coverScore === null
-        ? this.uncomparedTitle
+      const { coverScore, coverAlternate } = this.candidate;
+      if (coverScore === undefined || coverScore === null) {
+        return this.uncomparedTitle;
+      }
+      return coverAlternate
+        ? `${this.blendedTitle} The cover score is from a second look (${coverAlternate}), not the first page against the cover shown.`
         : this.blendedTitle;
     },
   },

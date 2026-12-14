@@ -25,6 +25,7 @@ _COVER_URL: Final = "https://static.metron.cloud/media/issue/x.jpg"
 _COVER_URL_FULL: Final = "https://comicvine.gamespot.com/a/uploads/original/1/2/3.jpg"
 _METADATA_SCORE: Final = 1.0
 _COVER_SCORE: Final = 0.6
+_COVER_ALTERNATE: Final = "page 2"
 _VOLUME: Final = 2
 _DETAIL: Final = MappingProxyType(
     {
@@ -64,6 +65,7 @@ def _candidate(
     metadata_score: float = 0.0,
     cover_score: float | None = None,
     cover_hash_attempted: bool = False,
+    cover_alternate: str | None = None,
 ) -> Candidate:
     return Candidate(
         source="metron",
@@ -74,6 +76,7 @@ def _candidate(
         metadata_score=metadata_score,
         cover_score=cover_score,
         cover_hash_attempted=cover_hash_attempted,
+        cover_alternate=cover_alternate,
     )
 
 
@@ -108,6 +111,44 @@ class SerializeCandidateTests(SimpleTestCase):
 
         assert data["cover_score"] is None
         assert data["cover_hash_attempted"] is False
+
+    def test_a_second_look_names_what_the_cover_score_compares(self) -> None:
+        """
+        Comicbox 5.10 may score a cover on other images than the two shown.
+
+        The dialog puts the comic's first page beside the candidate's main
+        cover, so a score taken from page 2 or a variant cover has to say so.
+        """
+        candidate = _candidate(
+            _summary(),
+            metadata_score=_METADATA_SCORE,
+            cover_score=_COVER_SCORE,
+            cover_hash_attempted=True,
+            cover_alternate=_COVER_ALTERNATE,
+        )
+
+        assert serialize_candidate(candidate)["cover_alternate"] == _COVER_ALTERNATE
+
+    def test_a_first_look_cover_score_names_no_alternate(self) -> None:
+        """None means the first page against the main cover, the usual case."""
+        candidate = _candidate(_summary(), cover_score=_COVER_SCORE)
+
+        assert serialize_candidate(candidate)["cover_alternate"] is None
+
+    def test_the_alternate_is_stored_as_a_plain_str(self) -> None:
+        """A library's str subclass must not ride into the tagging cache either."""
+
+        class _LibraryStr(str):
+            __slots__ = ()
+
+        candidate = _candidate(
+            _summary(), cover_alternate=_LibraryStr(_COVER_ALTERNATE)
+        )
+
+        data = serialize_candidate(candidate)
+
+        assert type(data["cover_alternate"]) is str
+        assert data["cover_alternate"] == _COVER_ALTERNATE
 
     def test_scores_are_stored_as_plain_floats(self) -> None:
         """
@@ -179,6 +220,7 @@ class SerializeCandidateTests(SimpleTestCase):
         assert data["metadata_score"] is None
         assert data["cover_score"] is None
         assert data["cover_hash_attempted"] is False
+        assert data["cover_alternate"] is None
         assert data["volume_id"] is None
         for key in _DETAIL:
             assert data["summary"][key] is None, key

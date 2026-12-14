@@ -1,7 +1,8 @@
 """Extract metadata from comic archive."""
 
-from collections.abc import Iterable, MutableMapping
+from collections.abc import Iterable, MutableMapping, Sequence
 from datetime import UTC, datetime
+from enum import Enum, auto
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -28,15 +29,47 @@ _STAT_SIZE_INDEX = 6
 _STAT_MTIME_INDEX = 8
 
 
+class _Prefilter(Enum):
+    """What the filesystem pre-filter decides for one path."""
+
+    READ = auto()
+    SKIP = auto()
+    REFRESH_STAT = auto()
+
+
 class ExtractMetadataImporter(AggregateMetadataImporter):
     """Aggregate metadata from comics to prepare for importing."""
 
     @staticmethod
+    def _prefilter_path(
+        path: str, old_mtime: datetime | None, stored_stat: Sequence[float] | None
+    ) -> _Prefilter:
+        """Decide one path from a single ``stat`` call."""
+        if old_mtime is None:
+            # No prior record (new comic) — must extract.
+            return _Prefilter.READ
+        try:
+            st = Path(path).stat()
+        except OSError:
+            # Filesystem hiccup or vanished file — let the worker
+            # produce a FailedImport with the real error.
+            return _Prefilter.READ
+        if not stored_stat or st.st_size != stored_stat[_STAT_SIZE_INDEX]:
+            # A different archive, whatever its mtime claims.
+            return _Prefilter.READ
+        if st.st_mtime == stored_stat[_STAT_MTIME_INDEX]:
+            return _Prefilter.SKIP
+        if datetime.fromtimestamp(st.st_mtime, tz=UTC) > old_mtime:
+            return _Prefilter.READ
+        return _Prefilter.REFRESH_STAT
+
+    @classmethod
     def _filesystem_mtime_prefilter(
+        cls,
         all_paths: Iterable[str],
         old_mtime_map: MappingProxyType[str, datetime],
         all_old_comic_values: MappingProxyType[str, dict[str, Any]],
-    ) -> tuple[frozenset[str], frozenset[str]]:
+    ) -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
         """
         Drop paths the filesystem says are unchanged since last import.
 
@@ -52,51 +85,46 @@ class ExtractMetadataImporter(AggregateMetadataImporter):
           ``Comic.stat`` snapshot — the file hasn't changed at all
           since its last import, so there's nothing to read. This is
           what spurious watcher events and duplicate poll bursts hit.
-        - The fs mtime has not advanced past the stored *embedded*
-          metadata mtime. Filesystem mtime can lag the embedded mtime
-          (e.g. a user resaved ``ComicInfo.xml`` without touching the
-          archive's mtime), but cannot lead it: any modification that
-          updates the embedded mtime also updates the archive's mtime.
+        - The size is the stored one and the fs mtime has not advanced
+          past the stored *embedded* metadata mtime. Filesystem mtime
+          can lag the embedded mtime (e.g. a user resaved
+          ``ComicInfo.xml`` without touching the archive's mtime), but
+          cannot lead it: any modification that updates the embedded
+          mtime also updates the archive's mtime.
 
-        Both produce only false positives (let through, then no-op'd
-        by the worker check), never false negatives. Paths with no
-        stored embedded mtime always survive so a library imported
-        with the import-metadata flag off picks its tags up on the
-        next pass after the flag turns on.
+        The second signal fires on a path whose stored stat disagrees
+        with disk, which is exactly what makes the poller call it
+        modified. Skipping the read is right; leaving the stat stale is
+        not, because the poller then re-emits the file on every poll
+        and this skips it again, forever. A stored mtime truncated to
+        whole seconds by an old release is the common way in. Those
+        paths come back separately so the caller can refresh the stat.
 
-        Returns ``(survivors, skipped_paths)`` so the caller can
-        account for skips in the SKIPPED set.
+        A changed size is never skipped. The archive is a different
+        one, and an mtime that did not advance (a restored older copy)
+        says nothing about its pages.
+
+        Both skip signals produce only false positives (let through,
+        then no-op'd by the worker check), never false negatives. Paths
+        with no stored embedded mtime always survive so a library
+        imported with the import-metadata flag off picks its tags up on
+        the next pass after the flag turns on.
+
+        Returns ``(survivors, unchanged, stale_stat)``. The last two are
+        both skipped reads.
         """
-        survivors: set[str] = set()
-        skipped: set[str] = set()
+        verdicts: dict[_Prefilter, set[str]] = {
+            verdict: set() for verdict in _Prefilter
+        }
         for path in all_paths:
-            old_mtime = old_mtime_map.get(path)
-            if old_mtime is None:
-                # No prior record (new comic) — must extract.
-                survivors.add(path)
-                continue
-            try:
-                st = Path(path).stat()
-            except OSError:
-                # Filesystem hiccup or vanished file — let the worker
-                # produce a FailedImport with the real error.
-                survivors.add(path)
-                continue
-            old_comic = all_old_comic_values.get(path, {})
-            stored_stat = old_comic.get("stat")
-            if (
-                stored_stat
-                and st.st_mtime == stored_stat[_STAT_MTIME_INDEX]
-                and st.st_size == stored_stat[_STAT_SIZE_INDEX]
-            ):
-                skipped.add(path)
-                continue
-            fs_mtime = datetime.fromtimestamp(st.st_mtime, tz=UTC)
-            if fs_mtime > old_mtime:
-                survivors.add(path)
-            else:
-                skipped.add(path)
-        return frozenset(survivors), frozenset(skipped)
+            stored_stat = all_old_comic_values.get(path, {}).get("stat")
+            verdict = cls._prefilter_path(path, old_mtime_map.get(path), stored_stat)
+            verdicts[verdict].add(path)
+        return (
+            frozenset(verdicts[_Prefilter.READ]),
+            frozenset(verdicts[_Prefilter.SKIP]),
+            frozenset(verdicts[_Prefilter.REFRESH_STAT]),
+        )
 
     def _get_import_metadata_flag(self) -> bool:
         """Set import_metadata flag."""
@@ -255,10 +283,18 @@ class ExtractMetadataImporter(AggregateMetadataImporter):
         """
         if not all_old_comic_mtimes:
             return all_paths
-        paths_to_extract, prefilter_skipped = self._filesystem_mtime_prefilter(
+        paths_to_extract, unchanged, stale_stat = self._filesystem_mtime_prefilter(
             all_paths, all_old_comic_mtimes, all_old_comic_values
         )
-        if prefilter_skipped:
+        # The route a worker fast-skip with a moved stat takes, so the
+        # update phase rewrites ``Comic.stat`` and the poller lets go.
+        for path in stale_stat:
+            self.metadata[EXTRACTED_STAT_ONLY][path] = {"path": path}
+        if stale_stat:
+            self.log.debug(
+                f"Refreshing the stored stat of {len(stale_stat)} unchanged comics."
+            )
+        if prefilter_skipped := unchanged | stale_stat:
             self.metadata[SKIPPED].update(prefilter_skipped)
             skipped_n = len(prefilter_skipped)
             self.log.debug(

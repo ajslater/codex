@@ -26,14 +26,13 @@
         autofocus
         @keydown.enter="$refs.password.focus()"
       />
-      <v-text-field
+      <v-password-input
         ref="password"
         v-model="credentials.password"
         :autocomplete="registerMode ? 'new-password' : 'current-password'"
         label="Password"
         :rules="rules.password"
         clearable
-        type="password"
         @keydown.enter="
           if (registerMode) {
             $refs.passwordConfirm.focus();
@@ -43,7 +42,7 @@
         "
       />
       <v-expand-transition>
-        <v-text-field
+        <v-password-input
           v-if="registerMode"
           ref="passwordConfirm"
           v-model="credentials.passwordConfirm"
@@ -51,7 +50,6 @@
           label="Confirm Password"
           :rules="rules.passwordConfirm"
           clearable
-          type="password"
           @keydown.enter="
             if (emailRequired) {
               $refs.email.focus();

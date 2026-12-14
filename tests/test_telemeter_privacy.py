@@ -11,10 +11,12 @@ one of the ``_vocabularies`` sources deliberately. Do not widen the walk.
 """
 
 import json
+from datetime import timedelta
 from typing import Final, override
 from uuid import uuid4
 
 from django.contrib.auth.models import User
+from django.contrib.sessions.models import Session
 from django.test import TestCase
 from django.utils import timezone
 
@@ -53,6 +55,14 @@ SENTINEL: Final = "XXSENTINELXX"
 
 # A real directory, because Comic.presave stats the file it points at.
 _LIBRARY_DIR: Final = tmp_dir("codex.tests.telemeter-privacy")
+
+# The saved view counts, which every payload carries, zero or not.
+_SAVED_VIEW_KEYS: Final = (
+    "saved_view_count",
+    "saved_view_user_count",
+    "opds_saved_view_count",
+    "opds_saved_view_user_count",
+)
 
 # Keys whose values are free-form by nature and safe: version strings and the
 # platform description, which carry no user or install identity.
@@ -271,7 +281,15 @@ class TelemeterPrivacyTestCase(TestCase):
         cls._seed_list()
 
     @staticmethod
-    def _seed_list() -> None:
+    def _show() -> SettingsBrowserShow:
+        """Get the show-flags row every seeded browser settings row points at."""
+        show, _ = SettingsBrowserShow.objects.get_or_create(
+            publishers=True, imprints=False, series=True, volumes=False
+        )
+        return show
+
+    @classmethod
+    def _seed_list(cls) -> None:
         """
         Put a sentinel in a personal list's name and its item's identity.
 
@@ -300,9 +318,7 @@ class TelemeterPrivacyTestCase(TestCase):
         )
         # The user's settings: a search they typed, a filter on that list,
         # and a match-all switch naming something that is not a filter.
-        show, _ = SettingsBrowserShow.objects.get_or_create(
-            publishers=True, imprints=False, series=True, volumes=False
-        )
+        show = cls._show()
         browser = SettingsBrowser.objects.create(
             user=user, show=show, search=f"{SENTINEL}-search"
         )
@@ -310,6 +326,15 @@ class TelemeterPrivacyTestCase(TestCase):
             browser=browser,
             reading_lists=[reading_list.pk],
             match_all=["reading_lists", f"{SENTINEL}-filter"],
+        )
+        # A saved view placed on the OPDS start pages. Its name and search
+        # are text the user typed; only the view and its user are counted.
+        SettingsBrowser.objects.create(
+            user=user,
+            show=show,
+            name=f"{SENTINEL}-saved-view",
+            search=f"{SENTINEL}-saved-search",
+            opds_start=True,
         )
         # An API key's name is free text too, and its prefix is part of a
         # credential. One of each scope, seeded on the same user so the user
@@ -482,6 +507,59 @@ class TelemeterPrivacyTestCase(TestCase):
         assert usage["device_key_used_count"] == 1
         assert usage["universal_key_used_count"] == 1
         assert stats["admin_flags"]["api_key_set"] is True
+
+    def test_saved_views_report_counts_only(self) -> None:
+        """
+        Count registered users' saved views and the ones placed on OPDS.
+
+        The seeded user holds one placed view. Another user holds two, one of
+        them placed; a third has only the unnamed live row, which is not a
+        saved view. An anonymous session's view is not counted, and is marked
+        placed, which codex never writes, to show the OPDS counts share the
+        registered-users filter.
+        """
+        show = self._show()
+        two_views = User.objects.create(username=f"{SENTINEL}-two-views")
+        SettingsBrowser.objects.create(
+            user=two_views, show=show, name=f"{SENTINEL}-placed", opds_start=True
+        )
+        SettingsBrowser.objects.create(
+            user=two_views, show=show, name=f"{SENTINEL}-unplaced"
+        )
+        live_only = User.objects.create(username=f"{SENTINEL}-live-only")
+        SettingsBrowser.objects.create(user=live_only, show=show)
+        session = Session.objects.create(
+            session_key=f"{SENTINEL}-session",
+            session_data="",
+            expire_date=timezone.now() + timedelta(days=1),
+        )
+        SettingsBrowser.objects.create(
+            session=session, show=show, name=f"{SENTINEL}-anonymous", opds_start=True
+        )
+
+        stats = CodexStats().get()
+        usage = stats["usage"]
+        assert {key: usage[key] for key in _SAVED_VIEW_KEYS} == {
+            "saved_view_count": 3,
+            "saved_view_user_count": 2,
+            "opds_saved_view_count": 2,
+            "opds_saved_view_user_count": 2,
+        }
+        assert SENTINEL not in json.dumps(stats, default=str)
+
+    def test_no_saved_views_still_sends_every_count(self) -> None:
+        """
+        An install with no saved views sends all four counts as zero.
+
+        Present, not absent: chronicle reads an absent key as "this codex is
+        too old to say". The seeded user keeps their unnamed live row, which
+        is not a saved view.
+        """
+        SettingsBrowser.objects.exclude(name="").delete()
+        usage = CodexStats().get()["usage"]
+        assert {key: usage[key] for key in _SAVED_VIEW_KEYS} == dict.fromkeys(
+            _SAVED_VIEW_KEYS, 0
+        )
 
     def test_unknown_identifier_source_collapsed(self) -> None:
         """A source name from a comic file is replaced by "other"."""

@@ -230,6 +230,10 @@ def _plain_float(value) -> float | None:
     return None if value is None else float(value)
 
 
+def _plain_str(value) -> str | None:
+    return str(value) if value else None
+
+
 def serialize_candidate(c) -> dict[str, Any]:
     """
     Serialize a comicbox Candidate to a JSON-safe dict.
@@ -298,6 +302,11 @@ def serialize_candidate(c) -> dict[str, Any]:
         # pays to hash. ``cover_hash_attempted`` tells those apart.
         "cover_score": _plain_float(getattr(c, "cover_score", None)),
         "cover_hash_attempted": getattr(c, "cover_hash_attempted", False),
+        # Which images the cover score compares when it isn't the comic's
+        # first page against the cover shown: "page 2", "right half",
+        # "variant cover". comicbox 5.10's second look sets it; None
+        # otherwise, and before 5.10.
+        "cover_alternate": _plain_str(getattr(c, "cover_alternate", None)),
         "url": getattr(c, "url", ""),
         # The candidate's parent container id (CV volume, Metron series).
         # None for sources that don't expose it.

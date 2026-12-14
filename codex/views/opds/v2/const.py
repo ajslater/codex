@@ -8,6 +8,7 @@ from types import MappingProxyType
 from django.db.models.query import QuerySet
 
 from codex.views.opds.const import BookmarkFilters, Rel
+from codex.views.opds.saved_views import OPDSSavedView
 
 
 @dataclass
@@ -181,10 +182,8 @@ def list_preview_link(list_pk: int, name: str) -> Link:
 
     Lists are per-user rows, so unlike the static ``PREVIEW_GROUPS`` these
     are built per request in ``OPDS2FeedGroupsView.get_ordered_groups``.
-    The preview is the list's comics in reading order. Every browser
-    parameter is spelled out: OPDS settings persist between requests, so a
-    parameter left off the link would inherit whatever the client asked
-    for last.
+    The preview is the list's comics in reading order. A feed is a function
+    of its URL, so a parameter left off the link means the factory default.
     """
     return Link(
         Rel.FEATURED,
@@ -201,6 +200,22 @@ def list_preview_link(list_pk: int, name: str) -> Link:
                 "title": name,
             }
         ),
+    )
+
+
+def saved_view_link(view: OPDSSavedView) -> Link:
+    """
+    Build the View All link for one of the user's placed saved views.
+
+    It opens the root of the view's top collection with the view's sort,
+    search and filters. Only the link: the preview above it browses the
+    view's issues with ``view.preview_params`` instead.
+    """
+    return Link(
+        Rel.FEATURED,
+        view.name,
+        view.route["collection"],
+        MappingProxyType({**view.query, "title": view.name}),
     )
 
 

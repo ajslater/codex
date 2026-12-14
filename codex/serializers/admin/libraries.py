@@ -53,14 +53,20 @@ class LibrarySerializer(BaseModelSerializer):
         resource_name = "libraries"
 
     def validate_path(self, path):
-        """Validate new library paths."""
+        """Validate new library paths; an existing library's path is fixed."""
+        if self.instance is not None:
+            if path == self.instance.path:
+                return path
+            reason = "A library's folder cannot be changed."
+            raise ValidationError(reason)
         ppath = Path(path).resolve()
         if not ppath.is_dir():
             reason = "Not a valid folder on this server"
             raise ValidationError(reason)
         existing_path_strs = Library.objects.values_list("path", flat=True)
         for existing_path_str in existing_path_strs:
-            existing_path = Path(existing_path_str)
+            # A stored path may run through a symlink: compare real folders.
+            existing_path = Path(existing_path_str).resolve()
             if existing_path.is_relative_to(ppath):
                 reason = "Parent of existing library path"
                 raise ValidationError(reason)

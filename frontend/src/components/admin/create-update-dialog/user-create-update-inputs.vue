@@ -24,24 +24,22 @@
       @keydown.enter="$refs.password && $refs.password.focus()"
     />
     <div v-if="!oldRow">
-      <v-text-field
+      <v-password-input
         ref="password"
         v-model="row.password"
         autocomplete="new-password"
         label="Password"
         :rules="rules.password"
         clearable
-        type="password"
         @keydown.enter="$refs.passwordConfirm.focus()"
       />
-      <v-text-field
+      <v-password-input
         ref="passwordConfirm"
         v-model="row.passwordConfirm"
         autocomplete="new-password"
         label="Confirm Password"
         :rules="rules.passwordConfirm"
         clearable
-        type="password"
       />
     </div>
     <v-checkbox v-model="row.isStaff" label="Is Staff" />

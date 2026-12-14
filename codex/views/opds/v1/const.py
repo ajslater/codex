@@ -6,11 +6,18 @@ from dataclasses import dataclass
 from datetime import datetime
 from types import MappingProxyType
 
+from codex.collection import Collection
 from codex.views.opds.const import (
     BookmarkFilters,
     MimeType,
     Rel,
     TopRoutes,
+)
+from codex.views.opds.saved_views import OPDSSavedView
+
+# Top collections whose feed is an acquisition feed from its root.
+_SAVED_VIEW_ACQUISITION_COLLECTIONS = frozenset(
+    {Collection.FOLDER, Collection.ARC, Collection.COMIC}
 )
 
 DEFAULT_FACETS = MappingProxyType(
@@ -106,9 +113,8 @@ def list_top_link(list_pk: int, name: str) -> TopLink:
 
     Lists are per-user rows, so unlike ``RootTopLinks.ALL`` these are built
     per request in ``OPDS1LinksView.root_top_links``. The entry is the
-    list's own feed, in reading order. Every browser parameter is spelled
-    out: OPDS settings persist between requests, so a parameter left off
-    the link would inherit whatever the client asked for last.
+    list's own feed, in reading order. A feed is a function of its URL, so
+    a parameter left off the link means the factory default.
     """
     return TopLink(
         MappingProxyType({**TopRoutes.STORY_ARC, "pks": (list_pk,)}),
@@ -123,6 +129,30 @@ def list_top_link(list_pk: int, name: str) -> TopLink:
         "▤",
         name,
         "Your reading list, in order.",
+    )
+
+
+def saved_view_top_link(view: OPDSSavedView) -> TopLink:
+    """
+    Build the start-page entry for one of the user's placed saved views.
+
+    Built per request, after the reading lists. The entry opens the root of
+    the view's top collection with the view's sort, search and filters.
+    """
+    top_collection = view.query["topCollection"]
+    mime_type = (
+        MimeType.ACQUISITION
+        if top_collection in _SAVED_VIEW_ACQUISITION_COLLECTIONS
+        else MimeType.NAV
+    )
+    return TopLink(
+        view.route,
+        Rel.FEATURED,
+        mime_type,
+        view.query,
+        "◈",
+        view.name,
+        "Saved view.",
     )
 
 

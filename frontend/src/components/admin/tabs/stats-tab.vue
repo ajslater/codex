@@ -94,6 +94,10 @@ const USAGE_LABELS = Object.freeze({
   deviceKeyUserCount: "Users with Device Keys",
   deviceKeyUsedCount: "Device Keys Used",
   universalKeyUsedCount: "Universal Tokens Used",
+  savedViewCount: "Saved Views",
+  savedViewUserCount: "Users with Saved Views",
+  opdsSavedViewCount: "Saved Views on OPDS",
+  opdsSavedViewUserCount: "Users with Saved Views on OPDS",
 });
 const ADMIN_FLAG_LABELS = Object.freeze({
   autoUpdate: "Auto Update",

@@ -22,15 +22,25 @@
         <template #item="{ internalItem, props }">
           <v-list-item v-bind="props" role="option" :title="internalItem.title">
             <template #append>
-              <v-btn
-                class="savedSettingsDeleteBtn"
-                density="compact"
-                :icon="mdiTrashCan"
-                size="small"
-                title="Delete Saved View"
-                variant="text"
-                @click.stop="onDeleteClick(internalItem.raw)"
-              />
+              <span class="savedSettingsRowActions">
+                <v-icon
+                  v-if="internalItem.raw.opdsStart"
+                  class="savedSettingsOpdsIcon"
+                  :icon="mdiRss"
+                  size="18"
+                  title="On OPDS start page"
+                />
+                <v-btn
+                  :aria-label="`Options for ${internalItem.raw.name}`"
+                  class="savedSettingsOptionsBtn"
+                  density="comfortable"
+                  :icon="mdiDotsVertical"
+                  size="small"
+                  title="Options"
+                  variant="text"
+                  @click.stop="onOptionsClick(internalItem.raw)"
+                />
+              </span>
             </template>
           </v-list-item>
         </template>
@@ -57,9 +67,13 @@
       <v-text-field
         v-model="saveName"
         autofocus
+        class="saveNameField"
+        :counter="nameMaxLength"
         density="compact"
         hide-details="auto"
         label="View Name"
+        :maxlength="nameMaxLength"
+        persistent-counter
         variant="outlined"
         @keyup.enter="onSaveSubmit"
       />
@@ -67,7 +81,7 @@
         <v-btn size="small" @click="showSaveDialog = false">Cancel</v-btn>
         <v-btn
           color="primary"
-          :disabled="!saveName"
+          :disabled="!canSave"
           size="small"
           @click="onSaveSubmit"
         >
@@ -97,6 +111,40 @@
       </div>
     </div>
   </v-dialog>
+  <!-- Options dialog. Outside the combobox so the menu closing can't
+       unmount it. -->
+  <v-dialog
+    v-model="showOptions"
+    min-width="320"
+    width="auto"
+    transition="fab-transition"
+  >
+    <div v-if="optionsItem" class="saveDialog savedSettingsOptions">
+      <div class="saveDialogTitle">{{ optionsItem.name }}</div>
+      <v-checkbox
+        class="savedSettingsOpdsCheckbox"
+        density="compact"
+        :disabled="Boolean(opdsDisabledHint)"
+        :hint="opdsDisabledHint || opdsHint"
+        label="Show on OPDS start page"
+        :model-value="Boolean(optionsItem.opdsStart)"
+        persistent-hint
+        @update:model-value="onOpdsStart"
+      />
+      <div class="saveDialogActions">
+        <v-btn
+          class="savedSettingsDeleteBtn"
+          color="error"
+          size="small"
+          variant="tonal"
+          @click="onDeleteClick(optionsItem)"
+        >
+          Delete
+        </v-btn>
+        <v-btn size="small" @click="showOptions = false">Close</v-btn>
+      </div>
+    </div>
+  </v-dialog>
   <!-- Delete confirmation dialog. Outside the combobox so the menu
        closing can't unmount it. -->
   <v-dialog
@@ -120,17 +168,34 @@
   <v-divider />
 </template>
 <script>
-import { mdiContentSave, mdiTrashCan } from "@mdi/js";
+import { mdiContentSave, mdiDotsVertical, mdiRss } from "@mdi/js";
 import { mapActions, mapState } from "pinia";
 
+import LIMITS from "@/choices/limits.json";
+import { useAuthStore } from "@/stores/auth";
 import { useBrowserStore } from "@/stores/browser";
+
+// Why the OPDS checkbox can't be ticked, and how to change that.
+const OPDS_DISABLED_HINTS = Object.freeze({
+  signedOut: "Log in to show saved views in OPDS.",
+  opdsOff: "OPDS is turned off on this server.",
+});
 
 export default {
   name: "BrowserSettingsSaved",
   data() {
     return {
       mdiContentSave,
-      mdiTrashCan,
+      mdiDotsVertical,
+      mdiRss,
+      // The server's limit on a view name.
+      nameMaxLength: LIMITS.maxNameLen,
+      opdsHint:
+        "Adds this view to the start page of your OPDS reader apps. " +
+        "Changes take up to a minute.",
+      // The view whose options are open, by pk: the item itself is read
+      // from the list, so the dialog shows the server's state.
+      optionsPk: null,
       selectedName: null,
       showSaveDialog: false,
       showOverwriteConfirm: false,
@@ -144,11 +209,50 @@ export default {
       savedItems: (state) => state.savedSettingsList || [],
       browserSettings: (state) => state.settings,
     }),
+    ...mapState(useAuthStore, ["adminFlags", "user"]),
     existingNames() {
       return new Set(this.savedItems.map((item) => item.name));
     },
+    // A name the server takes: not blank, and within its limit.
+    canSave() {
+      return (
+        this.saveName.trim().length > 0 &&
+        this.saveName.length <= this.nameMaxLength
+      );
+    },
+    optionsItem() {
+      if (this.optionsPk == null) {
+        return null;
+      }
+      return this.savedItems.find((item) => item.pk === this.optionsPk) || null;
+    },
+    showOptions: {
+      get() {
+        return Boolean(this.optionsItem);
+      },
+      set(value) {
+        if (!value) {
+          this.optionsPk = null;
+        }
+      },
+    },
+    opdsDisabledHint() {
+      if (!this.user) {
+        return OPDS_DISABLED_HINTS.signedOut;
+      }
+      if (this.adminFlags.opds === false) {
+        return OPDS_DISABLED_HINTS.opdsOff;
+      }
+      return "";
+    },
   },
   watch: {
+    optionsItem(item) {
+      // The view left the list, deleted in another tab perhaps.
+      if (!item) {
+        this.optionsPk = null;
+      }
+    },
     browserSettings: {
       handler() {
         if (this.selectedName?.pk != null) {
@@ -169,6 +273,7 @@ export default {
       "saveCurrentSettings",
       "loadSavedSettings",
       "deleteSavedSettings",
+      "setSavedSettingsOpdsStart",
     ]),
     onSelect(item) {
       if (!item) {
@@ -182,7 +287,7 @@ export default {
       this.selectedName = null;
     },
     onSaveSubmit() {
-      if (!this.saveName) {
+      if (!this.canSave) {
         return;
       }
       if (this.existingNames.has(this.saveName)) {
@@ -198,7 +303,14 @@ export default {
       this.saveCurrentSettings(this.saveName);
       this.saveName = "";
     },
+    onOptionsClick(item) {
+      this.optionsPk = item.pk;
+    },
+    onOpdsStart(value) {
+      this.setSavedSettingsOpdsStart(this.optionsPk, Boolean(value));
+    },
     onDeleteClick(item) {
+      this.optionsPk = null;
       this.deleteTarget = item;
       this.showDeleteConfirm = true;
     },
@@ -232,6 +344,18 @@ export default {
 
 .savedSettingsSaveBtn {
   flex-shrink: 0;
+}
+
+.savedSettingsRowActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  /* A long name must not run into the icon. */
+  margin-inline-start: 8px;
+}
+
+.savedSettingsOptions .savedSettingsOpdsCheckbox {
+  text-align: start;
 }
 
 .saveDialog {

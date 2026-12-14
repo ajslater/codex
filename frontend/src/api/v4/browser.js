@@ -211,5 +211,8 @@ export const saveSettings = (name, collection) =>
 export const loadSavedSettings = (pk, collection) =>
   HTTP.get(`${_collectionSavedSettings(collection)}/${pk}`);
 
+export const setSavedSettingsOpdsStart = (pk, opdsStart, collection) =>
+  HTTP.patch(`${_collectionSavedSettings(collection)}/${pk}`, { opdsStart });
+
 export const deleteSavedSettings = (pk, collection) =>
   HTTP.delete(`${_collectionSavedSettings(collection)}/${pk}`);
