@@ -3,6 +3,7 @@
 from abc import ABC
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
+from decimal import Decimal
 from types import MappingProxyType
 from typing import cast
 
@@ -53,6 +54,18 @@ _SEEDED_BROWSER_KEYS = (
 
 # Filters that hold one value, not a list of pks.
 _SCALAR_FILTER_KEYS = frozenset({"bookmark"})
+
+
+def _stored_filter_value(value):
+    """
+    Return a filter list item as its JSON column stores it.
+
+    The community rating filter validates to ``Decimal``, which the JSON
+    encoder can't write. Its exact string goes in instead: the comic query,
+    the serializers' ``to_representation`` and the change check below all
+    take it as it reads back, so no decoder is needed.
+    """
+    return str(value) if isinstance(value, Decimal) else value
 
 
 class SettingsBaseView(AuthFilterGenericAPIView, ABC):
@@ -517,7 +530,7 @@ class SettingsBaseView(AuthFilterGenericAPIView, ABC):
             if key in _SCALAR_FILTER_KEYS:
                 cleaned = value
             elif value:
-                cleaned = list(value)
+                cleaned = [_stored_filter_value(item) for item in value]
             else:
                 cleaned = []
             if getattr(filters_obj, key) != cleaned:
