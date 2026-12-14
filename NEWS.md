@@ -26,6 +26,7 @@ border-radius: 128px;
 - The library edit dialog says why its folder can't be changed, and the API
   refuses to change it.
 - A community rating filter, and the filters set with it, now saves.
+- Saved view names can be up to 128 characters, and Save View shows the limit.
 
 ### 🧑‍💻 Developer
 
