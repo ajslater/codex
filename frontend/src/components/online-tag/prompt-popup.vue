@@ -275,11 +275,12 @@ export default {
       return empty ? null : source;
     },
     idLabel(prompt) {
-      // Another source's id, if it can be used, renames the field.
+      // Another source's id, if it can be used, renames the field. Short
+      // enough to show whole in the field at phone width.
       const named = this.entrySource(prompt);
       const source =
         named && this.configuredSources.has(named) ? named : prompt.source;
-      return `${sourceLabel(source)} issue ID or URL`;
+      return `${sourceLabel(source)} ID or URL`;
     },
     entryProblem(prompt) {
       if (!this.token(prompt)) return "";

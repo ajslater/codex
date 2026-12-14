@@ -472,7 +472,7 @@ describe("OnlineTagPromptPopup tag by ID", () => {
 
     const fields = wrapper.findAll(".promptActions input");
     expect(fields).toHaveLength(1);
-    expect(idField(wrapper).props("label")).toBe("Comic Vine issue ID or URL");
+    expect(idField(wrapper).props("label")).toBe("Comic Vine ID or URL");
     expect(
       wrapper.findAll(".promptActions button").map((b) => b.text()),
     ).toEqual(["Tag by ID", "Skip"]);
@@ -514,9 +514,7 @@ describe("OnlineTagPromptPopup tag by ID", () => {
 
     await type(wrapper, url);
 
-    expect(idField(wrapper).props("label")).toBe(
-      "Metron Cloud issue ID or URL",
-    );
+    expect(idField(wrapper).props("label")).toBe("Metron Cloud ID or URL");
     await tagButton(wrapper).trigger("click");
     expect(store.resolvePromptByIds).toHaveBeenCalledWith("fp1", {
       metron: url,
@@ -553,7 +551,7 @@ describe("OnlineTagPromptPopup tag by ID", () => {
     await type(wrapper, "https://versedb.com/issue/77");
     await idInput(wrapper).trigger("change");
 
-    expect(idField(wrapper).props("label")).toBe("Comic Vine issue ID or URL");
+    expect(idField(wrapper).props("label")).toBe("Comic Vine ID or URL");
     expect(wrapper.text()).toContain(
       "That is a VerseDB ID. VerseDB has no API key.",
     );
