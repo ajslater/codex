@@ -54,7 +54,7 @@ import { getCoverSrc, getPlaceholderSrc } from "@/api/v4/browser";
 import { READING_DIRECTION } from "@/choices/reader-map.json";
 import CoverPopup from "@/components/cover-popup.vue";
 import ReadingListMenu from "@/components/reading-list-menu.vue";
-import { DATE_FORMAT, getDateTime } from "@/datetime";
+import { formatCalendarDate, getDateTime } from "@/datetime";
 import { useBrowserStore } from "@/stores/browser";
 
 // What .tableCoverThumb used to say, minus the height the size class
@@ -109,13 +109,6 @@ function snakeToCamel(s) {
 function formatSize(value) {
   if (typeof value !== "number" || !Number.isFinite(value)) return "";
   return prettyBytes(value);
-}
-
-function formatDate(value) {
-  if (!value) return "";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value);
-  return DATE_FORMAT.format(d);
 }
 
 function formatDateTime(value, twentyFourHour) {
@@ -258,7 +251,7 @@ export default {
        * stringifies straight through.
        */
       if (SIZE_COLUMNS.has(this.column)) return formatSize(value);
-      if (DATE_COLUMNS.has(this.column)) return formatDate(value);
+      if (DATE_COLUMNS.has(this.column)) return formatCalendarDate(value);
       /*
        * Enum columns store a code (ltr / rtl / ttb / btt for
        * ``reading_direction``); look up the display label, falling

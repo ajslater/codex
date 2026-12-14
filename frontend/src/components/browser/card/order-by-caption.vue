@@ -11,7 +11,7 @@
 import { mapState } from "pinia";
 import prettyBytes from "pretty-bytes";
 
-import { DATE_FORMAT, getDateTime, NUMBER_FORMAT } from "@/datetime";
+import { formatCalendarDate, getDateTime, NUMBER_FORMAT } from "@/datetime";
 import { useBrowserStore } from "@/stores/browser";
 const STAR_SORT_BY = new Set(["community_rating"]);
 const DATE_SORT_BY = new Set(["date"]);
@@ -61,8 +61,7 @@ export default {
       }
       try {
         if (DATE_SORT_BY.has(this.orderBy)) {
-          const date = new Date(ov);
-          return DATE_FORMAT.format(date);
+          return formatCalendarDate(ov);
         } else if (this.orderBy === "search_score") {
           return this.format_search_score(ov);
         } else if (TIME_SORT_BY.has(this.orderBy)) {
