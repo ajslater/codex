@@ -209,10 +209,9 @@
                   </v-expansion-panel-title>
                   <v-expansion-panel-text>
                     <v-form class="adminFieldColumn" @submit.prevent>
-                      <v-text-field
+                      <v-password-input
                         v-model="keys[source.id]"
                         label="API Key"
-                        type="password"
                         autocomplete="new-password"
                         hide-details="auto"
                         density="compact"

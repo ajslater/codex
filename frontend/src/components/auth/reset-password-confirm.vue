@@ -15,23 +15,21 @@
         </div>
         <v-form v-else ref="form">
           <p class="hint">Choose a new password for your Codex account.</p>
-          <v-text-field
+          <v-password-input
             v-model="password"
             :rules="rules.password"
             autocomplete="new-password"
             label="New Password"
-            type="password"
             autofocus
             clearable
             @keydown.enter="$refs.passwordConfirm.focus()"
           />
-          <v-text-field
+          <v-password-input
             ref="passwordConfirm"
             v-model="passwordConfirm"
             :rules="rules.passwordConfirm"
             autocomplete="new-password"
             label="Confirm Password"
-            type="password"
             clearable
             @keydown.enter="submit"
           />

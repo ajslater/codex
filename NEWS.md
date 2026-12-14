@@ -14,6 +14,7 @@ border-radius: 128px;
   dialog, which now holds Delete.
 - Online tagging takes a second look when a comic's first page matches no cover:
   wraparound cover halves, Comic Vine variant covers, then pages 2 and 3.
+- Password, token and API key fields have a show button.
 
 ### 🐛 Fixed
 
