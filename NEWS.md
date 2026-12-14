@@ -6,6 +6,13 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.8.7
+
+### 🐛 Fixed
+
+- A comic's date no longer shows a day early west of UTC in the browser, or a
+  month late in its tags dialog.
+
 ## v2.8.6
 
 ### ✨ Added
