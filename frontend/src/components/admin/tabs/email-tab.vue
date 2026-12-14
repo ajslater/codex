@@ -114,10 +114,9 @@
             aria-hidden="true"
             class="smtpUsernameProxy"
           />
-          <v-text-field
+          <v-password-input
             v-model="passwordDraft"
             label="Password or Token"
-            type="password"
             autocomplete="new-password"
             hide-details="auto"
             density="compact"
