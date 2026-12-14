@@ -7,6 +7,14 @@
  */
 const TWENTY_FOUR_HOUR_LOCALE = "sv-SE";
 export const DATE_FORMAT = new Intl.DateTimeFormat(TWENTY_FOUR_HOUR_LOCALE);
+/*
+ * A calendar date ("2005-05-01") names a day, not an instant. `new Date`
+ * reads the bare form as UTC midnight, so it has to be formatted in UTC too:
+ * in local time it is the day before anywhere west of Greenwich.
+ */
+const CALENDAR_DATE_FORMAT = new Intl.DateTimeFormat(TWENTY_FOUR_HOUR_LOCALE, {
+  timeZone: "UTC",
+});
 export const NUMBER_FORMAT = new Intl.NumberFormat();
 export const DURATION_FORMAT = new Intl.DurationFormat("en", {
   style: "digital",
@@ -22,6 +30,14 @@ export const getTimeFormat = function (twentyFourHourTime) {
   return new Intl.DateTimeFormat(locale, {
     timeStyle: "medium",
   });
+};
+
+export const formatCalendarDate = function (value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? String(value)
+    : CALENDAR_DATE_FORMAT.format(date);
 };
 
 export const getDateTime = function (
@@ -55,6 +71,7 @@ export const getFormattedDuration = (fromTime, toTime) => {
 export default {
   DATE_FORMAT,
   NUMBER_FORMAT,
+  formatCalendarDate,
   getDateTime,
   getFormattedDuration,
   getTimeFormat,

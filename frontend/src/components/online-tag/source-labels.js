@@ -15,7 +15,7 @@ import TAGGING_CHOICES from "@/choices/tagging-choices.json";
 export const SOURCE_DESCRIPTORS = Object.freeze({
   metron: Object.freeze({
     label: "Metron Cloud",
-    // What the launcher's source picker and bare-id warning call it.
+    // What the launcher's effort hint calls it.
     shortLabel: "Metron",
     tokenHint: "Generate an API key at",
     tokenUrl: "https://metron.cloud/accounts/tokens/",

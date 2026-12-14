@@ -178,9 +178,10 @@ export default {
       if (!this.md.year && !this.md.month && !this.md.day) {
         return "";
       }
+      // Comic months count from 1, `Date` months from 0.
       const date = new Date(
         this.md.year || 1970,
-        this.md.month || 1,
+        (this.md.month || 1) - 1,
         this.md.day || 1,
       );
       const options = {};

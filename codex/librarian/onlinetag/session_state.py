@@ -94,6 +94,9 @@ class SessionState:
     # Whether this scan queries every source per comic and merges
     # (comicbox first_wins=False) — the time estimate needs it.
     merge_all_sources: bool = False
+    # Whether this scan searches past the issue ids comics already hold;
+    # each deferred prompt records it so its answer replays the same way.
+    rematch: bool = False
     formats: tuple[str, ...] = ("COMIC_INFO",)
     delete_original: bool = False
     # Rename each written archive to the comicbox filename scheme.
@@ -190,6 +193,7 @@ def serialize_prompt(
     rename: bool,
     source_order: tuple[str, ...] = (),
     merge_all_sources: bool = False,
+    rematch: bool = False,
 ) -> dict[str, Any]:
     """
     Serialize a deferred prompt with everything needed to apply it later.
@@ -207,6 +211,10 @@ def serialize_prompt(
     needs both to keep a higher-priority source's tags winning the merge.
     A prompt cached before they existed reads without them and applies the
     pick on its own, so they add no ``PROMPT_VERSION``.
+
+    ``rematch`` is the run's too: a run that searched past stored issue ids
+    must replay its answer the same way, or the replay fetches the stored id
+    and never reaches the pick. A prompt without it reads as false.
     """
     representative = comics[0]
     return {
@@ -223,6 +231,7 @@ def serialize_prompt(
         "rename": rename,
         "source_order": list(source_order),
         "merge_all_sources": merge_all_sources,
+        "rematch": rematch,
     }
 
 

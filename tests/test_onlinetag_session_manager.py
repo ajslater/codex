@@ -255,6 +255,93 @@ class OnlineTagScanTests(OnlineTagSessionTestCase):
         assert captured
         assert captured[0]["ids"] == {"metron": 12345}
 
+    def test_run_session_rematch_searches_past_a_stored_id(self) -> None:
+        """
+        Under rematch a comic with a stored id is searched, not prefetched.
+
+        The search session is told too, so comicbox skips its own stored-id
+        fast path.
+        """
+        comic = make_comic()
+        self._add_issue_id(comic, "metron", "123495")
+        searched: list = []
+        self._capture_search_paths(searched)
+        task = BulkOnlineTagTask(
+            comic_pks=frozenset({comic.pk}),
+            session_id="scan-rematch",
+            sources=("metron",),
+            mode="auto",
+            rematch=True,
+        )
+        fetch_calls: list = []
+
+        with (
+            patch(PATCH_TARGET, FakeSession),
+            patch(FETCH_TARGET, lambda *a, **_k: fetch_calls.append(a)),
+        ):
+            self.manager.run_session(task)
+
+        assert fetch_calls == []
+        assert searched == [Path(comic.path)]
+        assert FakeSession.last_kwargs["rematch"] is True
+
+    def test_run_session_rematch_lands_in_resume_params(self) -> None:
+        """A paused rematch run resumes still searching past stored ids."""
+        comic = make_comic()
+        captured: list = []
+        self.manager._pass_runner = double(  # noqa: SLF001
+            FakePassRunner(
+                lambda state, *_a, **_k: captured.append(state.resume_params)
+            )
+        )
+        task = BulkOnlineTagTask(
+            comic_pks=frozenset({comic.pk}),
+            session_id="scan-rematch-resume",
+            sources=("metron",),
+            mode="auto",
+            rematch=True,
+        )
+
+        with patch(PATCH_TARGET, FakeSession):
+            self.manager.run_session(task)
+
+        assert captured
+        assert captured[0]["rematch"] is True
+
+    def test_run_session_without_rematch_trusts_stored_ids(self) -> None:
+        """The default run leaves comicbox's stored-id fast path on."""
+        comic = make_comic()
+        self._no_op_pass()
+        task = BulkOnlineTagTask(
+            comic_pks=frozenset({comic.pk}),
+            session_id="scan-no-rematch",
+            sources=("metron",),
+            mode="auto",
+        )
+
+        with patch(PATCH_TARGET, FakeSession):
+            self.manager.run_session(task)
+
+        assert FakeSession.last_kwargs["rematch"] is False
+
+    def test_a_rematch_runs_prompt_records_it(self) -> None:
+        """Its answer must replay under rematch too, so the prompt says so."""
+        comic = make_comic()
+        FakeSession.deferred = [FakeDP(Path(comic.path), "fp1", "metron")]
+        self._no_op_pass()
+        task = BulkOnlineTagTask(
+            comic_pks=frozenset({comic.pk}),
+            session_id="scan-rematch-prompt",
+            sources=("metron",),
+            mode="auto",
+            rematch=True,
+        )
+
+        with patch(PATCH_TARGET, FakeSession):
+            self.manager.run_session(task)
+
+        assert get_pending_prompts()["fp1"]["rematch"] is True
+
     def test_prefetch_keeps_comic_in_status_out_of_search_and_resume(self) -> None:
         """A prefetched comic shows as matched yet is excluded from Resume."""
         from codex.librarian.onlinetag.session_snapshot import remaining_pks

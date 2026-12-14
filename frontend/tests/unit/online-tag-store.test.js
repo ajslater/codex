@@ -16,9 +16,15 @@ vi.mock("@/api/v4/base", () => ({
 }));
 
 import { HTTP } from "@/api/v4/base";
-import { pendingTitle, useOnlineTagStore } from "@/stores/online-tag";
+import {
+  answeredComics,
+  pendingTitle,
+  promptKey,
+  useOnlineTagStore,
+} from "@/stores/online-tag";
 
 const fps = (store) => store.pendingPrompts.map((p) => p.fingerprint);
+const key = (fingerprint, pk) => promptKey({ fingerprint, pk });
 const promptsResponse = (...fingerprints) => ({
   data: { prompts: fingerprints.map((fingerprint) => ({ fingerprint })) },
 });
@@ -36,13 +42,13 @@ describe("useOnlineTagStore — resolution reconciliation", () => {
 
     await store.resolvePrompt("a", "skip", null, null);
     expect(fps(store)).toEqual(["b"]);
-    expect(store.recentlyResolved).toContain("a");
+    expect(store.recentlyResolved).toContain(key("a"));
 
     // Backend lagging: still returns the resolved prompt.
     HTTP.get.mockResolvedValue(promptsResponse("a", "b"));
     await store.loadPrompts();
     expect(fps(store)).toEqual(["b"]); // "a" stays suppressed
-    expect(store.recentlyResolved).toEqual(["a"]); // still echoed → kept
+    expect(store.recentlyResolved).toEqual([key("a")]); // still echoed → kept
 
     // Backend catches up and drops it.
     HTTP.get.mockResolvedValue(promptsResponse("b"));
@@ -72,7 +78,9 @@ describe("useOnlineTagStore — resolution reconciliation", () => {
     await store.skipAllPrompts();
     expect(store.pendingPrompts).toEqual([]);
     expect(store.promptDialogOpen).toBe(false);
-    expect(store.recentlyResolved).toEqual(expect.arrayContaining(["x", "y"]));
+    expect(store.recentlyResolved).toEqual(
+      expect.arrayContaining([key("x"), key("y")]),
+    );
 
     // A lagging echo of both is fully suppressed.
     HTTP.get.mockResolvedValue(promptsResponse("x", "y"));
@@ -313,6 +321,23 @@ describe("useOnlineTagStore — startSession", () => {
     );
   });
 
+  it("sends rematch when the launcher asks to search past stored ids", async () => {
+    const store = useOnlineTagStore();
+    HTTP.post.mockResolvedValue(started);
+
+    await store.startSession({
+      collection: "comics",
+      pks: [7],
+      sources: ["comicvine"],
+      rematch: true,
+    });
+
+    expect(HTTP.post).toHaveBeenCalledWith(
+      "/admin/tag-sessions/start",
+      expect.objectContaining({ rematch: true }),
+    );
+  });
+
   it("sends the effort the launcher picked", async () => {
     const store = useOnlineTagStore();
     HTTP.post.mockResolvedValue(started);
@@ -338,7 +363,7 @@ describe("useOnlineTagStore — startSession", () => {
 
     expect(HTTP.post).toHaveBeenCalledWith(
       "/admin/tag-sessions/start",
-      expect.objectContaining({ ids: {} }),
+      expect.objectContaining({ ids: {}, rematch: false }),
     );
   });
 });
@@ -412,5 +437,166 @@ describe("pendingTitle", () => {
   it("has nothing to prefix without a title", () => {
     expect(pendingTitle(3, "")).toBe("");
     expect(pendingTitle(3)).toBeUndefined();
+  });
+});
+
+/*
+ * An answer that names one issue (a Pick with no volume, or an id entered by
+ * hand) writes the representative; the rest of the series is asked again
+ * under the same fingerprint with the next comic as its representative.
+ */
+const seriesPrompt = (overrides = {}) => ({
+  fingerprint: "a",
+  pk: 1,
+  source: "metron",
+  comics: [{ pk: 1 }, { pk: 2 }, { pk: 3 }],
+  ...overrides,
+});
+
+const pks = (comics) => comics.map((comic) => comic.pk);
+
+describe("answeredComics", () => {
+  const prompt = seriesPrompt();
+
+  it("a skip speaks for every comic", () => {
+    expect(pks(answeredComics(prompt, "skip", null))).toEqual([1, 2, 3]);
+  });
+
+  it("a pick with a volume speaks for every comic", () => {
+    expect(pks(answeredComics(prompt, "choose", 55))).toEqual([1, 2, 3]);
+  });
+
+  it("a pick with no volume speaks for the representative", () => {
+    expect(pks(answeredComics(prompt, "choose", null))).toEqual([1]);
+  });
+
+  it("an id entered by hand speaks for the representative", () => {
+    expect(pks(answeredComics(prompt, "manual", null))).toEqual([1]);
+  });
+
+  it("a re-asked prompt picked with no volume speaks for none", () => {
+    const asked = seriesPrompt({ requeued: true });
+    expect(answeredComics(asked, "choose", null)).toEqual([]);
+    expect(pks(answeredComics(asked, "choose", 55))).toEqual([1, 2, 3]);
+    expect(pks(answeredComics(asked, "skip", null))).toEqual([1, 2, 3]);
+  });
+});
+
+describe("useOnlineTagStore — answering by id", () => {
+  it("posts the ids as a manual answer", async () => {
+    const store = useOnlineTagStore();
+    store.pendingPrompts = [seriesPrompt()];
+    HTTP.post.mockResolvedValue({});
+
+    await store.resolvePromptByIds("a", { comicvine: "4000-5" });
+
+    expect(HTTP.post).toHaveBeenCalledWith("/admin/tag-prompts/a", {
+      action: "manual",
+      ids: { comicvine: "4000-5" },
+    });
+    expect(store.pendingPrompts).toEqual([]);
+  });
+
+  it("matches the entered sources and skips the asking one, representative only", async () => {
+    const store = useOnlineTagStore();
+    store.pendingPrompts = [seriesPrompt()];
+    HTTP.post.mockResolvedValue({});
+
+    await store.resolvePromptByIds("a", { comicvine: "5", versedb: "6" });
+
+    // The followers are asked again: an overlay on them would never prune.
+    expect(store.locallyResolved).toEqual({
+      1: {
+        status: "user_matched",
+        sources: {
+          comicvine: "user_matched",
+          versedb: "user_matched",
+          metron: "user_skipped",
+        },
+      },
+    });
+  });
+
+  it("an id for the asking source matches it", async () => {
+    const store = useOnlineTagStore();
+    store.pendingPrompts = [seriesPrompt()];
+    HTTP.post.mockResolvedValue({});
+
+    await store.resolvePromptByIds("a", { metron: "123" });
+
+    expect(store.locallyResolved).toEqual({
+      1: { status: "user_matched", sources: { metron: "user_matched" } },
+    });
+  });
+
+  it("keeps the prompt when the server refuses the ids", async () => {
+    const store = useOnlineTagStore();
+    store.pendingPrompts = [seriesPrompt()];
+    store.promptDialogOpen = true;
+    const refused = new Error("No versedb credentials configured.");
+    HTTP.post.mockRejectedValue(refused);
+
+    await expect(
+      store.resolvePromptByIds("a", { versedb: "6" }),
+    ).rejects.toThrow(refused);
+
+    expect(fps(store)).toEqual(["a"]);
+    expect(store.promptDialogOpen).toBe(true);
+    expect(store.recentlyResolved).toEqual([]);
+    expect(store.locallyResolved).toEqual({});
+  });
+
+  it("shows the rest of the series asked again under the same fingerprint", async () => {
+    const store = useOnlineTagStore();
+    store.pendingPrompts = [seriesPrompt()];
+    HTTP.post.mockResolvedValue({});
+    await store.resolvePromptByIds("a", { metron: "123" });
+
+    // A lagging echo of the answered prompt stays hidden...
+    HTTP.get.mockResolvedValue({ data: { prompts: [seriesPrompt()] } });
+    await store.loadPrompts();
+    expect(fps(store)).toEqual([]);
+
+    // ...while the re-asked rest, with its new representative, shows even
+    // though no fetch ever saw the answered one gone.
+    const rest = seriesPrompt({
+      pk: 2,
+      comics: [{ pk: 2 }, { pk: 3 }],
+      requeued: true,
+    });
+    HTTP.get.mockResolvedValue({ data: { prompts: [rest] } });
+    await store.loadPrompts();
+    expect(store.pendingPrompts).toEqual([rest]);
+    expect(store.recentlyResolved).toEqual([]);
+  });
+});
+
+describe("useOnlineTagStore — a pick that names one issue", () => {
+  it("overlays the representative alone when the pick has no volume", async () => {
+    const store = useOnlineTagStore();
+    store.pendingPrompts = [seriesPrompt()];
+    HTTP.post.mockResolvedValue({});
+
+    await store.resolvePrompt("a", "choose", 0, null);
+
+    expect(Object.keys(store.locallyResolved)).toEqual(["1"]);
+    expect(store.recentlyResolved).toEqual([key("a", 1)]);
+  });
+
+  it("a re-asked prompt picked with no volume overlays nothing and can come back", async () => {
+    const store = useOnlineTagStore();
+    const asked = seriesPrompt({ requeued: true });
+    store.pendingPrompts = [asked];
+    HTTP.post.mockResolvedValue({});
+
+    await store.resolvePrompt("a", "choose", 0, null);
+
+    // A follower skipped later must not read as matched.
+    expect(store.locallyResolved).toEqual({});
+    expect(store.recentlyResolved).toEqual([]);
+    // The daemon asks it again as it stands; it shows.
+    HTTP.get.mockResolvedValue({ data: { prompts: [asked] } });
+    await store.loadPrompts();
+    expect(fps(store)).toEqual(["a"]);
   });
 });

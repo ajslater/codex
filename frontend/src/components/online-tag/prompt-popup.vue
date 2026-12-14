@@ -32,7 +32,7 @@
         <v-expansion-panels v-if="pendingPrompts.length" v-model="openPanel">
           <v-expansion-panel
             v-for="prompt in pendingPrompts"
-            :key="prompt.fingerprint"
+            :key="promptKey(prompt)"
           >
             <!-- The title is the file under review; the tint sets it
                apart from the candidate matches listed under it. -->
@@ -74,21 +74,52 @@
                 </div>
               </div>
             </v-expansion-panel-title>
-            <v-expansion-panel-text>
-              <CandidateRow
-                v-for="(candidate, idx) in prompt.candidates"
-                :key="idx"
-                :candidate="candidate"
-                @pick="pick(prompt, idx)"
-              />
-              <div v-if="coveredCount(prompt) > 1" class="promptCovers">
-                Applies to {{ coveredCount(prompt) }} comics:
-                {{ coveredNames(prompt) }}
-              </div>
-              <div class="promptActions">
-                <v-btn variant="text" size="small" @click="skip(prompt)">
-                  Skip
+            <v-expansion-panel-text class="promptBody">
+              <!-- The comic's own id: the issue's id or URL for the source
+                 that asked. An id names one issue, so it tags the comic
+                 the title names and no other. It sits in the title's tint,
+                 above the matches and the line that counts the series,
+                 which speak for every comic the question covers. -->
+              <div v-if="takesId(prompt)" class="promptIdRow">
+                <v-text-field
+                  :model-value="entered[promptKey(prompt)] || ''"
+                  :label="idLabel(prompt)"
+                  :error-messages="idErrors[promptKey(prompt)] || []"
+                  hide-details="auto"
+                  clearable
+                  density="compact"
+                  class="promptIdField"
+                  @update:model-value="setEntered(prompt, $event)"
+                  @change="checkEntered(prompt)"
+                  @keydown.enter="tagById(prompt)"
+                />
+                <v-btn
+                  variant="text"
+                  size="small"
+                  class="promptIdAction"
+                  :disabled="!canTagById(prompt)"
+                  :loading="submittingKey === promptKey(prompt)"
+                  @click="tagById(prompt)"
+                >
+                  {{ tagByIdLabel(prompt) }}
                 </v-btn>
+              </div>
+              <div class="promptMatches">
+                <CandidateRow
+                  v-for="(candidate, idx) in prompt.candidates"
+                  :key="idx"
+                  :candidate="candidate"
+                  @pick="pick(prompt, idx)"
+                />
+                <div v-if="coveredCount(prompt) > 1" class="promptCovers">
+                  Applies to {{ coveredCount(prompt) }} comics:
+                  {{ coveredNames(prompt) }}
+                </div>
+                <div class="promptActions">
+                  <v-btn variant="text" size="small" @click="skip(prompt)">
+                    Skip
+                  </v-btn>
+                </div>
               </div>
             </v-expansion-panel-text>
           </v-expansion-panel>
@@ -104,8 +135,15 @@ import { mapActions, mapState, mapWritableState } from "pinia";
 
 import CandidateRow from "@/components/online-tag/candidate-row.vue";
 import FileCoverThumb from "@/components/online-tag/file-cover-thumb.vue";
+import { tokenSource } from "@/components/online-tag/issue-ids";
 import { sourceLabel } from "@/components/online-tag/source-labels";
-import { promptComics, useOnlineTagStore } from "@/stores/online-tag";
+import { useAdminStore } from "@/stores/admin";
+import { getErrors } from "@/stores/common";
+import {
+  promptComics,
+  promptKey,
+  useOnlineTagStore,
+} from "@/stores/online-tag";
 
 // How many filenames a prompt lists before it stops naming them.
 const NAMED_COMICS = 3;
@@ -125,11 +163,21 @@ export default {
       openPanel: 0,
       closeHint:
         "Matches stay queued — reopen from the menu or the Tagging tab.",
+      // Per prompt, by promptKey: the id or URL typed so far, and why it
+      // can't be used or why the server refused it.
+      entered: {},
+      idErrors: {},
+      // The promptKey of the answer in flight, so it can't be sent twice.
+      submittingKey: "",
     };
   },
   computed: {
     ...mapState(useOnlineTagStore, ["pendingPrompts", "snapshot"]),
     ...mapWritableState(useOnlineTagStore, ["promptDialogOpen"]),
+    ...mapState(useAdminStore, ["taggingDefaults"]),
+    configuredSources() {
+      return new Set(this.taggingDefaults?.configuredSources || []);
+    },
     // The session has finished only when a snapshot exists and reports the scan
     // is neither active nor resumable (paused). Until then, closing the dialog
     // is a "Cancel" out of an in-progress session rather than a "Dismiss".
@@ -147,12 +195,24 @@ export default {
       return `Online Tagging Match Review — ${count} pending`;
     },
   },
+  watch: {
+    promptDialogOpen: {
+      handler(open) {
+        // Which sources have keys decides which prompts take an id.
+        if (open) this.loadTaggingDefaults();
+      },
+      immediate: true,
+    },
+  },
   methods: {
     ...mapActions(useOnlineTagStore, [
       "resolvePrompt",
+      "resolvePromptByIds",
       "pauseSession",
       "skipAllPrompts",
     ]),
+    ...mapActions(useAdminStore, ["loadTaggingDefaults"]),
+    promptKey,
     sourceLabel,
     promptFilename(path) {
       if (!path) return "Unknown";
@@ -199,6 +259,80 @@ export default {
     },
     skip(prompt) {
       this.resolvePrompt(prompt.fingerprint, "skip", null, null);
+    },
+    takesId(prompt) {
+      // The field is the asking source's, so that source needs a key.
+      return this.configuredSources.has(prompt.source);
+    },
+    token(prompt) {
+      return String(this.entered[promptKey(prompt)] ?? "").trim();
+    },
+    entrySource(prompt) {
+      // The source the entry names: the one that asked for a bare number,
+      // another for its url, ``source:`` prefix or 4000- code. Null for
+      // what is nobody's, and for nothing at all.
+      const { source, empty } = tokenSource(this.token(prompt), prompt.source);
+      return empty ? null : source;
+    },
+    idLabel(prompt) {
+      // Another source's id, if it can be used, renames the field. Short
+      // enough to show whole in the field at phone width.
+      const named = this.entrySource(prompt);
+      const source =
+        named && this.configuredSources.has(named) ? named : prompt.source;
+      return `${sourceLabel(source)} ID or URL`;
+    },
+    entryProblem(prompt) {
+      if (!this.token(prompt)) return "";
+      const named = this.entrySource(prompt);
+      if (!named) {
+        const asked = sourceLabel(prompt.source);
+        return `Not a ${asked} issue ID or URL. Enter a number or paste the issue's URL.`;
+      }
+      if (this.configuredSources.has(named)) return "";
+      const name = sourceLabel(named);
+      return `That is a ${name} ID. ${name} has no API key.`;
+    },
+    tagByIdLabel(prompt) {
+      // An id names one issue: on a series prompt it tags the comic shown,
+      // and the rest of the series is asked again.
+      return this.coveredCount(prompt) > 1
+        ? "Tag this comic by ID"
+        : "Tag by ID";
+    },
+    setEntered(prompt, value) {
+      const key = promptKey(prompt);
+      this.entered[key] = value ?? "";
+      this.idErrors[key] = "";
+    },
+    checkEntered(prompt) {
+      // Said once the field is left, not while a url is half-typed.
+      this.idErrors[promptKey(prompt)] = this.entryProblem(prompt);
+    },
+    canTagById(prompt) {
+      return Boolean(
+        this.token(prompt) && !this.entryProblem(prompt) && !this.submittingKey,
+      );
+    },
+    async tagById(prompt) {
+      if (!this.canTagById(prompt)) {
+        this.checkEntered(prompt);
+        return;
+      }
+      const key = promptKey(prompt);
+      this.submittingKey = key;
+      try {
+        await this.resolvePromptByIds(prompt.fingerprint, {
+          [this.entrySource(prompt)]: this.token(prompt),
+        });
+        delete this.entered[key];
+        delete this.idErrors[key];
+      } catch (error) {
+        // The prompt and the text stay for another try.
+        this.idErrors[key] = getErrors(error).join(" ");
+      } finally {
+        this.submittingKey = "";
+      }
     },
     skipAll() {
       this.skipAllPrompts();
@@ -274,5 +408,45 @@ export default {
   display: flex;
   justify-content: flex-end;
   padding-top: 8px;
+}
+
+/*
+ * The body's own padding moves to its two blocks, so the id row's tint
+ * reaches the panel's edges and joins the title's.
+ */
+.promptBody :deep(.v-expansion-panel-text__wrapper) {
+  padding: 0;
+}
+
+.promptMatches {
+  padding: 8px 24px 16px;
+}
+
+/*
+ * The comic's id, in the title's tint and under its accent line: part of
+ * the file under review, not of the matches below. The field takes the room
+ * the button leaves, and on a phone a line of its own above it. Top-aligned:
+ * an error under the field must not move the button, which sits level with
+ * the field's input.
+ */
+.promptIdRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-start;
+  column-gap: 8px;
+  row-gap: 4px;
+  padding: 4px 24px 12px;
+  background-color: rgba(var(--v-theme-primary), 0.08);
+  border-left: 3px solid rgb(var(--v-theme-primary));
+}
+
+.promptIdAction {
+  margin-top: 6px;
+}
+
+.promptIdField {
+  flex: 1 1 14em;
+  min-width: 12em;
 }
 </style>

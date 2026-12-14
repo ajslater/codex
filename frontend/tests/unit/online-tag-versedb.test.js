@@ -19,6 +19,7 @@ import { describe, expect, test } from "vitest";
 import TaggingStatusTable from "@/components/admin/tabs/tagging-status-table.vue";
 import TaggingTab from "@/components/admin/tabs/tagging-tab.vue";
 import ConfirmDialog from "@/components/confirm-dialog.vue";
+import { BY_ID } from "@/components/online-tag/issue-ids";
 import OnlineTagLauncherDialog from "@/components/online-tag/launcher-dialog.vue";
 import OnlineTagPromptPopup from "@/components/online-tag/prompt-popup.vue";
 import { NUMBER_FORMAT } from "@/datetime";
@@ -149,40 +150,42 @@ function mountLauncher({ configured = ALL, childCount = 1, collection } = {}) {
 }
 
 describe("Launcher — VerseDB", () => {
-  test("versedb:ID and a versedb.com url self-identify", () => {
-    const { vm } = mountLauncher();
-    expect(vm.detectSource("versedb:123")).toBe("versedb");
-    expect(vm.detectSource("https://versedb.com/issue/1215061/slug")).toBe(
-      "versedb",
-    );
+  test("VerseDB has its own row, and a bare number in it pins VerseDB", async () => {
+    const wrapper = mountLauncher();
+    wrapper.vm.sources = ["versedb"];
+    wrapper.vm.modes = { versedb: BY_ID };
+    await wrapper.vm.$nextTick();
+    const field = wrapper.find('input[aria-label="VerseDB issue ID or URL"]');
+    expect(field.exists()).toBe(true);
+
+    field.element.value = "1215061";
+    await field.trigger("input");
+
+    expect(wrapper.vm.pinnedIds).toEqual({ versedb: "1215061" });
   });
 
-  test("a pasted VerseDB id pins VerseDB", async () => {
+  test("a VerseDB url pasted in another row moves to VerseDB's", async () => {
     const wrapper = mountLauncher();
-    wrapper.vm.idInputs = ["versedb:1215061"];
+    wrapper.vm.sources = ["metron"];
+    wrapper.vm.modes = { metron: BY_ID };
     await wrapper.vm.$nextTick();
-    expect(wrapper.vm.pinnedIds).toEqual({ versedb: "versedb:1215061" });
-  });
-
-  test("a bare id asks among all three", async () => {
-    const wrapper = mountLauncher();
-    wrapper.vm.idInputs = ["12345"];
-    await wrapper.vm.$nextTick();
-    expect(wrapper.vm.needsSourcePick).toBe(true);
-    expect(wrapper.text()).toContain(
-      "Bare ID — choose Metron, Comic Vine, or VerseDB.",
+    const metron = wrapper.find(
+      'input[aria-label="Metron Cloud issue ID or URL"]',
     );
-    expect(wrapper.vm.sourceChoices.map((choice) => choice.title)).toEqual([
-      "Auto-detect",
-      "Metron",
-      "Comic Vine",
-      "VerseDB",
-    ]);
+
+    await metron.trigger("paste");
+    metron.element.value = "https://versedb.com/issue/1215061/slug";
+    await metron.trigger("input");
+
+    expect(wrapper.vm.pinnedIds).toEqual({
+      versedb: "https://versedb.com/issue/1215061/slug",
+    });
+    expect(wrapper.vm.sources).toEqual(["metron", "versedb"]);
   });
 
   test("one, two and three configured sources", () => {
     const one = mountLauncher({ configured: ["versedb"] }).vm;
-    expect(one.soleConfiguredSource).toBe("versedb");
+    expect(one.configuredSources).toEqual(["versedb"]);
     expect(one.multipleConfigured).toBe(false);
 
     const two = mountLauncher({ configured: ["metron", "versedb"] }).vm;

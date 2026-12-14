@@ -62,7 +62,7 @@ class RequeueCandidatesTests(TestCase):
         with (
             patch.object(applier, "_refresh_comic_path", side_effect=lambda _, p: p),
             patch.object(applier, "_apply_replayed_search") as replayed,
-            patch.object(applier, "_apply_explicit_id") as explicit,
+            patch.object(applier, "_apply_explicit_ids") as explicit,
         ):
             applier.apply(prompt, "choose", 0, volume)
         return replayed, explicit

@@ -1,6 +1,6 @@
 {
   "name": "codex",
-  "version": "2.8.6",
+  "version": "2.8.7",
   "private": true,
   "description": "ui for codex api",
   "type": "module",
@@ -43,7 +43,7 @@
     "sass": "^1.109.0",
     "sass-loader": "^17.1.1",
     "toml": "^5.0.1",
-    "vite": "^8.4.2",
+    "vite": "^8.4.3",
     "vite-plugin-checker": "^1.1.0",
     "vite-plugin-dynamic-base": "^1.4.1",
     "vite-plugin-run": "^0.9.1",
