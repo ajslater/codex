@@ -61,6 +61,7 @@ from codex.librarian.onlinetag.session_state import CLIENT_NAME, serialize_promp
 from codex.librarian.onlinetag.sources import configured_sources
 from codex.librarian.onlinetag.stored_id_prepass import build_stored_id_map
 from codex.librarian.scribe.tagwrite_errors import add_tag_write_error
+from codex.librarian.scribe.tagwrite_pending import queue_tag_write, wait_settled
 from codex.librarian.scribe.tasks import BulkTagWriteTask
 from codex.models.comic import Comic
 from codex.settings import COMICBOX_ONLINE_CONFIG
@@ -391,12 +392,15 @@ class PromptApplier:
 
         A prompt's serialized path goes stale between deferral and answer —
         most commonly when an earlier write for the same comic ran with
-        rename enabled and moved the file. The DB row follows the rename
-        (via the write's move import), so it is the fresher reference. A
-        missing row means the comic was deleted (or re-imported under a new
-        pk after a rename the DB never synced); surface that instead of
-        fetching against a dead path.
+        rename enabled and moved the file. The DB row follows the rename, but
+        only once that write has landed: while it runs, the archive is
+        renamed (or repacked from CBR to CBZ) before its row moves. So this
+        waits out the comic's queued or running write first, and then the
+        row is the fresher reference. A missing row means the comic was
+        deleted (or re-imported under a new pk after a rename the DB never
+        synced); surface that instead of fetching against a dead path.
         """
+        wait_settled((pk,), self.log)
         comic = Comic.objects.filter(pk=pk).only("path").first()
         if comic:
             return comic.path
@@ -554,7 +558,7 @@ class PromptApplier:
             delete_original=bool(prompt.get("delete_original")),
             rename=bool(prompt.get("rename")),
         )
-        self.librarian_queue.put(write_task)
+        queue_tag_write(self.librarian_queue, write_task)
         self.log.info(f"Online tag: applied resolved match for {path_str}.")
         self._note_written(pk, source, tags)
 

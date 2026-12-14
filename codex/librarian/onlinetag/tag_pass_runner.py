@@ -10,6 +10,7 @@ from django.utils.timezone import now
 
 from codex.librarian.onlinetag.estimate import estimate_seconds
 from codex.librarian.onlinetag.status import OnlineLookupStatus
+from codex.librarian.scribe.tagwrite_pending import queue_tag_write
 from codex.librarian.scribe.tasks import BulkTagWriteTask
 
 if TYPE_CHECKING:
@@ -67,7 +68,7 @@ class TagPassRunner:
             delete_original=state.delete_original,
             rename=state.rename,
         )
-        self.librarian_queue.put(write_task)
+        queue_tag_write(self.librarian_queue, write_task)
         self.log.info(f"Online tag: flushed write batch of {len(batch)} comics.")
         batch.clear()
 
