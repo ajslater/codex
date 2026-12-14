@@ -101,6 +101,7 @@ from codex.librarian.onlinetag.tasks import (
     OnlineTagPromptResponseTask,
     OnlineTagSkipAllPromptsTask,
 )
+from codex.librarian.scribe.tagwrite_pending import queue_tag_write, wait_settled
 from codex.librarian.scribe.tasks import BulkTagWriteTask
 from codex.librarian.status_controller import StatusController
 from codex.models.admin import ComicboxTaggingDefaults
@@ -684,6 +685,7 @@ class OnlineTagSessionManager:
 
     def _merge_task(self, state: SessionState, task: Any) -> None:
         """Merge a new BulkOnlineTagTask's comics into the running session."""
+        wait_settled(task.comic_pks, self.log)
         comics = Comic.objects.filter(pk__in=task.comic_pks).only("pk", "path")
         new_paths = {}
         for comic in comics:
@@ -843,7 +845,7 @@ class OnlineTagSessionManager:
             delete_original=state.delete_original,
             rename=state.rename,
         )
-        self.librarian_queue.put(write_task)
+        queue_tag_write(self.librarian_queue, write_task)
         count = len(batch)
         self.log.info(
             f"Online tag: fetched {count} comics by stored id, skipping their search."
@@ -1059,6 +1061,9 @@ class OnlineTagSessionManager:
 
     def run_session(self, task: BulkOnlineTagTask) -> None:
         """Execute a non-blocking online tagging scan (Pass 1 only)."""
+        # A write still landing on these comics leaves their rows behind the
+        # files it is renaming.
+        wait_settled(task.comic_pks, self.log)
         # Read-only libraries are excluded at the API funnel; backstop here too.
         comics = (
             Comic.objects.filter(pk__in=task.comic_pks)

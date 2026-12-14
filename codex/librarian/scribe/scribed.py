@@ -4,6 +4,7 @@ from multiprocessing import Manager
 from queue import PriorityQueue
 from typing import TYPE_CHECKING, Final, override
 
+from codex.librarian.scribe import tagwrite_pending
 from codex.librarian.scribe.force_updater import ForceUpdater
 from codex.librarian.scribe.importer.importer import ComicImporter
 from codex.librarian.scribe.importer.tasks import ImportTask
@@ -147,13 +148,17 @@ class ScribeThread(QueuedThread):
                 )
                 worker.handle_task(task)
             case BulkTagWriteTask():
-                worker = TagWriter(
-                    self.log,
-                    self.librarian_queue,
-                    self.db_write_lock,
-                    event=self.abort_tag_write_event,
-                )
-                worker.write_tags(task)
+                tagwrite_pending.start(task)
+                try:
+                    worker = TagWriter(
+                        self.log,
+                        self.librarian_queue,
+                        self.db_write_lock,
+                        event=self.abort_tag_write_event,
+                    )
+                    worker.write_tags(task)
+                finally:
+                    tagwrite_pending.finish(task)
             case _:
                 self.log.warning(f"Bad task sent to scribe: {task}")
 
@@ -182,7 +187,10 @@ class ScribeThread(QueuedThread):
             self.log.debug("Cleanup abort signal given.")
             return
         priority = get_task_priority(task)
-        if isinstance(task, ReadingListRematchTask):
+        if isinstance(task, BulkTagWriteTask):
+            # Skips a write the online tagger already announced.
+            tagwrite_pending.announce(task)
+        elif isinstance(task, ReadingListRematchTask):
             # Its place in the queue, which a later full rematch covers.
             task.seq = priority[-1]
         item = (priority, task)

@@ -12,6 +12,8 @@ border-radius: 128px;
 
 - A comic's date no longer shows a day early west of UTC in the browser, or a
   month late in its tags dialog.
+- Online tagging answers given mid-scan are no longer lost when the scan renames
+  or converts their comics.
 
 ## v2.8.6
 
