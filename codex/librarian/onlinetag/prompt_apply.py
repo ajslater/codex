@@ -614,6 +614,9 @@ class PromptApplier:
             # rename and is codex's cache format, versioned by
             # PROMPT_VERSION; only the comicbox kwarg moved.
             match=MatchMode(prompt.get("mode") or "auto"),
+            # As the run searched: under rematch a stored issue id would
+            # otherwise answer before the search the pick is preloaded for.
+            rematch=bool(prompt.get("rematch")),
             defer_prompts=True,
             # The same settings the search ran with, so the replay reads
             # the response cache that search filled under /config rather
@@ -763,6 +766,7 @@ class PromptApplier:
                 rename=rename,
                 source_order=tuple(prompt.get("source_order") or ()),
                 merge_all_sources=bool(prompt.get("merge_all_sources")),
+                rematch=bool(prompt.get("rematch")),
             )
             for dp in session.deferred_prompts()
         }

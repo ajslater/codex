@@ -108,10 +108,12 @@ export const useOnlineTagStore = defineStore("onlineTag", {
       mergeAllSources,
       rename,
       ids,
+      rematch,
     }) {
       // ``ids`` pins an issue id per source ({metron: "metron:123"}, single
       // comic only): those sources are fetched by id and the rest are
-      // searched, in one lookup, so a mixed run still merges.
+      // searched, in one lookup, so a mixed run still merges. ``rematch``
+      // searches the rest even where the comic holds their issue id.
       const response = await HTTP.post("/admin/tag-sessions/start", {
         collection,
         pks: pks.map(String),
@@ -123,6 +125,7 @@ export const useOnlineTagStore = defineStore("onlineTag", {
         mergeAllSources,
         rename,
         ids: ids || {},
+        rematch: Boolean(rematch),
       });
       this.activeSessionId = response.data.sessionId;
       return response.data;

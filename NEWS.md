@@ -12,10 +12,12 @@ border-radius: 128px;
 
 - Online tagging Match Review takes an issue ID or URL when no candidate is
   right.
+- Tag Online can search again for a comic that already has an ID.
 
 ### ♻️ Changed
 
-- Tag Online has an issue ID field beside each source.
+- Tag Online sets each source to Search or By ID, with the comic's own IDs
+  filled in.
 
 ### 🐛 Fixed
 

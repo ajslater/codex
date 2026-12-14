@@ -85,44 +85,39 @@
                 Applies to {{ coveredCount(prompt) }} comics:
                 {{ coveredNames(prompt) }}
               </div>
-              <!-- None of the candidates is right: the admin enters the
-                 issue by id or URL beside its source. -->
-              <section v-if="idSources(prompt).length" class="promptById">
-                <div class="promptByIdTitle">{{ byIdTitle }}</div>
-                <div class="promptByIdHint">
-                  {{ byIdHint }}
-                  <template v-if="coveredCount(prompt) > 1">
-                    {{ byIdOneComicNote(prompt) }}
-                  </template>
-                </div>
-                <OnlineTagSourceIdFields
-                  :model-value="enteredIds[promptKey(prompt)] || {}"
-                  :sources="idSources(prompt)"
-                  :disabled-sources="unconfiguredReasons"
-                  :invalid="Boolean(idsInvalid[promptKey(prompt)])"
-                  @update:model-value="setEnteredIds(prompt, $event)"
-                  @update:invalid="setIdsInvalid(prompt, $event)"
-                  @submit="tagById(prompt)"
-                />
-                <div
-                  v-if="byIdErrors[promptKey(prompt)]"
-                  class="promptByIdError"
-                >
-                  {{ byIdErrors[promptKey(prompt)] }}
-                </div>
-              </section>
               <div class="promptActions">
+                <!-- None of the candidates is right: the issue's id or URL
+                   for the source that asked. -->
+                <v-text-field
+                  v-if="takesId(prompt)"
+                  :model-value="entered[promptKey(prompt)] || ''"
+                  :label="idLabel(prompt)"
+                  :error-messages="idErrors[promptKey(prompt)] || []"
+                  hide-details="auto"
+                  clearable
+                  density="compact"
+                  class="promptIdField"
+                  @update:model-value="setEntered(prompt, $event)"
+                  @change="checkEntered(prompt)"
+                  @keydown.enter="tagById(prompt)"
+                />
                 <v-btn
-                  v-if="idSources(prompt).length"
+                  v-if="takesId(prompt)"
                   variant="text"
                   size="small"
+                  class="promptAction"
                   :disabled="!canTagById(prompt)"
                   :loading="submittingKey === promptKey(prompt)"
                   @click="tagById(prompt)"
                 >
-                  Tag by ID
+                  {{ tagByIdLabel(prompt) }}
                 </v-btn>
-                <v-btn variant="text" size="small" @click="skip(prompt)">
+                <v-btn
+                  variant="text"
+                  size="small"
+                  class="promptAction"
+                  @click="skip(prompt)"
+                >
                   Skip
                 </v-btn>
               </div>
@@ -140,11 +135,8 @@ import { mapActions, mapState, mapWritableState } from "pinia";
 
 import CandidateRow from "@/components/online-tag/candidate-row.vue";
 import FileCoverThumb from "@/components/online-tag/file-cover-thumb.vue";
-import OnlineTagSourceIdFields from "@/components/online-tag/source-id-fields.vue";
-import {
-  SUPPORTED_SOURCES,
-  sourceLabel,
-} from "@/components/online-tag/source-labels";
+import { tokenSource } from "@/components/online-tag/issue-ids";
+import { sourceLabel } from "@/components/online-tag/source-labels";
 import { useAdminStore } from "@/stores/admin";
 import { getErrors } from "@/stores/common";
 import {
@@ -162,7 +154,6 @@ export default {
   components: {
     CandidateRow,
     FileCoverThumb,
-    OnlineTagSourceIdFields,
   },
   data() {
     return {
@@ -172,13 +163,10 @@ export default {
       openPanel: 0,
       closeHint:
         "Matches stay queued — reopen from the menu or the Tagging tab.",
-      byIdTitle: "None of these? Tag by ID",
-      byIdHint: "Enter the issue's ID or URL beside its source.",
-      // Per prompt, by promptKey: the ids typed so far, whether any of them
-      // can't be used, and why the server refused them.
-      enteredIds: {},
-      idsInvalid: {},
-      byIdErrors: {},
+      // Per prompt, by promptKey: the id or URL typed so far, and why it
+      // can't be used or why the server refused it.
+      entered: {},
+      idErrors: {},
       // The promptKey of the answer in flight, so it can't be sent twice.
       submittingKey: "",
     };
@@ -189,14 +177,6 @@ export default {
     ...mapState(useAdminStore, ["taggingDefaults"]),
     configuredSources() {
       return new Set(this.taggingDefaults?.configuredSources || []);
-    },
-    unconfiguredReasons() {
-      // Why an id naming one of these can't be used here. They get no field.
-      return Object.fromEntries(
-        SUPPORTED_SOURCES.filter(
-          (source) => !this.configuredSources.has(source),
-        ).map((source) => [source, `${sourceLabel(source)} has no API key.`]),
-      );
     },
     // The session has finished only when a snapshot exists and reports the scan
     // is neither active nor resumable (paused). Until then, closing the dialog
@@ -218,7 +198,7 @@ export default {
   watch: {
     promptDialogOpen: {
       handler(open) {
-        // Which sources have keys decides which id fields there are.
+        // Which sources have keys decides which prompts take an id.
         if (open) this.loadTaggingDefaults();
       },
       immediate: true,
@@ -280,49 +260,75 @@ export default {
     skip(prompt) {
       this.resolvePrompt(prompt.fingerprint, "skip", null, null);
     },
-    idSources(prompt) {
-      // A field for every source with a key, the one that asked first.
-      return [prompt.source, ...SUPPORTED_SOURCES].filter(
-        (source, index, all) =>
-          this.configuredSources.has(source) && all.indexOf(source) === index,
-      );
+    takesId(prompt) {
+      // The field is the asking source's, so that source needs a key.
+      return this.configuredSources.has(prompt.source);
     },
-    byIdOneComicNote(prompt) {
-      const rest = this.coveredCount(prompt) - 1;
-      const others =
-        rest === 1 ? "the other comic is" : `the other ${rest} are`;
-      return `An ID tags ${this.promptFilename(prompt.path)} only; ${others} asked again.`;
+    token(prompt) {
+      return String(this.entered[promptKey(prompt)] ?? "").trim();
     },
-    setEnteredIds(prompt, ids) {
+    entrySource(prompt) {
+      // The source the entry names: the one that asked for a bare number,
+      // another for its url, ``source:`` prefix or 4000- code. Null for
+      // what is nobody's, and for nothing at all.
+      const { source, empty } = tokenSource(this.token(prompt), prompt.source);
+      return empty ? null : source;
+    },
+    idLabel(prompt) {
+      // Another source's id, if it can be used, renames the field.
+      const named = this.entrySource(prompt);
+      const source =
+        named && this.configuredSources.has(named) ? named : prompt.source;
+      return `${sourceLabel(source)} issue ID or URL`;
+    },
+    entryProblem(prompt) {
+      if (!this.token(prompt)) return "";
+      const named = this.entrySource(prompt);
+      if (!named) {
+        const asked = sourceLabel(prompt.source);
+        return `Not a ${asked} issue ID or URL. Enter a number or paste the issue's URL.`;
+      }
+      if (this.configuredSources.has(named)) return "";
+      const name = sourceLabel(named);
+      return `That is a ${name} ID. ${name} has no API key.`;
+    },
+    tagByIdLabel(prompt) {
+      // An id names one issue: on a series prompt it tags the comic shown,
+      // and the rest of the series is asked again.
+      return this.coveredCount(prompt) > 1
+        ? "Tag this comic by ID"
+        : "Tag by ID";
+    },
+    setEntered(prompt, value) {
       const key = promptKey(prompt);
-      this.enteredIds[key] = ids;
-      this.byIdErrors[key] = "";
+      this.entered[key] = value ?? "";
+      this.idErrors[key] = "";
     },
-    setIdsInvalid(prompt, invalid) {
-      this.idsInvalid[promptKey(prompt)] = invalid;
+    checkEntered(prompt) {
+      // Said once the field is left, not while a url is half-typed.
+      this.idErrors[promptKey(prompt)] = this.entryProblem(prompt);
     },
     canTagById(prompt) {
-      const key = promptKey(prompt);
-      const entered = Object.values(this.enteredIds[key] || {});
-      return (
-        entered.some((token) => String(token).trim()) &&
-        !this.idsInvalid[key] &&
-        !this.submittingKey
+      return Boolean(
+        this.token(prompt) && !this.entryProblem(prompt) && !this.submittingKey,
       );
     },
     async tagById(prompt) {
-      if (!this.canTagById(prompt)) return;
+      if (!this.canTagById(prompt)) {
+        this.checkEntered(prompt);
+        return;
+      }
       const key = promptKey(prompt);
       this.submittingKey = key;
       try {
         await this.resolvePromptByIds(prompt.fingerprint, {
-          ...this.enteredIds[key],
+          [this.entrySource(prompt)]: this.token(prompt),
         });
-        delete this.enteredIds[key];
-        delete this.idsInvalid[key];
+        delete this.entered[key];
+        delete this.idErrors[key];
       } catch (error) {
         // The prompt and the text stay for another try.
-        this.byIdErrors[key] = getErrors(error).join(" ");
+        this.idErrors[key] = getErrors(error).join(" ");
       } finally {
         this.submittingKey = "";
       }
@@ -397,30 +403,27 @@ export default {
   font-size: 0.75rem;
 }
 
-.promptById {
+/*
+ * The id field takes the room the buttons leave, and on a phone a line of
+ * its own above them. Top-aligned: an error under the field must not move
+ * the buttons, which sit level with the field's input.
+ */
+.promptActions {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-start;
+  column-gap: 8px;
+  row-gap: 4px;
   padding-top: 12px;
 }
 
-.promptByIdTitle {
-  font-weight: 500;
+.promptAction {
+  margin-top: 6px;
 }
 
-.promptByIdHint {
-  color: rgb(var(--v-theme-text-secondary));
-  font-size: 0.75rem;
-}
-
-.promptByIdError {
-  color: rgb(var(--v-theme-error));
-  font-size: 0.75rem;
-}
-
-.promptActions {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 8px;
+.promptIdField {
+  flex: 1 1 14em;
+  min-width: 12em;
 }
 </style>

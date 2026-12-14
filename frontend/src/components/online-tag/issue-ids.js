@@ -8,6 +8,10 @@
  */
 import { SUPPORTED_SOURCES } from "@/components/online-tag/source-labels";
 
+// How a checked source is used: searched, or tagged by an issue id.
+export const SEARCH = "search";
+export const BY_ID = "id";
+
 const BARE_ID_RE = /^\d+$/u;
 // A bare 4000-NNN is Comic Vine's issue code.
 const COMICVINE_ISSUE_RE = /^4000-\d+$/u;

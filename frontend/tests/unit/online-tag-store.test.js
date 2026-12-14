@@ -321,6 +321,23 @@ describe("useOnlineTagStore — startSession", () => {
     );
   });
 
+  it("sends rematch when the launcher asks to search past stored ids", async () => {
+    const store = useOnlineTagStore();
+    HTTP.post.mockResolvedValue(started);
+
+    await store.startSession({
+      collection: "comics",
+      pks: [7],
+      sources: ["comicvine"],
+      rematch: true,
+    });
+
+    expect(HTTP.post).toHaveBeenCalledWith(
+      "/admin/tag-sessions/start",
+      expect.objectContaining({ rematch: true }),
+    );
+  });
+
   it("sends the effort the launcher picked", async () => {
     const store = useOnlineTagStore();
     HTTP.post.mockResolvedValue(started);
@@ -346,7 +363,7 @@ describe("useOnlineTagStore — startSession", () => {
 
     expect(HTTP.post).toHaveBeenCalledWith(
       "/admin/tag-sessions/start",
-      expect.objectContaining({ ids: {} }),
+      expect.objectContaining({ ids: {}, rematch: false }),
     );
   });
 });

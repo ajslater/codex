@@ -109,6 +109,7 @@ class TagResumeTestCase(TestCase):
         assert isinstance(task, BulkOnlineTagTask)
         assert task.comic_pks == frozenset([11])
         assert task.ids == {}
+        assert task.rematch is False
 
     def test_resume_keeps_pinned_ids(self) -> None:
         """A paused pinned session resumes pinned; JSON string keys coerce back."""
@@ -120,6 +121,17 @@ class TagResumeTestCase(TestCase):
         assert response.status_code == HTTPStatus.ACCEPTED
         task = mocked_queue.put.call_args.args[0]
         assert task.ids == {"metron": 12345}
+
+    def test_resume_keeps_rematch(self) -> None:
+        """A paused rematch run resumes searching past stored ids."""
+        set_resume_state({**_PARAMS, "rematch": True}, [11])
+
+        with patch(_QUEUE_TARGET) as mocked_queue:
+            response = self.client.post(_RESUME_URL)
+
+        assert response.status_code == HTTPStatus.ACCEPTED
+        task = mocked_queue.put.call_args.args[0]
+        assert task.rematch is True
 
     def test_resume_conflict_when_scan_active(self) -> None:
         set_resume_state(_PARAMS, [11])

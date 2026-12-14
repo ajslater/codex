@@ -139,6 +139,7 @@ def _task_params(task: BulkOnlineTagTask) -> dict[str, Any]:
         "merge_all_sources": task.merge_all_sources,
         "rename": task.rename,
         "ids": dict(task.ids),
+        "rematch": task.rematch,
     }
 
 
@@ -768,6 +769,7 @@ class OnlineTagSessionManager:
                     rename=state.rename,
                     source_order=state.sources,
                     merge_all_sources=state.merge_all_sources,
+                    rematch=state.rematch,
                 )
             elif all(known["pk"] != pk for known in prompt["comics"]):
                 prompt["comics"].append(comic)
@@ -1046,6 +1048,9 @@ class OnlineTagSessionManager:
             sources=task.sources,
             # Pinned sources fetch their issue id directly; the rest search.
             ids=dict(ids),
+            # Search even where the comic holds a source's issue id, rather
+            # than fetching that stored id again.
+            rematch=task.rematch,
             credentials=credentials,
             match=MatchMode(task.mode),
             prompts=prompts,
@@ -1104,6 +1109,7 @@ class OnlineTagSessionManager:
                 _online_config(task.effort).online, "comicvine"
             ).value,
             merge_all_sources=task.merge_all_sources,
+            rematch=task.rematch,
             formats=tuple(defaults.default_formats),
             delete_original=task.delete_original,
             rename=task.rename,
@@ -1145,10 +1151,11 @@ class OnlineTagSessionManager:
             # Skipped when the request pinned ids: the prepass would drop that
             # single comic out of the session entirely, but the pinned sources
             # must be fetched *and* the unpinned ones searched in one lookup so
-            # merge_all_sources can merge both results.
+            # merge_all_sources can merge both results. Skipped under rematch
+            # too, which asks for a search where an id is stored.
             pinned = (
                 {}
-                if task.ids
+                if task.ids or task.rematch
                 else self._prefetch_stored_ids(state, comic_paths, task, credentials)
             )
             # Pass 1: auto-match and write the confident comics. When deferring,

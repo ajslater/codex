@@ -36,6 +36,9 @@ class BulkOnlineTagTask(OnlineTagTask):
     # fetches that issue directly; the rest of ``sources`` search as usual, so
     # one session mixes tag-by-id and search and merges both results.
     ids: dict[str, int] = field(default_factory=dict)
+    # Search every unpinned source, even one whose issue id the comic already
+    # holds, rather than fetching that stored id again (comicbox rematch).
+    rematch: bool = False
 
 
 @dataclass

@@ -19,6 +19,7 @@ import { describe, expect, test } from "vitest";
 import TaggingStatusTable from "@/components/admin/tabs/tagging-status-table.vue";
 import TaggingTab from "@/components/admin/tabs/tagging-tab.vue";
 import ConfirmDialog from "@/components/confirm-dialog.vue";
+import { BY_ID } from "@/components/online-tag/issue-ids";
 import OnlineTagLauncherDialog from "@/components/online-tag/launcher-dialog.vue";
 import OnlineTagPromptPopup from "@/components/online-tag/prompt-popup.vue";
 import { NUMBER_FORMAT } from "@/datetime";
@@ -149,8 +150,10 @@ function mountLauncher({ configured = ALL, childCount = 1, collection } = {}) {
 }
 
 describe("Launcher — VerseDB", () => {
-  test("VerseDB has its own id field, and a bare number in it pins VerseDB", async () => {
+  test("VerseDB has its own row, and a bare number in it pins VerseDB", async () => {
     const wrapper = mountLauncher();
+    wrapper.vm.sources = ["versedb"];
+    wrapper.vm.modes = { versedb: BY_ID };
     await wrapper.vm.$nextTick();
     const field = wrapper.find('input[aria-label="VerseDB issue ID or URL"]');
     expect(field.exists()).toBe(true);
@@ -163,6 +166,8 @@ describe("Launcher — VerseDB", () => {
 
   test("a VerseDB url pasted in another row moves to VerseDB's", async () => {
     const wrapper = mountLauncher();
+    wrapper.vm.sources = ["metron"];
+    wrapper.vm.modes = { metron: BY_ID };
     await wrapper.vm.$nextTick();
     const metron = wrapper.find(
       'input[aria-label="Metron Cloud issue ID or URL"]',
@@ -175,6 +180,7 @@ describe("Launcher — VerseDB", () => {
     expect(wrapper.vm.pinnedIds).toEqual({
       versedb: "https://versedb.com/issue/1215061/slug",
     });
+    expect(wrapper.vm.sources).toEqual(["metron", "versedb"]);
   });
 
   test("one, two and three configured sources", () => {

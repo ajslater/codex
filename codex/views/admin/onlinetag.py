@@ -261,6 +261,7 @@ class AdminOnlineTagStartView(FilteredComicPksView):
             effort=self._resolve_effort(data, defaults),
             prompts_mode=data["prompts_mode"],
             ids=ids,
+            rematch=data["rematch"],
             **self._resolve_flags(data, defaults),
         )
         LIBRARIAN_QUEUE.put(task)

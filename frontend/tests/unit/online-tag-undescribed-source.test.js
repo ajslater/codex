@@ -122,8 +122,6 @@ describe("a source with no descriptor", () => {
     expect(wrapper.vm.sourceItems.map((item) => item.value)).toEqual(DESCRIBED);
     expect(wrapper.vm.configuredSources).toEqual(["metron"]);
     expect(wrapper.vm.multipleConfigured).toBe(false);
-    expect(wrapper.vm.existingOptions.map((option) => option.value)).toEqual([
-      "metron:456",
-    ]);
+    expect(wrapper.vm.storedIds).toEqual({ metron: "456" });
   });
 });

@@ -173,6 +173,9 @@ class OnlineTagStartSerializer(Serializer):
     # Pinned issue ids by source. A pinned source is fetched by id instead
     # of searched; single-comic sessions only.
     ids = _ids_field()
+    # Search the unpinned sources even where the comic already holds their
+    # issue id, instead of fetching that id again.
+    rematch = BooleanField(required=False, default=False)
 
     @staticmethod
     def validate_sources(value: list) -> list:

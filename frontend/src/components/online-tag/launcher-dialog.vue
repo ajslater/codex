@@ -15,52 +15,24 @@
           </router-link>
         </div>
         <template v-else>
-          <!-- One row per source: its checkbox, and for a single comic an
-             issue id field that tags that source by id. -->
-          <v-checkbox-group
-            v-model="sources"
+          <!-- One row per source: its checkbox, and for a single comic a
+             Search / By ID switch with the id's field on By ID. -->
+          <OnlineTagSourceRows
+            v-model:selected="sources"
+            v-model:modes="modes"
+            v-model:ids="ids"
+            v-model:invalid="idsInvalid"
+            :rows="supportedSources"
+            :disabled-sources="disabledSourceReasons"
+            :show-modes="idTaggable"
             label="Sources"
-            :hint="sourcesHint"
+            :hint="unconfiguredSourcesHint"
             :error-messages="sourcesError"
             persistent-hint
             density="compact"
             class="mt-4"
-          >
-            <OnlineTagSourceIdFields
-              v-model="ids"
-              v-model:invalid="idsInvalid"
-              :sources="supportedSources"
-              :disabled-sources="disabledSourceReasons"
-              :show-fields="idTaggable"
-              @submit="submit"
-            >
-              <template #row-prepend="{ source }">
-                <v-checkbox
-                  :value="source"
-                  :label="itemFor(source).title"
-                  :disabled="itemFor(source).disabled"
-                  hide-details
-                  density="compact"
-                />
-              </template>
-            </OnlineTagSourceIdFields>
-          </v-checkbox-group>
-          <div
-            v-if="idTaggable && existingOptions.length"
-            class="existingIds mt-3"
-          >
-            <span class="existingIdsLabel">This comic's IDs:</span>
-            <v-chip
-              v-for="opt in existingOptions"
-              :key="opt.value"
-              class="existingIdChip"
-              size="small"
-              variant="outlined"
-              @click="addId(opt)"
-            >
-              {{ opt.title }}
-            </v-chip>
-          </div>
+            @submit="submit"
+          />
           <v-checkbox
             v-if="multipleConfigured"
             v-model="mergeAllSources"
@@ -161,8 +133,8 @@ import { mapActions, mapState } from "pinia";
 import { HTTP } from "@/api/v4/base";
 import TAGGING_CHOICES from "@/choices/tagging-choices.json";
 import TAGGING_ESTIMATE from "@/choices/tagging-estimate.json";
-import { tokenSource } from "@/components/online-tag/issue-ids";
-import OnlineTagSourceIdFields from "@/components/online-tag/source-id-fields.vue";
+import { BY_ID, tokenSource } from "@/components/online-tag/issue-ids";
+import OnlineTagSourceRows from "@/components/online-tag/source-rows.vue";
 import {
   sourceLabel,
   sourceShortLabel,
@@ -259,7 +231,7 @@ function formatDuration(minutes) {
 export default {
   name: "OnlineTagLauncherDialog",
   components: {
-    OnlineTagSourceIdFields,
+    OnlineTagSourceRows,
   },
   props: {
     book: {
@@ -301,11 +273,12 @@ export default {
       renameHint:
         "Rename each tagged comic file to the comicbox scheme derived from its new tags.",
       pinnedControlsHint: "Not used when all sources are tagged by ID.",
-      idFieldsHint:
-        "A source with an ID is fetched by it; the rest are searched.",
       supportedSources: SUPPORTED_SOURCES,
-      // Pinned ids, as typed: {source: token}. Sent only for checked
-      // sources, so unchecking a row keeps its text without using it.
+      // {source: SEARCH | BY_ID}, for a single comic. A source not named
+      // is searched.
+      modes: {},
+      // Issue ids, as typed: {source: token}. Sent only for a checked By ID
+      // row, so switching to Search or unchecking keeps the text unused.
       ids: {},
       idsInvalid: false,
     };
@@ -349,14 +322,6 @@ export default {
       const verb = names.length === 1 ? "has" : "have";
       return `${SOURCE_NAME_AND_LIST.format(names)} ${verb} no API key. Add one in Admin → Tagging.`;
     },
-    sourcesHint() {
-      return [
-        this.idTaggable ? this.idFieldsHint : "",
-        this.unconfiguredSourcesHint,
-      ]
-        .filter(Boolean)
-        .join(" ");
-    },
     disabledSourceReasons() {
       // Why a source's id field is disabled, and why a token naming it
       // can't be moved there.
@@ -368,7 +333,12 @@ export default {
     },
     sourcesError() {
       // Why the action button is disabled.
-      return this.searchDisabled ? ["Pick at least one source"] : [];
+      if (this.searchDisabled) return ["Pick at least one source"];
+      const empty = this.emptyIdSources;
+      if (!empty.length) return [];
+      const names = SOURCE_NAME_AND_LIST.format(empty.map(sourceLabel));
+      const them = empty.length === 1 ? "it" : "them";
+      return [`Enter an ID for ${names}, or switch ${them} to Search.`];
     },
     allSourcesDisabled() {
       return this.configuredSources.length === 0;
@@ -387,74 +357,73 @@ export default {
         (this.book?.ids?.length ?? 0) === 1
       );
     },
-    // --- pinned ids -----------------------------------------------------
-    existingOptions() {
-      // Offer the comic's own Metron / Comic Vine issue identifiers as
-      // one-click fills (``source:code``) so the operator can re-tag from a
-      // known id without retyping it.
-      const seen = new Set();
-      const options = [];
-      for (const row of this.identifiers) {
-        if (!TAGGABLE_SOURCES.has(row.source) || !row.code) {
+    // --- issue ids ------------------------------------------------------
+    storedIds() {
+      // The comic's own issue id for each source that can use one,
+      // {source: token}: the rows it fills, and starts on By ID.
+      const ids = {};
+      for (const row of this.identifiers || []) {
+        const { source, code } = row;
+        if (!TAGGABLE_SOURCES.has(source) || !code || source in ids) {
           continue;
         }
         if (row.type && !ISSUE_TYPES.has(row.type)) {
           continue;
         }
-        const value = `${row.source}:${row.code}`;
-        if (seen.has(value)) {
-          continue;
-        }
-        seen.add(value);
         // A code that reads as its source's own on its own fills the field
         // bare; anything else keeps the prefix that says whose it is.
-        const bare = tokenSource(row.code, row.source).source === row.source;
-        options.push({
-          value,
-          source: row.source,
-          fill: bare ? String(row.code) : value,
-          title: `${row.displayName || row.source} ${row.code}`,
-        });
+        const bare = tokenSource(code, source).source === source;
+        ids[source] = bare ? String(code) : `${source}:${code}`;
       }
-      return options;
+      return ids;
+    },
+    byIdSources() {
+      // The checked sources tagged by id. Only a single comic has modes.
+      if (!this.idTaggable) return [];
+      return this.activeSources.filter((s) => this.modes[s] === BY_ID);
+    },
+    emptyIdSources() {
+      return this.byIdSources.filter(
+        (source) => !String(this.ids[source] ?? "").trim(),
+      );
     },
     pinnedIds() {
-      // The checked sources' ids. The server rejects an id for a source
-      // the run doesn't include, so an unchecked row's text stays unsent.
+      // The By ID rows' ids. An unchecked or Search row's text stays unsent.
       const ids = {};
-      if (!this.idTaggable) return ids;
-      for (const source of this.activeSources) {
+      for (const source of this.byIdSources) {
         const token = String(this.ids[source] ?? "").trim();
         if (token) ids[source] = token;
       }
       return ids;
     },
-    anySelectedPinned() {
-      return this.activeSources.some((s) => s in this.pinnedIds);
+    anyById() {
+      return this.byIdSources.length > 0;
     },
-    allSelectedPinned() {
+    allById() {
       return (
         this.activeSources.length > 0 &&
-        this.activeSources.every((s) => s in this.pinnedIds)
+        this.byIdSources.length === this.activeSources.length
       );
     },
     searchControlsDisabled() {
-      // A pinned id is unambiguous: nothing to match or prompt about.
-      return this.allSelectedPinned;
+      // An issue id is unambiguous: nothing to match or prompt about.
+      return this.allById;
     },
     // --- action button --------------------------------------------------
     actionLabel() {
-      if (!this.anySelectedPinned) return "Search";
-      return this.allSelectedPinned ? "Tag by ID" : "Tag by ID & Search";
+      if (!this.anyById) return "Search";
+      return this.allById ? "Tag by ID" : "Tag by ID & Search";
     },
     searchDisabled() {
       return !this.sources.some((s) => this.enabledSources.has(s));
     },
     actionDisabled() {
-      // An id no field can take says why in its field.
+      // An empty By ID row says why in the group, an id its row can't use
+      // in its field.
       return Boolean(
         this.allSourcesDisabled ||
         this.searchDisabled ||
+        this.emptyIdSources.length ||
         (this.idTaggable && this.idsInvalid),
       );
     },
@@ -506,9 +475,9 @@ export default {
       // active source per comic (sum); first-match-wins stops at the first
       // source that answers, so bill the costliest single source. Keep this in
       // sync with estimate_seconds in codex/librarian/onlinetag/estimate.py.
-      // A pinned source is one fetch, no search.
+      // A source tagged by id is one fetch, no search.
       const perSource = this.activeSources.map((s) =>
-        s in this.pinnedIds ? 1 : callsForSource(s, this.effort),
+        this.byIdSources.includes(s) ? 1 : callsForSource(s, this.effort),
       );
       if (perSource.length === 0) return 0;
       const callsPerComic = this.mergeAllSources
@@ -555,34 +524,31 @@ export default {
     dialog(to) {
       if (to) {
         this.ids = {};
+        this.modes = {};
+        this.prefillStoredIds();
         this.initFromDefaults();
       }
     },
-    ids(to, from) {
-      // Entering an id in a row is reading as "use this source", so it
-      // checks the row's box. Only rows whose text just changed: a row the
-      // operator unchecked keeps its text and stays unchecked.
-      const entered = Object.keys(to).filter(
-        (source) =>
-          to[source] !== from?.[source] &&
-          String(to[source] ?? "").trim() &&
-          this.enabledSources.has(source) &&
-          !this.sources.includes(source),
-      );
-      if (entered.length) {
-        this.sources = [...this.sources, ...entered];
-      }
+    storedIds() {
+      // The comic's tags can arrive after the dialog opened.
+      if (this.dialog) this.prefillStoredIds();
     },
   },
   methods: {
     ...mapActions(useAdminStore, ["loadTaggingDefaults"]),
     ...mapActions(useOnlineTagStore, ["startSession"]),
-    itemFor(source) {
-      return this.sourceItems.find((item) => item.value === source);
-    },
-    addId(option) {
-      // A chip fills its source's field, which checks the row.
-      this.ids = { ...this.ids, [option.source]: option.fill };
+    prefillStoredIds() {
+      // Each stored id fills its row's empty field and puts the row on By
+      // ID. Whether the row is checked stays the admin default's call.
+      const ids = { ...this.ids };
+      const modes = { ...this.modes };
+      for (const [source, token] of Object.entries(this.storedIds)) {
+        if (String(ids[source] ?? "").trim()) continue;
+        ids[source] = token;
+        modes[source] = BY_ID;
+      }
+      this.ids = ids;
+      this.modes = modes;
     },
     async initFromDefaults() {
       await this.loadTaggingDefaults();
@@ -612,9 +578,9 @@ export default {
     },
     startedMessage(skipped) {
       let message = "Online tagging started.";
-      if (this.allSelectedPinned) {
+      if (this.allById) {
         message = "Tagging by ID started.";
-      } else if (this.anySelectedPinned) {
+      } else if (this.anyById) {
         message = "Tagging by ID & search started.";
       }
       if (skipped > 0) {
@@ -640,6 +606,9 @@ export default {
           mergeAllSources: this.mergeAllSources && this.canMerge,
           rename: this.rename,
           ids: this.pinnedIds,
+          // One comic's rows say how to use every source, so a Search row
+          // searches even where the comic has that source's id.
+          rematch: this.idTaggable,
         });
         useCommonStore().setSuccess(this.startedMessage(data?.skipped || 0));
         this.dialog = false;
@@ -659,19 +628,6 @@ export default {
   font-size: 0.85em;
   color: rgb(var(--v-theme-warning));
   padding: 8px 0 0;
-}
-
-.existingIds {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-
-.existingIdsLabel {
-  font-size: 0.85em;
-  color: rgb(var(--v-theme-text-secondary));
 }
 
 .tagInfo {
