@@ -6,6 +6,13 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.8.8
+
+### 🐛 Fixed
+
+- Clearing a comic's stories also clears its title, so the stories no longer
+  come back.
+
 ## v2.8.7
 
 ### ✨ Added
