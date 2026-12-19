@@ -67,7 +67,7 @@ const config = defineConfig(({ mode }) => {
    * Run via ``bun run analyze``; opens ``frontend/bundle-stats.html``
    * with the treemap of every chunk and which modules contribute to
    * it. Used by tasks/frontend-perf/05-bundle-and-startup.md when
-   * tuning the manualChunks split.
+   * tuning the code-splitting groups.
    */
   const IS_ANALYZE = mode === "analyze";
   /*
@@ -155,50 +155,56 @@ const config = defineConfig(({ mode }) => {
        */
       minify: IS_PROD || IS_ANALYZE,
       outDir: path.resolve("../codex/static_build"),
-      rollupOptions: {
+      rolldownOptions: {
         // No need for index.html
         input: path.resolve("./src/main.js"),
         output: {
-          manualChunks(id) {
-            /*
-             * Pin Vue + Pinia + Vue Router into a stable
-             * ``vendor-vue`` chunk. Loaded eagerly regardless
-             * (it's in the main bundle pre-split), but rarely
-             * changes between codex releases — most updates
-             * touch app code. Cached visitors save the Vue
-             * runtime download on every release thereafter.
-             *
-             * Vuetify itself is intentionally left to Vite's
-             * automatic chunking. A blanket
-             * ``node_modules/vuetify`` rule would pull every
-             * Vuetify component used anywhere into the eager
-             * bundle — including admin-only ones a typical
-             * visitor never loads. The auto-split keeps
-             * multi-route Vuetify in a shared chunk while
-             * route-specific components stay in the route's
-             * lazy chunk.
-             *
-             * @mdi/js is left to Vite's auto-split for the
-             * same reason: pre-split it lands in its own ~17 KB
-             * chunk that's already stable across releases.
-             */
-            if (
-              id.includes("/node_modules/vue/") ||
-              id.includes("/node_modules/@vue/") ||
-              id.includes("/node_modules/pinia/") ||
-              id.includes("/node_modules/vue-router/")
-            ) {
-              return "vendor-vue";
-            }
+          codeSplitting: {
+            groups: [
+              {
+                name(id) {
+                  /*
+                   * Pin Vue + Pinia + Vue Router into a stable
+                   * ``vendor-vue`` chunk. Loaded eagerly regardless
+                   * (it's in the main bundle pre-split), but rarely
+                   * changes between codex releases — most updates
+                   * touch app code. Cached visitors save the Vue
+                   * runtime download on every release thereafter.
+                   *
+                   * Vuetify itself is intentionally left to Vite's
+                   * automatic chunking. A blanket
+                   * ``node_modules/vuetify`` rule would pull every
+                   * Vuetify component used anywhere into the eager
+                   * bundle — including admin-only ones a typical
+                   * visitor never loads. The auto-split keeps
+                   * multi-route Vuetify in a shared chunk while
+                   * route-specific components stay in the route's
+                   * lazy chunk.
+                   *
+                   * @mdi/js is left to Vite's auto-split for the
+                   * same reason: pre-split it lands in its own ~17 KB
+                   * chunk that's already stable across releases.
+                   */
+                  if (
+                    id.includes("/node_modules/vue/") ||
+                    id.includes("/node_modules/@vue/") ||
+                    id.includes("/node_modules/pinia/") ||
+                    id.includes("/node_modules/vue-router/")
+                  ) {
+                    return "vendor-vue";
+                  }
+                },
+              },
+            ],
           },
         },
       },
       sourcemap: IS_DEV,
     },
-    css: {
-      devSourcemap: IS_DEV,
-    },
     define: defineObj,
+    dev: {
+      sourcemap: { css: IS_DEV },
+    },
     plugins: [
       vue(),
       vuetify({ autoImport: { labs: true } }),
