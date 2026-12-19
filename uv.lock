@@ -681,7 +681,7 @@ requires-dist = [
     { name = "asgiref", specifier = "~=3.12" },
     { name = "bidict", specifier = "~=0.23" },
     { name = "channels", specifier = "~=4.2" },
-    { name = "comicbox", extras = ["jxl", "pdf"], specifier = "~=5.10" },
+    { name = "comicbox", extras = ["jxl", "pdf"], specifier = "~=5.10.1" },
     { name = "cryptography", specifier = ">=48.0.0" },
     { name = "dateparser", specifier = "~=1.2" },
     { name = "django", specifier = "~=6.0" },
@@ -762,7 +762,7 @@ wheels = [
 
 [[package]]
 name = "comicbox"
-version = "5.10.0"
+version = "5.10.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bidict" },
@@ -796,9 +796,9 @@ dependencies = [
     { name = "xmltodict" },
     { name = "zipremove" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cc/de/68e1f0a1fbdb13b40d5098c47e384d8cbbca7018be8ebd999215de435f63/comicbox-5.10.0.tar.gz", hash = "sha256:8e57ca4f698e9ae4def2c4453e0727181ae93d2897fa81191f426c2993d2988d", size = 1868511, upload-time = "2026-12-14T06:26:59.183Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/36/00/d34dd7e8f714412bcb943c636f17cd0f09104705355be2b33aa7454948f0/comicbox-5.10.1.tar.gz", hash = "sha256:9e22a93944c9e549b42734dc01a45caffe15aa9ec933ab3d01c61fcce9ab1936", size = 1877163, upload-time = "2026-12-19T02:48:50.591Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/04/39/3513b2dfa11fb058befcbc97faa0fd6ffb8ce64356b1d10f5abb45db6f39/comicbox-5.10.0-py3-none-any.whl", hash = "sha256:cd13403e653f9602e5cfc3037a86336cfb2e5e3831de04cc6565062718686160", size = 719908, upload-time = "2026-12-14T06:26:57.758Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/6b/ba5b66c4a47b001ce6db0e1e282bae1a1e9fc4590aed174dbffe293b5f47/comicbox-5.10.1-py3-none-any.whl", hash = "sha256:6d80a33cd5af8307e68a6ce55d15db2059018b37bd826800f7c0e7c5186430cd", size = 722422, upload-time = "2026-12-19T02:48:48.424Z" },
 ]
 
 [package.optional-dependencies]

@@ -10,8 +10,11 @@ border-radius: 128px;
 
 ### 🐛 Fixed
 
-- Clearing a comic's stories also clears its title, so the stories no longer
-  come back.
+- Editing a comic's stories rewrites its title, and clearing them clears it.
+
+### 🧑‍💻 Developer
+
+- Require comicbox 5.10.1.
 
 ## v2.8.7
 
