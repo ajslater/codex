@@ -197,11 +197,6 @@ const config = defineConfig(({ mode }) => {
     },
     css: {
       devSourcemap: IS_DEV,
-      preprocessorOptions: {
-        scss: {
-          api: "modern",
-        },
-      },
     },
     define: defineObj,
     plugins: [
