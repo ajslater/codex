@@ -6,6 +6,16 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.8.8
+
+### 🐛 Fixed
+
+- Editing a comic's stories rewrites its title, and clearing them clears it.
+
+### 🧑‍💻 Developer
+
+- Require comicbox 5.10.1.
+
 ## v2.8.7
 
 ### ✨ Added

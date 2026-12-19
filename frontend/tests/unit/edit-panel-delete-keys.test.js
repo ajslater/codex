@@ -85,6 +85,54 @@ describe("EditPanel — cleared fields become deleteKeys", () => {
     expect(patch).not.toHaveProperty("characters");
   });
 
+  test("clearing the stories also deletes the title", async () => {
+    // ComicInfo has no stories tag: it holds them as its Title. A clear
+    // that left the Title behind came back as a story on the next import.
+    const wrapper = await mountPanel({
+      md: { stories: [{ pk: 1, name: "Old Story" }] },
+    });
+    wrapper.vm.clearField("stories");
+    await flushPromises();
+    const { patch, deleteKeys } = wrapper.vm.buildPatch();
+    expect(deleteKeys).toEqual(expect.arrayContaining(["stories", "title"]));
+    expect(patch).not.toHaveProperty("stories");
+    expect(patch).not.toHaveProperty("title");
+  });
+
+  test("emptying the stories also deletes the title", async () => {
+    const wrapper = await mountPanel({
+      md: { stories: [{ pk: 1, name: "Old Story" }] },
+    });
+    wrapper.vm.patch.stories = [];
+    await flushPromises();
+    const { deleteKeys } = wrapper.vm.buildPatch();
+    expect(deleteKeys).toEqual(expect.arrayContaining(["stories", "title"]));
+  });
+
+  test("editing the stories sends them alone and deletes nothing", async () => {
+    // comicbox rebuilds the title from the stories a patch states.
+    const wrapper = await mountPanel({
+      md: { stories: [{ pk: 1, name: "Old Story" }] },
+    });
+    wrapper.vm.patch.stories = ["New Story"];
+    await flushPromises();
+    const { patch, deleteKeys } = wrapper.vm.buildPatch();
+    expect(patch.stories).toEqual(["New Story"]);
+    expect(patch).not.toHaveProperty("title");
+    expect(deleteKeys).not.toContain("stories");
+    expect(deleteKeys).not.toContain("title");
+  });
+
+  test("clearing another tag array leaves the title alone", async () => {
+    const wrapper = await mountPanel({
+      md: { characters: [{ pk: 1, name: "Spindle-Man" }] },
+    });
+    wrapper.vm.clearField("characters");
+    await flushPromises();
+    const { deleteKeys } = wrapper.vm.buildPatch();
+    expect(deleteKeys).not.toContain("title");
+  });
+
   test("clearing story arcs deletes the comicbox 'arcs' key", async () => {
     const wrapper = await mountPanel({
       md: { storyArcNumbers: [{ name: "Arc", number: 1 }] },
