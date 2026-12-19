@@ -2475,9 +2475,12 @@ export default {
       // Tag arrays — only include if changed
       for (const key of TAG_KEYS) {
         if (!changed.has(key)) continue;
-        if (cleared.has(key) || this.patch[key].length === 0)
+        if (cleared.has(key) || this.patch[key].length === 0) {
           deleteKeys.push(key);
-        else cbPatch[key] = this.patch[key];
+          // ComicInfo holds the stories as its Title. Left behind, it
+          // becomes a story again on the next import.
+          if (key === "stories") deleteKeys.push("title");
+        } else cbPatch[key] = this.patch[key];
       }
 
       // Groups — only include if changed

@@ -29,6 +29,8 @@ _PERSISTENT: Final = 600
 _REQUESTS: Final = 3
 _CONCURRENT: Final = 6
 _WORKERS: Final = 2
+# Seconds to wait for a request's own worker thread to end.
+_RETIRE_TIMEOUT: Final = 5.0
 _SCOPE: Final = {
     "type": "http",
     "asgi": {"version": "3.0", "spec_version": "2.1"},
@@ -173,6 +175,25 @@ class Probe:
 _PROBE = Probe()
 
 
+def _assert_retired(thread: threading.Thread | None) -> None:
+    """
+    Assert a request's own worker thread ends with the request.
+
+    asgiref retires that thread when the request's
+    ``ThreadSensitiveContext`` exits. Through 3.13 it joined the thread
+    there. Since 3.14 it waits only for the work queued on it, then
+    shuts the executor down without waiting, so the thread ends a moment
+    after the request returns. Checking ``is_alive()`` straight away
+    raced that moment on a loaded machine, so wait for the thread.
+
+    A pooled worker is not asgiref's to retire: ``WorkerPool.stop``
+    joins it, and those tests assert it dead with no wait.
+    """
+    assert thread is not None
+    thread.join(_RETIRE_TIMEOUT)
+    assert not thread.is_alive()
+
+
 def _close_orphan(wrapper) -> None:
     """
     Close a connection nothing else can reach.
@@ -237,8 +258,7 @@ def test_django_closes_the_request_connection_itself(alias):  # noqa: ARG001
     django_app = _http_application().application
     _drive_django(django_app, "/probe/")
 
-    assert _PROBE.thread is not None
-    assert not _PROBE.thread.is_alive()
+    _assert_retired(_PROBE.thread)
     assert _PROBE.wrapper is not None
     assert _PROBE.wrapper.connection is None
 
@@ -249,8 +269,7 @@ def test_django_alone_orphans_it_when_the_body_raises(alias):  # noqa: ARG001
     with pytest.raises(OSError, match="librarian moved"):
         _drive_django(django_app, "/stream/")
 
-    assert _PROBE.thread is not None
-    assert not _PROBE.thread.is_alive()
+    _assert_retired(_PROBE.thread)
     assert _PROBE.wrapper is not None
     # Re-raised out of ASGIHandler.handle()'s TaskGroup before either
     # request_finished or response.close() runs, so nothing closed it.
@@ -263,8 +282,7 @@ def test_backstop_closes_when_the_body_raises(alias):  # noqa: ARG001
     with pytest.raises(OSError, match="librarian moved"):
         _drive_django(_http_application().unpooled, "/stream/")
 
-    assert _PROBE.thread is not None
-    assert not _PROBE.thread.is_alive()
+    _assert_retired(_PROBE.thread)
     assert _PROBE.wrapper is not None
     assert _PROBE.wrapper.connection is None
 
@@ -274,8 +292,7 @@ def test_http_application_closes_request_connections(alias):
     inner = OrmApplication(alias)
     asyncio.run(ConnectionClosingApplication(inner)(_SCOPE, _make_receive(), _send))
 
-    assert inner.thread is not None
-    assert not inner.thread.is_alive()
+    _assert_retired(inner.thread)
     assert inner.wrapper is not None
     assert inner.wrapper.connection is None
 
@@ -286,8 +303,7 @@ def test_unwrapped_application_orphans_a_persistent_connection(alias, tmp_path):
     inner = OrmApplication(alias)
     asyncio.run(inner(_SCOPE, _make_receive(), _send))
 
-    assert inner.thread is not None
-    assert not inner.thread.is_alive()
+    _assert_retired(inner.thread)
     assert inner.wrapper is not None
     assert inner.wrapper.connection is not None
     # Close it by hand: nothing else can reach it now, and leaving it
@@ -402,8 +418,7 @@ def test_disabled_pool_falls_back_to_per_request_threads(alias):
 
     asyncio.run(main())
 
-    assert inner.thread is not None
-    assert not inner.thread.is_alive()
+    _assert_retired(inner.thread)
     assert inner.wrapper is not None
     assert inner.wrapper.connection is None
 
@@ -420,8 +435,7 @@ def test_failed_self_check_disables_the_pool(alias, monkeypatch):
 
     asyncio.run(main())
 
-    assert inner.thread is not None
-    assert not inner.thread.is_alive()
+    _assert_retired(inner.thread)
     assert inner.wrapper is not None
     assert inner.wrapper.connection is None
 
