@@ -137,4 +137,8 @@ def test_release_runs_last_on_main_pushes(jobs: dict[str, Any]) -> None:
     assert release["uses"] == _CALL_RELEASE
     assert "needs.ci.outputs.release == 'true'" in release["if"]
     assert release["permissions"] == {"contents": "write"}
+    # The Discord webhook goes by name, never secrets: inherit.
+    assert release["secrets"] == {
+        "discord-webhook": "${{ secrets.DISCORD_RELEASES_WEBHOOK }}"
+    }
     assert set(_DEPLOY_JOBS) <= _ancestors(jobs, "release")

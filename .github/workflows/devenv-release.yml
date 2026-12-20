@@ -1,18 +1,28 @@
 # Managed by devenv (copy/ci). Edit it there, not in a child repo.
 #
-# Last step of a main release: tag, GitHub Release from NEWS.md, merge-back.
-# Every step is idempotent: use "Re-run failed jobs" to finish a partial run.
-# The caller decides when it runs, because only the caller knows which deploy
-# jobs must succeed first:
+# Last step of a main release: tag, GitHub Release from NEWS.md, merge-back,
+# then a Discord announcement of a final release. Every release step is
+# idempotent: use "Re-run failed jobs" to finish a partial run. The caller
+# decides when it runs, because only the caller knows which deploy jobs must
+# succeed first:
 #
 #   release:
 #     needs: [ci, pypi]
 #     if: ${{ !cancelled() && needs.ci.outputs.release == 'true' && needs.pypi.result == 'success' }}
 #     uses: ./.github/workflows/devenv-release.yml
 #     permissions: { contents: write }
+#     secrets:
+#       discord-webhook: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
 name: devenv release
 
-on: workflow_call
+on:
+  workflow_call:
+    secrets:
+      discord-webhook:
+        description: >-
+          A Discord webhook URL. A final release's NEWS.md section is posted
+          to its channel. Without it nothing is announced.
+        required: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
@@ -32,6 +42,11 @@ jobs:
       GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
       GIT_COMMITTER_NAME: github-actions[bot]
       GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+    outputs:
+      # Set only by the run that creates the GitHub Release, so a re-run
+      # never announces a release twice.
+      created: ${{ steps.publish.outputs.created }}
+      final: ${{ steps.publish.outputs.final }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -42,7 +57,39 @@ jobs:
         run: bin/release-tag.sh tag
 
       - name: GitHub Release
+        id: publish
         run: bin/release-tag.sh publish
 
       - name: Merge main into develop
         run: bin/release-tag.sh merge-back
+
+  # Its own job: the webhook never reaches the job that can write to the
+  # repository, "Re-run failed jobs" retries a failed post alone, and a failed
+  # merge-back does not swallow the announcement of a published release.
+  announce:
+    name: Announce on Discord
+    needs: release
+    if: >-
+      ${{ !cancelled() && needs.release.outputs.created == 'true'
+      && needs.release.outputs.final == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # checkout, gh release view
+    env:
+      # The secrets context is not allowed in a step if; a job env is. A
+      # repository without the secret skips cleanly.
+      DISCORD_ENABLED: ${{ secrets.discord-webhook != '' }}
+    steps:
+      - name: Checkout
+        if: env.DISCORD_ENABLED == 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Post the NEWS section
+        if: env.DISCORD_ENABLED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_SHA: ${{ github.sha }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.discord-webhook }}
+        run: bin/release-tag.sh announce

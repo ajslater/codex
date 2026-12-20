@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Tag a release, publish its GitHub Release and merge main into develop.
+# Tag a release, publish its GitHub Release, merge main into develop and
+# announce it on Discord.
 #
-# Usage: bin/release-tag.sh [--dry-run] [preflight|tag|publish|merge-back|all] [VERSION]
+# Usage: bin/release-tag.sh [--dry-run] [preflight|tag|publish|merge-back|announce|all] [VERSION]
 #
 # One engine for the CI release job, the CI Release Preflight step and a
 # local run. The default subcommand is all.
@@ -13,7 +14,10 @@
 #   publish     Create the GitHub Release, titled and described by the
 #               version's NEWS.md section. An existing release is never edited.
 #   merge-back  Merge the release commit into develop and push develop.
-#   all         preflight, tag, publish, merge-back.
+#   announce    Post the version's NEWS.md section to the Discord webhook in
+#               $DISCORD_WEBHOOK_URL, linked to its published GitHub Release.
+#               A pre-release is not announced. A dry run prints the message.
+#   all         preflight, tag, publish, merge-back. It never announces.
 #
 # The release commit is $RELEASE_SHA in CI, and $RELEASE_REMOTE/main after a
 # fetch when run locally. The version, title and notes come from
@@ -25,13 +29,16 @@
 # release commit has that version. It used to be the tag itself.
 #
 # Every step checks before it writes, so a re-run finishes a partial release
-# and is otherwise a no-op.
+# and is otherwise a no-op. announce cannot check, so it posts every time it
+# runs; publish sets the step outputs created=true and final= only in the run
+# that creates the GitHub Release, and CI announces only after that run.
 #
 # Environment:
 #   RELEASE_SHA      the release commit (CI passes github.sha)
 #   RELEASE_REMOTE   the remote to read and push (default origin)
 #   RELEASE_DRY_RUN  1 prints each remote write instead of running it,
 #                    the same as --dry-run
+#   DISCORD_WEBHOOK_URL  the webhook announce posts to; never printed
 set -euo pipefail
 
 REMOTE=${RELEASE_REMOTE:-origin}
@@ -43,9 +50,10 @@ WORKFLOWS=.github/workflows
 PUSH_ATTEMPTS=3
 BIN_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 RELEASE_INFO="$BIN_DIR/release_info.py"
+RELEASE_DISCORD="$BIN_DIR/release_discord.py"
 
 usage() {
-  echo "Usage: bin/release-tag.sh [--dry-run] [preflight|tag|publish|merge-back|all] [VERSION]"
+  echo "Usage: bin/release-tag.sh [--dry-run] [preflight|tag|publish|merge-back|announce|all] [VERSION]"
 }
 
 in_actions() {
@@ -80,6 +88,13 @@ notice() {
 summary() {
   if [ "${GITHUB_STEP_SUMMARY:-}" != "" ]; then
     echo "$*" >>"$GITHUB_STEP_SUMMARY"
+  fi
+}
+
+# A key=value step output for later jobs.
+output() {
+  if [ "${GITHUB_OUTPUT:-}" != "" ]; then
+    echo "$*" >>"$GITHUB_OUTPUT"
   fi
 }
 
@@ -118,7 +133,7 @@ while [ $# -gt 0 ]; do
     usage
     exit 0
     ;;
-  preflight | tag | publish | merge-back | all) CMD=$1 ;;
+  preflight | tag | publish | merge-back | announce | all) CMD=$1 ;;
   -*)
     usage >&2
     die "unknown option $1"
@@ -168,12 +183,14 @@ if [ "$EXPECTED" != "" ]; then
 fi
 python3 "$RELEASE_INFO" "${INFO_ARGS[@]}" >"$TMP/info"
 
+NAME=""
 VERSION=""
 TAG=""
 FINAL=""
 TITLE=""
 while IFS='=' read -r key value; do
   case "$key" in
+  name) NAME=$value ;;
   version) VERSION=$value ;;
   tag) TAG=$value ;;
   final) FINAL=$value ;;
@@ -293,9 +310,15 @@ cmd_publish() {
   else
     flags=(--latest=false)
   fi
-  if ! run gh release create "$TAG" --verify-tag --title "$TITLE" \
+  if run gh release create "$TAG" --verify-tag --title "$TITLE" \
     --notes-file "$TMP/notes.md" "${flags[@]}"; then
-    # Another run may have created it in the meantime.
+    # Only the run that created it announces it.
+    if [ "$DRY_RUN" != 1 ]; then
+      output created=true
+      output "final=$FINAL"
+    fi
+  else
+    # Another run may have created it in the meantime, and announces it.
     state=$(release_state) || die "gh release create $TAG failed"
     [ "$state" != missing ] ||
       die "gh release create $TAG failed; is the tag pushed? (bin/release-tag.sh tag)"
@@ -379,6 +402,38 @@ cmd_merge_back() {
 }
 
 ###############################################################################
+# announce
+###############################################################################
+cmd_announce() {
+  local state url
+  if [ "$FINAL" != true ]; then
+    notice "announce: $TAG is a pre-release; not announced"
+    return 0
+  fi
+  if [ "$DRY_RUN" != 1 ] && [ "${DISCORD_WEBHOOK_URL:-}" = "" ]; then
+    die "announce needs the Discord webhook in DISCORD_WEBHOOK_URL"
+  fi
+  state=$(release_state) || die "gh release view $TAG failed"
+  [ "$state" = published ] ||
+    die "GitHub Release $TAG is $state, not published; nothing to announce (bin/release-tag.sh publish)"
+  url=$(gh release view "$TAG" --json url --jq .url) ||
+    die "could not read the URL of GitHub Release $TAG"
+  python3 "$RELEASE_DISCORD" --name "$NAME" --title "$TITLE" --url "$url" \
+    --notes-file "$TMP/notes.md" >"$TMP/discord.json" ||
+    die "could not build the Discord message for $TAG"
+  if [ "$DRY_RUN" = 1 ]; then
+    cat "$TMP/discord.json"
+  fi
+  # curl reads the webhook from its config on stdin, so the URL is never an
+  # argument: run prints every argument, and ps shows them.
+  run curl --config - --fail-with-body --silent --show-error --retry 3 \
+    --header 'Content-Type: application/json' \
+    --data-binary "@$TMP/discord.json" <<<"url = \"${DISCORD_WEBHOOK_URL:-}\"" ||
+    die "Discord did not accept the announcement of $TAG"
+  summary "- Announced \`$TAG\` on Discord."
+}
+
+###############################################################################
 # Main
 ###############################################################################
 case "$CMD" in
@@ -386,6 +441,7 @@ preflight) cmd_preflight ;;
 tag) cmd_tag ;;
 publish) cmd_publish ;;
 merge-back) cmd_merge_back ;;
+announce) cmd_announce ;;
 all)
   cmd_preflight
   cmd_tag

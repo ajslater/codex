@@ -2,11 +2,12 @@
 """
 Read the facts of a release from pyproject.toml and NEWS.md.
 
-bin/release-tag.sh calls this for the version, the tag, the release title and
-the release notes, so the CI release job and a local run agree.
+bin/release-tag.sh calls this for the project name, the version, the tag, the
+release title and the release notes, so the CI release job and a local run
+agree.
 
-  info       Print version=, tag=, final= and title= lines, and write the
-             version's NEWS.md section to --notes-file.
+  info       Print name=, version=, tag=, final= and title= lines, and write
+             the version's NEWS.md section to --notes-file.
   version    Print version= and final= lines from pyproject.toml alone. The
              CI gate uses this; it never reads NEWS.md.
   is-latest  Read `git ls-remote --tags --refs` lines on stdin. Print true
@@ -33,6 +34,8 @@ if TYPE_CHECKING:
 
 # The same rules ci.yml uses to read the version and to call it final.
 VERSION_RE: Final = re.compile(r'^version = "([^"]+)"$', re.MULTILINE)
+# The first name = "..." line: [project] comes before the author tables.
+NAME_RE: Final = re.compile(r'^name = "([^"]+)"$', re.MULTILINE)
 FINAL_RE: Final = re.compile(r"\d+\.\d+\.\d+")
 # "## v2.4.0" or "## v2.4.0 - Read State & Match Review".
 HEADER_RE: Final = re.compile(r"^## v(?P<ver>\S+?)(?: - (?P<sub>.+?))?\s*$")
@@ -52,6 +55,7 @@ class ReleaseInfoError(Exception):
 class ReleaseInfo:
     """What a release is called and what its notes say."""
 
+    name: str
     version: str
     final: bool
     title: str
@@ -65,6 +69,7 @@ class ReleaseInfo:
     def fields(self) -> dict[str, str]:
         """Return the key=value facts bin/release-tag.sh reads."""
         return {
+            "name": self.name,
             "version": self.version,
             "tag": self.tag,
             "final": "true" if self.final else "false",
@@ -84,6 +89,12 @@ def read_version(pyproject: str) -> str:
         reason = 'pyproject.toml has no version = "..." line'
         raise ReleaseInfoError(reason)
     return match.group(1)
+
+
+def read_name(pyproject: str) -> str:
+    """Return the project name from pyproject.toml, or '' without one."""
+    match = NAME_RE.search(pyproject)
+    return match.group(1) if match else ""
 
 
 def section_starts(lines: Sequence[str]) -> Iterator[int]:
@@ -143,7 +154,13 @@ def build_info(pyproject: str, news: str, expected: str | None = None) -> Releas
         raise ReleaseInfoError(reason)
     title = f"v{version} - {subtitle}" if subtitle else f"v{version}"
     notes = (body or f"Pre-release v{version}") + "\n"
-    return ReleaseInfo(version=version, final=final, title=title, notes=notes)
+    return ReleaseInfo(
+        name=read_name(pyproject),
+        version=version,
+        final=final,
+        title=title,
+        notes=notes,
+    )
 
 
 def _final_tag_versions(ls_remote: Iterable[str]) -> Iterator[tuple[int, ...]]:
