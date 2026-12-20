@@ -110,8 +110,10 @@ codex's own jobs: `ci` -> `build` -> `deploy` -> `deploy-hub` -> `release`.
   the PyPI upload (through `devenv-pypi`), **`deploy-hub`** the deprecated
   Docker Hub image (final releases only), and **`release`** runs
   `devenv-release.yml` to tag, publish the GitHub Release and merge main into
-  develop. Every later `if` is `!cancelled()` plus explicit
-  `needs.X.result == 'success'`.
+  develop. Its `announce` job then posts a final release's NEWS section to the
+  Discord webhook in the `DISCORD_RELEASES_WEBHOOK` secret, which `release`
+  passes by name as `discord-webhook`. Every later `if` is `!cancelled()` plus
+  explicit `needs.X.result == 'success'`.
 - `tests/test_ci_workflow.py` guards how codex wires the blocks; devenv tests
   the blocks themselves. CI never runs actionlint, so run `make lint` on macOS
   after editing workflows.

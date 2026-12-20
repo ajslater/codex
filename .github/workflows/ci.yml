@@ -252,3 +252,5 @@ jobs:
     uses: ./.github/workflows/devenv-release.yml
     permissions:
       contents: write
+    secrets:
+      discord-webhook: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
