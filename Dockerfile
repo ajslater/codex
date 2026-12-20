@@ -8,8 +8,9 @@
 # Usage:
 #   CI:    docker build --target codex-ci -t codex-ci:ci .
 #          docker run codex-ci:ci make lint
-#   Prod:  docker build --build-arg CODEX_WHEEL=codex-X.Y.Z-py3-none-any.whl \
-#            --build-arg CODEX_VERSION=X.Y.Z .
+#   Prod:  docker build --build-arg WHEEL=codex-X.Y.Z-py3-none-any.whl \
+#            --build-arg VERSION=X.Y.Z .
+#          devenv's devenv-docker.yml passes the same two build args.
 ###############################################################################
 
 # ---- Stage 1: builder (build tools + Node for compilation) -----------------
@@ -89,17 +90,17 @@ VOLUME /app/frontend/src/choices
 
 # ---- Stage 3: wheel-installer (runtime venv) --------------------------------
 FROM builder-base AS wheel-installer
-ARG CODEX_WHEEL=unbuilt
+ARG WHEEL=unbuilt
 WORKDIR /tmp/build
 COPY pyproject.toml uv.lock ./
-COPY dist/${CODEX_WHEEL} ./
+COPY dist/${WHEEL} ./
 # Pin the runtime closure to uv.lock; install the wheel itself without deps.
 RUN uv export --frozen --no-default-groups --no-emit-project -o requirements.txt \
     && uv venv --python /usr/local/bin/python3.15 /opt/codex \
     && PYMUPDF_SETUP_PY_LIMITED_API=0 uv pip install --python /opt/codex/bin/python \
         --no-cache --compile-bytecode -r requirements.txt \
     && uv pip install --python /opt/codex/bin/python --no-cache --no-deps \
-        --compile-bytecode ./${CODEX_WHEEL}
+        --compile-bytecode ./${WHEEL}
 
 # Strip debug symbols, drop type stubs, and drop every translation but
 # English: LANGUAGE_CODE is en-us and nothing activates another language.
@@ -114,10 +115,10 @@ RUN set -eux \
 
 # ---- Stage 4: final (production image) ------------------------------------
 FROM ghcr.io/ajslater/python-debian:3.15.3-slim-trixie_0 AS final
-ARG CODEX_VERSION=dev
+ARG VERSION=dev
 LABEL org.opencontainers.image.title="Codex" \
     org.opencontainers.image.description="Codex Comic Server" \
-    org.opencontainers.image.version="${CODEX_VERSION}" \
+    org.opencontainers.image.version="${VERSION}" \
     org.opencontainers.image.authors="AJ Slater <aj@slater.net>" \
     org.opencontainers.image.url="https://codex-reader.app" \
     org.opencontainers.image.source="https://github.com/ajslater/codex" \

@@ -222,6 +222,32 @@ omit = [
   "vulture_ignorelist.py",
 ]
 
+# devenv's CI: the CI image's Dockerfile stage, the ghcr.io release and the
+# check combos. test-frontend's make prerequisite builds the choices JSON.
+# Neither django-check nor pytest needs the frontend or static files. The wheel
+# ships codex/static, so Build Dist collects it.
+[tool.devenv.ci]
+target = "codex-ci"
+docker-release = true
+
+[[tool.devenv.ci.check]]
+name = "Lint"
+make = "lint"
+
+[[tool.devenv.ci.check]]
+name = "Test Frontend"
+make = "test-frontend"
+
+[[tool.devenv.ci.check]]
+name = "Test Python"
+make = "django-check test-python"
+junit = true
+
+[[tool.devenv.ci.check]]
+name = "Build Dist"
+make = "build-choices build-frontend collectstatic build-only"
+dist = true
+
 [tool.pytest]
 minversion = "9.0"
 addopts = [

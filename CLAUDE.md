@@ -90,32 +90,37 @@ Multi-stage build with targets:
 
 ### CI (`.github/workflows/ci.yml`)
 
-`ci.yml` composes devenv's CI building blocks (the `devenv-*` workflows and
-actions, copied in by `make update-devenv`; edit them in devenv, not here) with
-codex's own jobs: `ci` -> `build` -> `deploy` -> `deploy-hub` -> `release`.
+`ci.yml` is devenv's managed copy, like the `devenv-*` workflows and actions and
+`bin/ci_config.py` and `bin/docker-release.sh` beside it: `make update-devenv`
+copies them in, so edit them in devenv, not here. Codex's settings live in
+`pyproject.toml`'s `[tool.devenv.ci]`: `target = "codex-ci"`,
+`docker-release = true` and the check matrix Lint, Test Frontend, Test Python
+and Build Dist. The jobs run `ci` -> `docker` -> `pypi` and `docker-hub` side by
+side -> `release`.
 
-- **`ci`** calls `devenv-check.yml` with `ci-target: codex-ci` and the matrix
-  Lint, Test Frontend, Test Python and Build Dist. Inside it:
-    - a gate runs the Release Preflight on main pushes and PRs into main, and on
-      a main push reuses the `python-dist` of an earlier run that passed on the
-      same git tree;
+- **`ci`** calls `devenv-check.yml`. Inside it:
+    - a gate reads `[tool.devenv.ci]`, runs the Release Preflight on main pushes
+      and PRs into main, and on a main push reuses the `python-dist` of an
+      earlier run that passed on the same git tree;
     - one image job builds `codex-ci` and pushes it by digest;
-    - a fail-fast matrix pulls that image and runs each combo's `make` targets;
+    - a fail-fast matrix pulls that image and runs each check's `make` targets;
     - **"CI / Lint, Test & Build Dist"** is the required status check on main.
 
-    `ci`'s outputs (`deploy`, `release`, `version`, `final`) are the only
-    trigger logic later jobs use.
+    `ci`'s outputs (`deploy`, `release`, `version`, `final`, `docker`) are the
+    only trigger logic later jobs use.
 
-- **`build`** makes the per-arch images, **`deploy`** the GHCR manifest and then
-  the PyPI upload (through `devenv-pypi`), **`deploy-hub`** the deprecated
-  Docker Hub image (final releases only), and **`release`** runs
+- **`docker`** (`devenv-docker.yml`) builds the `Dockerfile`'s last stage per
+  arch with the build args `VERSION` and `WHEEL` and pushes the ghcr.io
+  manifest. **`pypi`** then uploads to PyPI through `devenv-pypi`, and
+  **`docker-hub`** (`devenv-docker-hub.yml`, final releases only) mirrors the
+  image to the deprecated docker.io repository from `hub.Dockerfile`, with the
+  `DOCKER_USER` and `DOCKER_PASS` secrets. **`release`** runs
   `devenv-release.yml` to tag, publish the GitHub Release and merge main into
-  develop. Its `announce` job then posts a final release's NEWS section to the
-  Discord webhook in the `DISCORD_RELEASES_WEBHOOK` secret, which `release`
-  passes by name as `discord-webhook`. Every later `if` is `!cancelled()` plus
-  explicit `needs.X.result == 'success'`.
-- `tests/test_ci_workflow.py` guards how codex wires the blocks; devenv tests
-  the blocks themselves. CI never runs actionlint, so run `make lint` on macOS
+  develop; its `announce` job posts a final release's NEWS section to the
+  Discord webhook in the `DISCORD_RELEASES_WEBHOOK` secret.
+- devenv tests the workflows. `tests/test_ci_config.py` guards codex's side: the
+  `target` stage, `compose.yaml`'s matching target, and the `VERSION` and
+  `WHEEL` build args. CI never runs actionlint, so run `make lint` on macOS
   after editing workflows.
 
 ### Makefile Structure
