@@ -18,7 +18,8 @@ negotiable and not waivable for debugging.
 
 ## Commands
 
-Commands are from @\~/.claude/rules/devenv.md
+<!-- prettier-ignore -->
+@~/.claude/rules/devenv.md
 
 ### Local Commands
 
@@ -125,9 +126,10 @@ side -> `release`.
 
 ### Makefile Structure
 
-`/Makefile` includes fragments from `/cfg/*.mk`. These are managed by the
-sibling `cfg` boilerplate system. Key fragments: `codex.mk`, `django.mk`,
-`frontend.mk`, `python.mk`, `docker.mk`, `ci.mk`.
+`/Makefile` includes fragments from `/cfg/*.mk`. devenv ships the feature
+fragments (`common.mk`, `python.mk`, `django.mk`, `frontend.mk`, `docker.mk`,
+`ci.mk`) and `make update-devenv` overwrites them, so change those in devenv.
+`codex.mk` is codex's own and holds its project-specific targets.
 
 ### Key Libraries
 
@@ -163,9 +165,8 @@ sibling `cfg` boilerplate system. Key fragments: `codex.mk`, `django.mk`,
 
 ## Linting & Testing
 
-Uses @\~/.claude/rules/devenv.md Also use
-@\~/.claude/rules/python-quality-pass.md and
-@\~/.claude/rules/js-vue-quality-pass.md
+For a quality pass, use the `python-quality-pass` and `js-vue-quality-pass`
+skills.
 
 - **Python:** pytest with Django test runner. Results in `test-results/pytest/`.
 - **Frontend:** vitest. Results in `test-results/`.
