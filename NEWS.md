@@ -13,6 +13,8 @@ border-radius: 128px;
 - User data backups now include reader settings.
 - The reader's shortcut help no longer swaps the page keys, and the two page key
   always toggles.
+- Removing a folder with its own reader settings no longer fails or changes your
+  default reader settings.
 
 ## v2.8.8
 
