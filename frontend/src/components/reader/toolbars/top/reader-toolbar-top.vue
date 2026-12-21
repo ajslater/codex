@@ -50,6 +50,7 @@
           </v-toolbar-title>
         </template>
       </v-toolbar>
+      <BookmarkMenu v-if="!empty && currentBookPk" />
     </header>
   </v-slide-y-transition>
 </template>
@@ -62,6 +63,7 @@ import AppBanner from "@/components/banner.vue";
 import MetadataDialog from "@/components/metadata/metadata-dialog.vue";
 import OnlineTagReviewButton from "@/components/online-tag/review-button.vue";
 import ReadingListMenu from "@/components/reading-list-menu.vue";
+import BookmarkMenu from "@/components/reader/bookmarks/bookmark-menu.vue";
 import ReaderArcSelect from "@/components/reader/toolbars/top/reader-arc-select.vue";
 import { useReaderKeyUp } from "@/components/reader/use-reader-keyup";
 import SettingsDrawerButton from "@/components/settings/button.vue";
@@ -72,6 +74,7 @@ export default {
   name: "ReaderTitleToolbar",
   components: {
     AppBanner,
+    BookmarkMenu,
     MetadataDialog,
     OnlineTagReviewButton,
     ReaderArcSelect,

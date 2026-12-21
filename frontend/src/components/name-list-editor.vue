@@ -37,32 +37,41 @@
             @click="cancelRename"
           />
         </div>
+        <!-- Only a selectable list binds a click, which makes rows links. -->
         <v-list-item
           v-else
+          :active="activePks.includes(item.pk)"
           class="nameListRow"
           density="compact"
-          :title="item.name"
+          :title="itemLabel(item)"
           :subtitle="countLabel(item)"
+          v-on="selectable ? { click: () => $emit('select', item.pk) } : {}"
         >
+          <template v-if="item.lead !== undefined" #prepend>
+            <span class="nameListLead">{{ item.lead }}</span>
+          </template>
           <template #append>
-            <v-menu v-if="$slots.menu" location="bottom end">
+            <v-menu v-if="$slots.menu || optionsMenu" location="bottom end">
               <template #activator="{ props }">
                 <v-btn
                   v-bind="props"
-                  :aria-label="`Actions for ${item.name}`"
+                  :aria-label="`Actions for ${itemLabel(item)}`"
                   class="nameListMenuBtn"
                   density="compact"
                   :icon="mdiDotsVertical"
                   size="small"
                   title="Actions"
                   variant="text"
+                  @click.stop
                 />
               </template>
               <v-list class="nameListMenu" density="compact">
-                <slot name="menu" :item="item" />
-                <v-divider />
+                <template v-if="$slots.menu">
+                  <slot name="menu" :item="item" />
+                  <v-divider />
+                </template>
                 <v-list-item title="Rename" @click="startRename(item)" />
-                <v-list-item title="Delete" @click="deleteTarget = item" />
+                <v-list-item title="Delete" @click="onDelete(item)" />
               </v-list>
             </v-menu>
             <template v-else>
@@ -82,7 +91,7 @@
                 size="small"
                 :title="deleteTitle"
                 variant="text"
-                @click="deleteTarget = item"
+                @click="onDelete(item)"
               />
             </template>
           </template>
@@ -118,7 +127,12 @@ import { isImeEnter } from "@/util";
  * ``rename`` / ``delete`` events, so any named list of the user's can use it.
  * ``noun`` words the labels. A parent that fills the ``menu`` slot gets
  * one menu per row, its items above Rename and Delete, so a narrow row
- * keeps room for the name; otherwise a row has rename and delete buttons.
+ * keeps room for the name; ``options-menu`` gives that menu with only
+ * Rename and Delete. Otherwise a row has rename and delete buttons.
+ *
+ * Every other prop defaults to the reading lists drawer's behaviour. A
+ * ``selectable`` list emits ``select`` when a row is clicked; ``lead`` on an
+ * item shows before its title, ``label`` replaces its name as the title.
  */
 export default {
   name: "NameListEditor",
@@ -152,8 +166,38 @@ export default {
       type: Number,
       default: 128,
     },
+    // Rows are links that emit ``select`` with the item's pk.
+    selectable: {
+      type: Boolean,
+      default: false,
+    },
+    // The pks of the rows to highlight.
+    activePks: {
+      type: Array,
+      default: () => [],
+    },
+    // Rename and Delete in a row menu without a ``menu`` slot.
+    optionsMenu: {
+      type: Boolean,
+      default: false,
+    },
+    // A rename may clear the name.
+    allowEmpty: {
+      type: Boolean,
+      default: false,
+    },
+    // No two items may share a name.
+    uniqueNames: {
+      type: Boolean,
+      default: true,
+    },
+    // Ask before deleting an item that has no name.
+    confirmUnnamedDelete: {
+      type: Boolean,
+      default: true,
+    },
   },
-  emits: ["delete", "rename"],
+  emits: ["delete", "rename", "select"],
   data() {
     return {
       deleteTarget: null,
@@ -174,21 +218,25 @@ export default {
       return `Delete ${this.noun}`;
     },
     deleteText() {
-      const text = `Delete the ${this.noun} "${this.deleteTarget?.name ?? ""}"?`;
+      const name = this.deleteTarget ? this.itemLabel(this.deleteTarget) : "";
+      const text = `Delete the ${this.noun} "${name}"?`;
       return this.deleteHint ? `${text} ${this.deleteHint}` : text;
     },
     trimmedEditName() {
       return this.editName.trim();
     },
     isEditDuplicate() {
-      return this.items.some(
-        (item) =>
-          item.pk !== this.editingPk && item.name === this.trimmedEditName,
+      return (
+        this.uniqueNames &&
+        this.items.some(
+          (item) =>
+            item.pk !== this.editingPk && item.name === this.trimmedEditName,
+        )
       );
     },
     isEditValid() {
       return (
-        this.trimmedEditName.length > 0 &&
+        (this.allowEmpty || this.trimmedEditName.length > 0) &&
         this.trimmedEditName.length <= this.maxLength &&
         !this.isEditDuplicate
       );
@@ -200,6 +248,9 @@ export default {
     },
   },
   methods: {
+    itemLabel(item) {
+      return item.label ?? item.name;
+    },
     countLabel(item) {
       if (typeof item.count !== "number") return;
       const plural = item.count === 1 ? "" : "s";
@@ -225,6 +276,13 @@ export default {
       }
       this.cancelRename();
     },
+    onDelete(item) {
+      if (!this.confirmUnnamedDelete && !item.name) {
+        this.$emit("delete", item.pk);
+      } else {
+        this.deleteTarget = item;
+      }
+    },
     onDeleteDialog(open) {
       if (!open) this.deleteTarget = null;
     },
@@ -243,6 +301,14 @@ export default {
   padding-top: 0;
   padding-bottom: 0;
   background-color: transparent;
+}
+
+.nameListLead {
+  min-width: 2.5em;
+  padding-right: 10px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--v-theme-text-secondary));
 }
 
 .nameListEmpty {

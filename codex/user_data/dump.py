@@ -19,6 +19,10 @@ from typing import TYPE_CHECKING, Final
 from loguru import logger
 
 from codex.user_data import serializers
+from codex.user_data.dump_page_bookmarks import (
+    PAGE_BOOKMARKS_TABLE,
+    dump_page_bookmarks,
+)
 from codex.user_data.dump_reading_lists import READING_LIST_TABLES, dump_reading_lists
 from codex.user_data.dump_settings_reader import (
     SETTINGS_READER_TABLE,
@@ -40,6 +44,7 @@ _TRACKED_TABLES: Final[tuple[str, ...]] = (
     "libraries",
     "library_groups",
     "read_states",
+    PAGE_BOOKMARKS_TABLE,
     "api_keys",
     "settings_browser",
     "settings_filters",
@@ -191,6 +196,7 @@ def dump_user_data(store: SidecarStore | None = None) -> dict[str, int]:
         serializers.serialize_settings_last_route,
     )
     counts[SETTINGS_READER_TABLE] = dump_settings_reader(store)
+    counts[PAGE_BOOKMARKS_TABLE] = dump_page_bookmarks(store)
     counts.update(dump_reading_lists(store))
 
     return counts

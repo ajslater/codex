@@ -1,0 +1,164 @@
+"""
+Page bookmarks over ``/api/v4/comics/<pk>/bookmarks``.
+
+A bookmark belongs to its owner, a user or a session, and only to them. The
+list is in page order and every write answers with it. A page outside the
+comic is refused, a comic the reader cannot see is not there, and a visitor
+with no session reads an empty list without being given a session. Writes
+land on a stamped (missing) comic; the list hides it, as every read does.
+"""
+
+from typing import Final, override
+
+from django.contrib.auth.models import User
+from django.contrib.sessions.models import Session
+from django.test import Client
+from django.utils import timezone
+
+from codex.models import Bookmark
+from tests.reader_fixtures import PASSWORD, ReaderFixture
+from tests.tmp_dirs import tmp_dir
+
+_PAGE_COUNT: Final = 20
+_HTTP_OK: Final = 200
+_HTTP_BAD_REQUEST: Final = 400
+_HTTP_NOT_FOUND: Final = 404
+_JSON: Final = "application/json"
+
+
+def _data(response):
+    """Unwrap the v4 ``{data, meta, errors}`` envelope."""
+    return response.json()["data"]
+
+
+class BookmarksApiTests(ReaderFixture):
+    """The reader's list, add, rename and remove."""
+
+    TMP_DIR = tmp_dir("codex.tests.bookmarks_api")
+    COMIC_PAGE_COUNT = _PAGE_COUNT
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.client.login(username=self.user.username, password=PASSWORD)
+
+    def _url(self, page: int | None = None, pk: int | None = None) -> str:
+        pk = self.comic.pk if pk is None else pk
+        url = f"/api/v4/comics/{pk}/bookmarks"
+        return url if page is None else f"{url}/{page}"
+
+    def _put(self, page: int, name: str = "", client: Client | None = None, **kw):
+        client = client or self.client
+        return client.put(
+            self._url(page, **kw), data={"name": name}, content_type=_JSON
+        )
+
+    def test_add_lists_in_page_order(self) -> None:
+        self._put(9)
+        response = self._put(3, "Map of the city")
+        assert response.status_code == _HTTP_OK
+        expected = [{"page": 3, "name": "Map of the city"}, {"page": 9, "name": ""}]
+        assert _data(response) == expected
+        assert _data(self.client.get(self._url())) == expected
+
+    def test_rename_and_repeat(self) -> None:
+        self._put(5, "First")
+        self._put(5, "Second")
+        response = self._put(5, "Second")
+        assert _data(response) == [{"page": 5, "name": "Second"}]
+        assert Bookmark.objects.filter(user=self.user).count() == 1
+        # Renamed to nothing is a bookmark without a name, still there.
+        assert _data(self._put(5)) == [{"page": 5, "name": ""}]
+
+    def test_delete(self) -> None:
+        self._put(2)
+        self._put(4)
+        response = self.client.delete(self._url(2))
+        assert response.status_code == _HTTP_OK
+        assert _data(response) == [{"page": 4, "name": ""}]
+        # Deleting what is not there is harmless.
+        assert _data(self.client.delete(self._url(2))) == [{"page": 4, "name": ""}]
+
+    def test_page_outside_the_comic(self) -> None:
+        for page in (_PAGE_COUNT, _PAGE_COUNT + 5):
+            assert self._put(page).status_code == _HTTP_BAD_REQUEST
+            response = self.client.delete(self._url(page))
+            assert response.status_code == _HTTP_BAD_REQUEST
+        assert not Bookmark.objects.exists()
+
+    def test_name_too_long(self) -> None:
+        assert self._put(1, "x" * 65).status_code == _HTTP_BAD_REQUEST
+        assert self._put(1, "x" * 64).status_code == _HTTP_OK
+
+    def test_hidden_comic_is_not_there(self) -> None:
+        pk = self.private_comic.pk
+        assert self.client.get(self._url(pk=pk)).status_code == _HTTP_NOT_FOUND
+        assert self._put(1, pk=pk).status_code == _HTTP_NOT_FOUND
+        assert self.client.delete(self._url(1, pk=pk)).status_code == _HTTP_NOT_FOUND
+        assert self.client.get(self._url(pk=999_999)).status_code == _HTTP_NOT_FOUND
+
+    def test_never_cached(self) -> None:
+        response = self.client.get(self._url())
+        assert "no-store" in response.headers["Cache-Control"]
+
+    def test_two_users_see_only_their_own(self) -> None:
+        self._put(1, "Mine")
+        other = User.objects.create_user(username="other", password=PASSWORD)
+        other_client = Client()
+        other_client.login(username=other.username, password=PASSWORD)
+        assert _data(other_client.get(self._url())) == []
+        self._put(1, "Theirs", client=other_client)
+        self._put(7, client=other_client)
+        assert _data(self.client.get(self._url())) == [{"page": 1, "name": "Mine"}]
+        # Deleting one's own leaves the other's on the same page.
+        other_client.delete(self._url(1))
+        assert _data(self.client.get(self._url())) == [{"page": 1, "name": "Mine"}]
+
+    def test_two_sessions_see_only_their_own(self) -> None:
+        self._put(6, "User")
+        one, two = Client(), Client()
+        self._put(1, "One", client=one)
+        assert _data(two.get(self._url())) == []
+        self._put(1, "Two", client=two)
+        assert _data(one.get(self._url())) == [{"page": 1, "name": "One"}]
+        assert _data(two.get(self._url())) == [{"page": 1, "name": "Two"}]
+        assert Bookmark.objects.filter(session__isnull=False).count() == 2  # noqa: PLR2004
+
+    def test_visitor_without_a_session_reads_nothing(self) -> None:
+        # Another owner's rows have no session: a NULL session filter would
+        # match them.
+        self._put(3, "User")
+        visitor = Client()
+        sessions = Session.objects.count()
+        response = visitor.get(self._url())
+        assert response.status_code == _HTTP_OK
+        assert _data(response) == []
+        assert Session.objects.count() == sessions
+        assert "sessionid" not in response.cookies
+        # A delete without a session removes nothing and makes no session.
+        assert _data(visitor.delete(self._url(3))) == []
+        assert Session.objects.count() == sessions
+        assert Bookmark.objects.filter(user=self.user).count() == 1
+
+    def test_write_lands_on_a_stamped_comic_list_hides_it(self) -> None:
+        self._put(2)
+        self.comic.__class__.objects.filter(pk=self.comic.pk).update(
+            missing_since=timezone.now()
+        )
+        response = self._put(8, "During the outage")
+        assert response.status_code == _HTTP_OK
+        assert _data(response) == [
+            {"page": 2, "name": ""},
+            {"page": 8, "name": "During the outage"},
+        ]
+        assert self.client.get(self._url()).status_code == _HTTP_NOT_FOUND
+        assert _data(self.client.delete(self._url(2))) == [
+            {"page": 8, "name": "During the outage"}
+        ]
+
+    def test_past_a_shrunken_page_count_kept_not_listed(self) -> None:
+        self._put(1)
+        self._put(15)
+        self.comic.__class__.objects.filter(pk=self.comic.pk).update(page_count=10)
+        assert _data(self.client.get(self._url())) == [{"page": 1, "name": ""}]
+        assert Bookmark.objects.filter(page=15).exists()

@@ -68,6 +68,17 @@ CREATE TABLE IF NOT EXISTS read_states (
     PRIMARY KEY (username, comic_path)
 );
 
+-- ``Bookmark``: a page a user marked in a comic, with the name they gave it.
+-- Not ``bookmarks``: that name is the read states of a schema 8 backup.
+CREATE TABLE IF NOT EXISTS page_bookmarks (
+    username TEXT NOT NULL,
+    comic_path TEXT NOT NULL,
+    page INTEGER NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    created_at TEXT,
+    PRIMARY KEY (username, comic_path, page)
+);
+
 -- Reading lists a person made, imported or edited, keyed by the list's
 -- UUID, which survives a restore. ``username`` is empty for a global list.
 -- A list that only mirrors its story-arc tags is not stored: the tag sync

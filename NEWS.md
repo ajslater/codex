@@ -8,6 +8,10 @@ border-radius: 128px;
 
 ## v2.8.9
 
+### ✨ Added
+
+- Bookmark pages in the reader, with optional names, and jump between them.
+
 ### ♻️ Changed
 
 - Bookmarks are renamed read states. Old OPDS links and backups still work.

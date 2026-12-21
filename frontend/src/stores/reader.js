@@ -13,6 +13,7 @@ import { getFullComicName } from "@/comic-name";
 import router from "@/plugins/router";
 import { browserRouteParams } from "@/route";
 import { useBrowserStore } from "@/stores/browser";
+import { useReaderBookmarksStore } from "@/stores/reader-bookmarks";
 
 const SETTINGS_NULL_VALUES = Object.freeze(new Set(["", null, undefined]));
 
@@ -644,6 +645,7 @@ export const useReaderStore = defineStore("reader", {
         // Load all three settings layers, global included, for the comic.
         if (books.current?.pk) {
           this.loadAllSettings(+books.current.pk);
+          useReaderBookmarksStore().load(+books.current.pk);
         }
         return true;
       } catch (error) {

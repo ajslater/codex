@@ -56,6 +56,8 @@ border-radius: 128px;
 
 - Adapts to any screen with multiple **aspect ratios and reading directions**.
 - **Per-user reading progress and settings**, preserved even without an account.
+- **Page bookmarks**, named or not, shown on the page slider and reached from
+  the bookmark menu or the keyboard.
 
 ### 👥 Users & Access
 
@@ -292,9 +294,9 @@ restored until the next snapshot removes it.
 Users (with hashed passwords), API keys (hashed too, so a restored key still
 logs in, though a key revoked since the snapshot stays revoked), groups &
 permissions, group memberships, libraries and their access lists, reading
-progress, reading lists you imported or made, per-user browser and reader
-settings, admin flags, timestamps, online-tagging defaults, and the default
-settings for new sessions.
+progress, registered users' page bookmarks, reading lists you imported or made,
+per-user browser and reader settings, admin flags, timestamps, online-tagging
+defaults, and the default settings for new sessions.
 
 It deliberately does **not** mirror anything derivable from a filesystem
 re-scan: comics, publishers, series, volumes, folders, story arcs, tags,
@@ -350,9 +352,9 @@ skipped — the operation never aborts.
    `codex restore_user_data --from <that file>`, or put it in the new host's
    `backups` folder, pick it on the Restore tab and click _Restore Now_.
 
-Reading progress reattaches by comic path, reading list items by name-chain
-(e.g. publisher → imprint → series), and tag filters by tag name. As long as
-your library paths and tag names match, everything reattaches.
+Reading progress and page bookmarks reattach by comic path, reading list items
+by name-chain (e.g. publisher → imprint → series), and tag filters by tag name.
+As long as your library paths and tag names match, everything reattaches.
 
 #### Moving a library's folder
 
@@ -366,8 +368,8 @@ A library's folder can't be changed once the library exists. If the comics move:
   library.
 
 Don't delete the library and add it again. Deleting a library erases its reading
-progress for every user, and a user data backup can't restore it at the new
-folder, because reading progress reattaches by comic path.
+progress and page bookmarks for every user, and a user data backup can't restore
+them at the new folder, because they reattach by comic path.
 
 ### Private Libraries
 
@@ -1059,12 +1061,13 @@ then restrict it for normal operation.
 ### 👤 Sessions & Accounts
 
 Once your administrator has added some comic libraries, you may browse and read
-comics. Codex will remember your preferences and reading progress in the browser
-session. A new session starts with the default settings your administrator
-chose. Codex destroys anonymous sessions and their reading progress after 60
-days. To preserve these settings across browsers and after sessions expire, you
-may register an account with a username and password. You will have to contact
-your administrator to reset your password if you forget it.
+comics. Codex will remember your preferences, reading progress and page
+bookmarks in the browser session. A new session starts with the default settings
+your administrator chose. Codex destroys anonymous sessions and their reading
+progress and bookmarks after 60 days. Logging in or registering keeps them. To
+preserve these settings across browsers and after sessions expire, you may
+register an account with a username and password. You will have to contact your
+administrator to reset your password if you forget it.
 
 ### ᯤ OPDS
 

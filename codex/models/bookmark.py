@@ -36,7 +36,9 @@ class Bookmark(BaseModel):
     comic = ForeignKey(Comic, db_index=True, on_delete=CASCADE)
     page = PositiveSmallIntegerField()
     # Typed by its owner. Empty means unnamed; the reader shows "Page N".
-    name = CleaningCharField(max_length=BOOKMARK_NAME_MAX_LENGTH, blank=True, default="")
+    name = CleaningCharField(
+        max_length=BOOKMARK_NAME_MAX_LENGTH, blank=True, default=""
+    )
 
     class Meta(BaseModel.Meta):
         """Constraints."""

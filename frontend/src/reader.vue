@@ -3,6 +3,7 @@
     <div v-if="!empty">
       <div id="readerContainer">
         <ReaderTopToolbar />
+        <BookmarkRibbon />
         <BooksWindow />
         <ReaderNavToolbar />
       </div>
@@ -18,6 +19,7 @@
 import { mapActions, mapState } from "pinia";
 
 import OnlineTagPromptPopup from "@/components/online-tag/prompt-popup.vue";
+import BookmarkRibbon from "@/components/reader/bookmarks/bookmark-ribbon.vue";
 import BooksWindow from "@/components/reader/books-window.vue";
 import ReaderSettingsDrawer from "@/components/reader/drawer/reader-settings-drawer.vue";
 import ReaderEmpty from "@/components/reader/empty.vue";
@@ -26,10 +28,12 @@ import ReaderTopToolbar from "@/components/reader/toolbars/top/reader-toolbar-to
 import Unauthorized from "@/components/unauthorized.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useReaderStore } from "@/stores/reader";
+import { useReaderBookmarksStore } from "@/stores/reader-bookmarks";
 
 export default {
   name: "MainReader",
   components: {
+    BookmarkRibbon,
     BooksWindow,
     OnlineTagPromptPopup,
     ReaderEmpty,
@@ -50,6 +54,7 @@ export default {
       siteDefaults: (state) => state.defaults?.reader,
     }),
     ...mapState(useReaderStore, {
+      bookPk: (state) => state.books?.current?.pk,
       empty: (state) => state.empty,
     }),
   },
@@ -67,6 +72,10 @@ export default {
     },
     user() {
       this.loadGlobalSettings();
+      // Logging in adopts the visitor's bookmarks; logging out leaves none.
+      if (this.bookPk) {
+        this.loadBookmarks(this.bookPk);
+      }
     },
   },
   created() {
@@ -97,6 +106,7 @@ export default {
       "reset",
       "seedGlobalDefaults",
     ]),
+    ...mapActions(useReaderBookmarksStore, { loadBookmarks: "load" }),
   },
 };
 </script>
