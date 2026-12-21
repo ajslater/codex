@@ -51,10 +51,8 @@ def _index_names(table: str) -> frozenset[str]:
 
 def _columns(table: str) -> frozenset[str]:
     with connection.cursor() as cursor:
-        return frozenset(
-            column.name
-            for column in connection.introspection.get_table_description(cursor, table)
-        )
+        cursor.execute("SELECT name FROM pragma_table_info(%s)", [table])
+        return frozenset(row[0] for row in cursor.fetchall())
 
 
 class BookmarkMigrationTests(TransactionTestCase):
