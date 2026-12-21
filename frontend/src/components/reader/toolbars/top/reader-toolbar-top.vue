@@ -34,6 +34,8 @@
             ref="metadataDialog"
             :book="metadataBook"
             :toolbar="true"
+            size="small"
+            density="compact"
           />
         </v-toolbar-items>
         <v-toolbar-items>
@@ -226,23 +228,23 @@ export default {
 /*
  * Nothing in this row can shrink, so these keep the settings button on
  * screen. Measured on a phone, logged in, with a three-digit reading order:
- * Close Book 116px, reading order 94px, reading lists 20px, bookmarks 20px,
- * tags 48px and settings 28px make 326px. The Review button adds 58px with
+ * Close Book 116px, reading order 94px, reading lists, bookmarks and tags
+ * 20px each, and settings 28px make 298px. The Review button adds 58px with
  * a one-digit count, 71px with three digits and 81px with four (1,234), so
- * the row needs 384px, 397px and 407px.
+ * the row needs 356px, 369px and 379px.
  *
- * Below 408px the Review button hides; the settings drawer item still
- * offers the review. Below 327px the bookmark button hides too (the row
- * needs 306px without it); the page slider's marks still show which pages
+ * Below 380px the Review button hides; the settings drawer item still
+ * offers the review. Below 299px the bookmark button hides too (the row
+ * needs 278px without it); the page slider's marks still show which pages
  * are bookmarked.
  */
-@media (max-width: 407.98px) {
+@media (max-width: 379.98px) {
   .readerReviewButton {
     display: none;
   }
 }
 
-@media (max-width: 326.98px) {
+@media (max-width: 298.98px) {
   #readerToolbarTop :deep(.readerBookmarkButton) {
     display: none;
   }

@@ -262,6 +262,9 @@ const byName = (a, b) => a.localeCompare(b);
 // The path below the source root, or the bare file name.
 const fromSrc = (file) => file.slice(file.lastIndexOf("/src/") + 5);
 const baseName = (file) => file.slice(file.lastIndexOf("/") + 1);
+// The text of the one source file whose path ends so.
+const source = (end) =>
+  Object.entries(SOURCES).find(([file]) => file.endsWith(end))[1];
 
 function importersOf(path) {
   return Object.entries(SOURCES)
@@ -290,9 +293,7 @@ describe("Bookmark placement", () => {
   });
 
   test("the button sits in the row between reading lists and tags", () => {
-    const toolbar = Object.entries(SOURCES).find(([file]) =>
-      file.endsWith("/reader-toolbar-top.vue"),
-    )[1];
+    const toolbar = source("/reader-toolbar-top.vue");
     const template = toolbar.slice(
       0,
       toolbar.indexOf("</template>\n\n<script"),
@@ -303,5 +304,21 @@ describe("Bookmark placement", () => {
     expect(at("<MetadataDialog")).toBeGreaterThan(at("<BookmarkButton"));
     // Inside the toolbar, not hung from the header below it.
     expect(at("<BookmarkButton")).toBeLessThan(at("</v-toolbar>"));
+  });
+
+  test("the reading list, bookmark and tags buttons are one size", () => {
+    const toolbar = source("/reader-toolbar-top.vue");
+    const tags = toolbar.slice(
+      toolbar.indexOf("<MetadataDialog"),
+      toolbar.indexOf("/>", toolbar.indexOf("<MetadataDialog")),
+    );
+    for (const text of [
+      source("/reading-list-menu.vue"),
+      source("/bookmarks/bookmark-button.vue"),
+      tags,
+    ]) {
+      expect(text).toContain('size="small"');
+      expect(text).toContain('density="compact"');
+    }
   });
 });
