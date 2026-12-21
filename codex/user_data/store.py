@@ -1,15 +1,14 @@
 """
 Sidecar SQLite store.
 
-A thread-local, lazily-opened SQLite connection to ``user_data.sqlite``
-in ``CODEX_CONFIG_DIR``. Each process opens its own connection on first
-write. SQLite WAL mode handles cross-process concurrency; per-row
-writes are sub-millisecond on local disk, so signal handlers write
-in-line rather than enqueuing onto a drain thread.
+A thread-local, lazily-opened SQLite connection to one sidecar database.
+A snapshot fills an in-memory store and writes it out as a dated,
+compressed SQL dump (:func:`codex.user_data.dump.snapshot_sidecar`); a
+restore opens the backup it reads as a file. ``schema.sql`` is applied on
+open, so an older backup gains the tables and columns it lacks, empty.
 
-The store raises on I/O errors. Callers (signal handlers) wrap calls
-in ``try/except`` and log; sidecar failures never propagate into the
-main request or librarian path. See :mod:`codex.user_data.signals`.
+The store raises on I/O errors. The dump logs a row that fails and skips
+it; see :mod:`codex.user_data.dump`.
 """
 
 from __future__ import annotations
