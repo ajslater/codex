@@ -26,6 +26,7 @@ border-radius: 128px;
 - Removing a folder with its own reader settings no longer fails or changes your
   default reader settings.
 - A page request with `read_state=false` no longer records reading progress.
+- Escape closes an open reader menu without also closing the book.
 
 ## v2.8.8
 
