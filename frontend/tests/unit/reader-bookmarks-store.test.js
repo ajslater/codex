@@ -94,6 +94,27 @@ describe("reader bookmarks store", () => {
     });
   });
 
+  describe("clear", () => {
+    it("forgets the comic and its list", async () => {
+      const store = await loaded([{ page: 2, name: "Splash" }]);
+      store.clear();
+      expect(store.pk).toBeUndefined();
+      expect(store.bookmarks).toStrictEqual([]);
+    });
+
+    it("ignores a late answer for the comic it forgot", async () => {
+      const store = useReaderBookmarksStore();
+      const { promise, resolve: settle } = Promise.withResolvers();
+      READER_API.getBookmarks.mockReturnValueOnce(promise);
+      const stale = store.load(PK);
+      store.clear();
+      settle({ data: [{ page: 1, name: "old" }] });
+      await stale;
+      expect(store.pk).toBeUndefined();
+      expect(store.bookmarks).toStrictEqual([]);
+    });
+  });
+
   describe("writes", () => {
     it("adds, renames and removes, keeping each answer", async () => {
       const store = await loaded([]);
