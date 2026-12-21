@@ -40,7 +40,7 @@ make build-choices  # Generate choices JSON from Django enums
 Django app served by Granian (ASGI). Key subsystems:
 
 - **`models/`** — ORM models: Comic, Series, Publisher, Imprint, Library,
-  ReadState, ReadingList, Identifier. SQLite with WAL mode.
+  ReadState, Bookmark, ReadingList, Identifier. SQLite with WAL mode.
 - **`views/`** — DRF ViewSets organized by feature: `browser/` (comic listings),
   `reader/` (page serving), `admin/` (CRUD), `opds/` (syndication).
 - **`urls/`** — API at `/api/v4/`. Sub-routers: `/admin/`, `/auth/`, `/browse/`,
