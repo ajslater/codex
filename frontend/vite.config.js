@@ -36,15 +36,37 @@ const normalizeUrlPathPrefix = (prefix) => {
   return trimmed ? `/${trimmed}` : "";
 };
 
-let rawPathPrefix;
-try {
-  // for dev & build
-  const CODEX_CONF = toml.parse(fs.readFileSync("../config/codex.toml"));
-  rawPathPrefix = CODEX_CONF?.server?.url_path_prefix || "";
-} catch {
-  rawPathPrefix = "";
-}
-const rootPath = normalizeUrlPathPrefix(rawPathPrefix);
+/*
+ * Read the prefix the way Django does (``CONFIG_PATH`` in
+ * ``codex/settings/__init__.py``, ``_ENV_OVERRIDES`` in
+ * ``codex/settings/config.py``): ``GRANIAN_URL_PATH_PREFIX`` wins,
+ * else ``[server] url_path_prefix`` in ``$CODEX_CONFIG_DIR/codex.toml``,
+ * the config dir defaulting to ``config``. Django resolves a relative
+ * config dir against its cwd, which ``bin/dev.sh`` sets to the repo
+ * root, so this resolves it against the repo root too.
+ */
+const readUrlPathPrefix = () => {
+  const envPrefix = process.env.GRANIAN_URL_PATH_PREFIX;
+  if (envPrefix !== undefined) {
+    return envPrefix;
+  }
+  const repoRoot = path.resolve(import.meta.dirname, "..");
+  const configDir = path.resolve(
+    repoRoot,
+    process.env.CODEX_CONFIG_DIR ?? "config",
+  );
+  try {
+    const codexConf = toml.parse(
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
+      fs.readFileSync(path.join(configDir, "codex.toml"), "utf8"),
+    );
+    return codexConf?.server?.url_path_prefix || "";
+  } catch {
+    // Django copies the default config, which sets no prefix.
+    return "";
+  }
+};
+const rootPath = normalizeUrlPathPrefix(readUrlPathPrefix());
 const STATIC_DIR_NAME = "static";
 const BASE_PATH = `${rootPath}/${STATIC_DIR_NAME}/`;
 const IS_TEST_ENV = process.env.NODE_ENV === "test";

@@ -11,8 +11,6 @@
 #   - its own config dir (and so its own database), whose codex.toml has
 #       [server]
 #       port = 9811
-#     and the same url_path_prefix as this checkout's config/codex.toml,
-#     because Vite reads its base path from that file;
 #   - its own Vite port:
 #       CODEX_CONFIG_DIR=/path/to/config2 VITE_PORT=5174 bin/dev.sh
 set -euo pipefail
