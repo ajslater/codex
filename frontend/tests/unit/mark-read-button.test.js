@@ -82,12 +82,12 @@ describe("MarkReadButton — browser card kebab menu", () => {
     await wrapper.find(".codexListItem").trigger("click");
 
     expect(dialogOf(wrapper).vm.showDialog).toBe(true);
-    expect(browserStore.setBookmarkFinished).not.toHaveBeenCalled();
+    expect(browserStore.setFinished).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain("Mark Entire Publisher Read");
     expect(wrapper.text()).toContain("Youthful");
 
     await dialogOf(wrapper).vm.close("confirm");
-    expect(browserStore.setBookmarkFinished).toHaveBeenCalledWith(item, true);
+    expect(browserStore.setFinished).toHaveBeenCalledWith(item, true);
   });
 
   test("a comic card marks read immediately with no dialog", async () => {
@@ -100,7 +100,7 @@ describe("MarkReadButton — browser card kebab menu", () => {
     await wrapper.find(".codexListItem").trigger("click");
 
     expect(dialogOf(wrapper).vm.showDialog).toBe(false);
-    expect(browserStore.setBookmarkFinished).toHaveBeenCalledWith(item, true);
+    expect(browserStore.setFinished).toHaveBeenCalledWith(item, true);
   });
 
   test("a single-child collection card does not confirm", () => {

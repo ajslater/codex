@@ -8,6 +8,10 @@ border-radius: 128px;
 
 ## v2.8.9
 
+### ♻️ Changed
+
+- Bookmarks are renamed read states. Old OPDS links and backups still work.
+
 ### 🐛 Fixed
 
 - User data backups now include reader settings.

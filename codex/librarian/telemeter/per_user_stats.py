@@ -270,7 +270,7 @@ def filter_columns() -> dict[str, object]:
     Map each browser filter column to the value it holds while it is off.
 
     Read off the model, so a new filter is counted without being listed
-    here: an empty list for the multi-pick filters, "" for the bookmark
+    here: an empty list for the multi-pick filters, "" for the read state
     choice.
     """
     return {

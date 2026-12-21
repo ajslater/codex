@@ -14,7 +14,7 @@ from typing import Final, override
 
 from django.utils import timezone
 
-from codex.models import Bookmark, Comic
+from codex.models import Comic, ReadState
 from tests.opds_schema import validate_opds_progression
 from tests.test_opds_progression_acl import (
     _MID_PAGE,
@@ -88,32 +88,32 @@ class OPDS2ProgressionPutTestCase(ProgressionSeedTestCase):
         assert get.json() == put.json()
 
     def test_put_stale_modified_409_has_problem_details(self) -> None:
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
+        ReadState.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
         stale = (timezone.now() - timedelta(days=1)).isoformat()
         response = self._put_document({"progression": 0.1, "modified": stale})
         self._assert_problem(response, _HTTP_CONFLICT, _CONFLICT_TYPE, _CONFLICT_TITLE)
-        assert Bookmark.objects.get().page == _MID_PAGE
+        assert ReadState.objects.get().page == _MID_PAGE
 
     def test_put_success_returns_a_progression_document(self) -> None:
         response = self._put_document({"progression": _MID_PROGRESSION})
         data = self._assert_document(response, _MID_PROGRESSION)
-        bookmark = Bookmark.objects.get()
-        assert bookmark.page == _MID_PAGE
+        read_state = ReadState.objects.get()
+        assert read_state.page == _MID_PAGE
         assert data["title"] == f"Page {_MID_PAGE + 1}"
         get = self.client.get(self._url(self.comic)).json()
         assert data["modified"] == get["modified"]
 
     def test_put_conditional_update_returns_a_progression_document(self) -> None:
-        bookmark = Bookmark.objects.create(user=self.user, comic=self.comic, page=1)
+        read_state = ReadState.objects.create(user=self.user, comic=self.comic, page=1)
         old = timezone.now() - timedelta(days=1)
-        Bookmark.objects.filter(pk=bookmark.pk).update(updated_at=old)
+        ReadState.objects.filter(pk=read_state.pk).update(updated_at=old)
         response = self._put_document(
             {"progression": _MID_PROGRESSION, "modified": timezone.now().isoformat()}
         )
         data = self._assert_document(response, _MID_PROGRESSION)
-        bookmark.refresh_from_db()
-        assert bookmark.page == _MID_PAGE
-        assert bookmark.updated_at > old
+        read_state.refresh_from_db()
+        assert read_state.page == _MID_PAGE
+        assert read_state.updated_at > old
         get = self.client.get(self._url(self.comic)).json()
         assert data["modified"] == get["modified"]
 
@@ -126,7 +126,7 @@ class OPDS2ProgressionPutTestCase(ProgressionSeedTestCase):
             {"progression": _MID_PROGRESSION, "modified": get["modified"]}
         )
         self._assert_document(response, _MID_PROGRESSION)
-        assert Bookmark.objects.get().page == _MID_PAGE
+        assert ReadState.objects.get().page == _MID_PAGE
 
     def test_a_stamped_comic_put_still_returns_the_document(self) -> None:
         """Writes land, reads hide: the PUT answers even while the GET 404s."""

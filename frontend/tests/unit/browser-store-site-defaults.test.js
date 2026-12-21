@@ -4,7 +4,7 @@
  *   - Table columns resolve per collection: the visitor's own list, else the
  *     admin's site default, else the show-gated registry default. An
  *     anonymous visitor gets every column, Reading Lists too.
- *   - "Clear All Filters" treats the site default bookmark filter as clear.
+ *   - "Clear All Filters" treats the site default read state filter as clear.
  *   - ``tableColumns`` is replaced whole, so a reset can remove a key.
  *   - The first-paint seed applies only until the stored settings load.
  */
@@ -86,16 +86,16 @@ describe("resolveTableColumns", () => {
 describe("isFiltersClearable", () => {
   it("the factory All filter is not clearable", () => {
     const store = useBrowserStore();
-    store.settings.filters = { bookmark: "" };
+    store.settings.filters = { readState: "" };
     expect(store.isFiltersClearable).toBe(false);
   });
 
-  it("follows the site default bookmark filter", () => {
-    useAuthStore().defaults = { browser: { bookmark: "UNREAD" } };
+  it("follows the site default read state filter", () => {
+    useAuthStore().defaults = { browser: { readState: "UNREAD" } };
     const store = useBrowserStore();
-    store.settings.filters = { bookmark: "UNREAD" };
+    store.settings.filters = { readState: "UNREAD" };
     expect(store.isFiltersClearable).toBe(false);
-    store.settings.filters = { bookmark: "" };
+    store.settings.filters = { readState: "" };
     expect(store.isFiltersClearable).toBe(true);
   });
 });
@@ -126,7 +126,7 @@ describe("seedSiteDefaults", () => {
     show: { ...SHOW, imprints: true },
     orderBy: "",
     viewMode: "table",
-    bookmark: "UNREAD",
+    readState: "UNREAD",
     tableColumns: { folders: ["name"] },
   });
 
@@ -137,10 +137,10 @@ describe("seedSiteDefaults", () => {
     expect(store.settings.topCollection).toBe("folders");
     expect(store.settings.viewMode).toBe("table");
     expect(store.settings.orderBy).toBe("sort_name");
-    expect(store.settings.filters.bookmark).toBe("UNREAD");
+    expect(store.settings.filters.readState).toBe("UNREAD");
     expect(store.settings.show.imprints).toBe(true);
     // The shared initial filters object is never written in place.
-    expect(initialFilters.bookmark).toBe("");
+    expect(initialFilters.readState).toBe("");
     // Not seeded: the resolver reads the site default live.
     expect(store.settings.tableColumns).toEqual({});
   });

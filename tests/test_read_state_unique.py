@@ -1,5 +1,5 @@
 """
-One bookmark per owner per comic, now enforced by the database.
+One read state per owner per comic, now enforced by the database.
 
 ``unique_together = (user, session, comic)`` could not enforce it: both
 owner columns are nullable and SQL treats NULLs in a unique index as
@@ -24,27 +24,27 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.utils import timezone as django_timezone
 
-from codex.librarian.bookmark.update import BookmarkUpdateMixin
+from codex.librarian.clerk.read_state import ReadStateUpdateMixin
 from codex.models import (
-    Bookmark,
     Comic,
     Imprint,
     Library,
     Publisher,
+    ReadState,
     Series,
     Volume,
 )
 from tests.tmp_dirs import tmp_dir
 
-_TMP_DIR: Final = tmp_dir("codex.tests.bookmark_unique")
-_SESSION_KEY: Final = "bookmarkuniquesessionkey"
+_TMP_DIR: Final = tmp_dir("codex.tests.read_state_unique")
+_SESSION_KEY: Final = "readstateuniquesessionkey"
 _PAGE: Final = 3
 _OTHER_PAGE: Final = 9
 #: One row for each of two distinct owners.
 _TWO_OWNERS: Final = 2
 
 
-class _BookmarkTestBase(TestCase):
+class _ReadStateTestBase(TestCase):
     """One comic, one user, one session."""
 
     @override
@@ -80,41 +80,41 @@ class _BookmarkTestBase(TestCase):
         )
 
 
-class BookmarkUniqueConstraintTests(_BookmarkTestBase):
+class ReadStateUniqueConstraintTests(_ReadStateTestBase):
     """The database refuses the second row."""
 
-    def test_a_user_cannot_have_two_bookmarks_for_one_comic(self) -> None:
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=1)
+    def test_a_user_cannot_have_two_read_states_for_one_comic(self) -> None:
+        ReadState.objects.create(user=self.user, comic=self.comic, page=1)
 
         with pytest.raises(IntegrityError), transaction.atomic():
-            Bookmark.objects.create(user=self.user, comic=self.comic, page=2)
+            ReadState.objects.create(user=self.user, comic=self.comic, page=2)
 
     def test_a_session_cannot_either(self) -> None:
-        Bookmark.objects.create(session=self.session, comic=self.comic, page=1)
+        ReadState.objects.create(session=self.session, comic=self.comic, page=1)
 
         with pytest.raises(IntegrityError), transaction.atomic():
-            Bookmark.objects.create(session=self.session, comic=self.comic, page=2)
+            ReadState.objects.create(session=self.session, comic=self.comic, page=2)
 
     def test_a_user_row_and_a_session_row_coexist(self) -> None:
-        """Two different owners, two different bookmarks."""
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=1)
-        Bookmark.objects.create(session=self.session, comic=self.comic, page=2)
+        """Two different owners, two different read states."""
+        ReadState.objects.create(user=self.user, comic=self.comic, page=1)
+        ReadState.objects.create(session=self.session, comic=self.comic, page=2)
 
-        assert Bookmark.objects.filter(comic=self.comic).count() == _TWO_OWNERS
+        assert ReadState.objects.filter(comic=self.comic).count() == _TWO_OWNERS
 
     def test_two_users_coexist(self) -> None:
         other = User.objects.create_user(username="other", password="x")  # noqa: S106
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=1)
-        Bookmark.objects.create(user=other, comic=self.comic, page=2)
+        ReadState.objects.create(user=self.user, comic=self.comic, page=1)
+        ReadState.objects.create(user=other, comic=self.comic, page=2)
 
-        assert Bookmark.objects.filter(comic=self.comic).count() == _TWO_OWNERS
+        assert ReadState.objects.filter(comic=self.comic).count() == _TWO_OWNERS
 
 
-class BookmarkCreateRaceTests(_BookmarkTestBase):
+class ReadStateCreateRaceTests(_ReadStateTestBase):
     """Losing the insert race updates the winner's row."""
 
     def _create_once(self, auth_filter: dict, updates: dict) -> int:
-        return BookmarkUpdateMixin._create_bookmarks_once(  # noqa: SLF001
+        return ReadStateUpdateMixin._create_read_states_once(  # noqa: SLF001
             auth_filter, (self.comic.pk,), updates, django_timezone.now()
         )
 
@@ -126,61 +126,61 @@ class BookmarkCreateRaceTests(_BookmarkTestBase):
         the row first and then calling the create pass is that race with
         the timing removed.
         """
-        Bookmark.objects.create(
+        ReadState.objects.create(
             user=self.user, comic=self.comic, page=_OTHER_PAGE, finished=False
         )
 
         count = self._create_once({"user_id": self.user.pk}, {"page": _PAGE})
 
         assert count == 1
-        bookmark = Bookmark.objects.get(user=self.user, comic=self.comic)
-        assert bookmark.page == _PAGE
+        read_state = ReadState.objects.get(user=self.user, comic=self.comic)
+        assert read_state.page == _PAGE
 
     def test_a_lost_session_race_updates_too(self) -> None:
-        Bookmark.objects.create(
+        ReadState.objects.create(
             session=self.session, comic=self.comic, page=_OTHER_PAGE
         )
 
         count = self._create_once({"session_id": _SESSION_KEY}, {"page": _PAGE})
 
         assert count == 1
-        assert Bookmark.objects.filter(comic=self.comic).count() == 1
-        assert Bookmark.objects.get(comic=self.comic).page == _PAGE
+        assert ReadState.objects.filter(comic=self.comic).count() == 1
+        assert ReadState.objects.get(comic=self.comic).page == _PAGE
 
     def test_an_uncontended_create_still_creates(self) -> None:
         """The retry must not be the only path that works."""
         count = self._create_once({"user_id": self.user.pk}, {"page": _PAGE})
 
         assert count == 1
-        assert Bookmark.objects.get(user=self.user, comic=self.comic).page == _PAGE
+        assert ReadState.objects.get(user=self.user, comic=self.comic).page == _PAGE
 
     def test_the_public_entry_point_survives_the_race(self) -> None:
         """
-        ``update_bookmarks`` is what both writers actually call.
+        ``update_read_states`` is what both writers actually call.
 
         The row it will collide with lands *after* its own "does one
         exist" pass, which is why that pass did not find it. Blinding
         phase 1 once puts the create pass in front of a row it never
         saw, with the timing taken out.
         """
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=_OTHER_PAGE)
+        ReadState.objects.create(user=self.user, comic=self.comic, page=_OTHER_PAGE)
 
-        class _BlindOnce(BookmarkUpdateMixin):
+        class _BlindOnce(ReadStateUpdateMixin):
             blinded = False
 
             @classmethod
             @override
-            def _update_bookmarks(cls, *args, **kwargs) -> tuple[int, set[int]]:
+            def _update_read_states(cls, *args, **kwargs) -> tuple[int, set[int]]:
                 if not cls.blinded:
                     cls.blinded = True
                     return 0, set()
-                return super()._update_bookmarks(*args, **kwargs)
+                return super()._update_read_states(*args, **kwargs)
 
-        count = _BlindOnce.update_bookmarks(
+        count = _BlindOnce.update_read_states(
             {"user_id": self.user.pk}, (self.comic.pk,), {"page": _PAGE}
         )
 
         assert _BlindOnce.blinded, "phase 1 was never blinded"
         assert count == 1
-        assert Bookmark.objects.filter(comic=self.comic).count() == 1
-        assert Bookmark.objects.get(comic=self.comic).page == _PAGE
+        assert ReadState.objects.filter(comic=self.comic).count() == 1
+        assert ReadState.objects.get(comic=self.comic).page == _PAGE

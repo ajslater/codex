@@ -4,7 +4,7 @@ Deletes are confirmed against the filesystem before they cascade.
 Both scanners *infer* deletes, and every inference has failure modes that
 name a path still sitting on disk — a split watch batch, an overmatched
 directory expansion, a refused inode pair, a directory that would not
-answer. Acting on one destroys the comic's bookmarks and read progress
+answer. Acting on one destroys the comic's read states and read progress
 permanently, so the delete phase checks the disk first and leaves anything
 still there for the next scan.
 
@@ -39,12 +39,12 @@ from codex.librarian.scribe.importer.delete.existence import SECOND_LOOK_DELAY_S
 from codex.librarian.scribe.importer.importer import ComicImporter
 from codex.librarian.scribe.importer.tasks import ImportTask
 from codex.models import (
-    Bookmark,
     Comic,
     Folder,
     Imprint,
     Library,
     Publisher,
+    ReadState,
     Series,
     Volume,
 )
@@ -58,7 +58,7 @@ _GONE = str(LIBRARY_PATH / "gone.cbz")
 _EXTANT = str(LIBRARY_PATH / "still-here.cbz")
 _SUBDIR = LIBRARY_PATH / "subdir"
 _EACCES: Final = PermissionError(13, "Permission denied")
-_BOOKMARKED_COMICS: Final = 3
+_READ_COMICS: Final = 3
 
 
 class _DeleteTestBase(BaseTestImporter):
@@ -272,14 +272,14 @@ def _scandir_failing_for(target: Path, error: OSError):
 class TestDeleteFailsClosedOnUnreadable(_DeleteTestBase):
     """A path that could not be read is not a path that is gone."""
 
-    def _bookmark(self, comic: Comic) -> Bookmark:
+    def _read_state(self, comic: Comic) -> ReadState:
         user = User.objects.create_user(username=f"reader{comic.pk}", password="x")  # noqa: S106
-        return Bookmark.objects.create(user=user, comic=comic, finished=True)
+        return ReadState.objects.create(user=user, comic=comic, finished=True)
 
-    def test_unreadable_comic_keeps_its_row_and_bookmark(self) -> None:
-        """The whole point: EACCES must never cascade a bookmark away."""
+    def test_unreadable_comic_keeps_its_row_and_read_state(self) -> None:
+        """The whole point: EACCES must never cascade a read state away."""
         comic = self._create_comic(_EXTANT)
-        bookmark = self._bookmark(comic)
+        read_state = self._read_state(comic)
 
         with patch.object(
             Path, "stat", _stat_failing_for(frozenset({_EXTANT}), _EACCES)
@@ -287,14 +287,14 @@ class TestDeleteFailsClosedOnUnreadable(_DeleteTestBase):
             importer = self._delete(files_deleted=frozenset({_EXTANT}))
 
         assert Comic.objects.filter(pk=comic.pk).exists()
-        assert Bookmark.objects.filter(pk=bookmark.pk).exists()
+        assert ReadState.objects.filter(pk=read_state.pk).exists()
         assert importer.counts.comics_deleted == 0
 
     def test_unreadable_folder_keeps_its_subtree(self) -> None:
         """One unreadable directory used to take every comic under it."""
         subdir_folder = self._make_subdir_folder()
         comic = self._create_comic(str(_SUBDIR / "c.cbz"), folder=subdir_folder)
-        bookmark = self._bookmark(comic)
+        read_state = self._read_state(comic)
         targets = frozenset({str(_SUBDIR), str(_SUBDIR / "c.cbz")})
 
         with patch.object(Path, "stat", _stat_failing_for(targets, _EACCES)):
@@ -302,7 +302,7 @@ class TestDeleteFailsClosedOnUnreadable(_DeleteTestBase):
 
         assert Folder.objects.filter(pk=subdir_folder.pk).exists()
         assert Comic.objects.filter(pk=comic.pk).exists()
-        assert Bookmark.objects.filter(pk=bookmark.pk).exists()
+        assert ReadState.objects.filter(pk=read_state.pk).exists()
 
     def test_unreadable_paths_are_reported(self) -> None:
         """An EACCES storm must be visible, not silently destructive."""
@@ -428,16 +428,16 @@ class TestUnreadableSubtreeEndToEnd(_DeleteTestBase):
         importer = self._new_importer(task)
         importer.delete()
 
-    def test_bookmarks_survive_an_unreadable_publisher_directory(self) -> None:
+    def test_read_states_survive_an_unreadable_publisher_directory(self) -> None:
         """The reporter's incident, start to finish."""
         subdir_folder = self._make_subdir_folder()
         comics = [
             self._create_comic(str(_SUBDIR / f"c{index}.cbz"), folder=subdir_folder)
-            for index in range(_BOOKMARKED_COMICS)
+            for index in range(_READ_COMICS)
         ]
         user = User.objects.create_user(username="reader", password="x")  # noqa: S106
         for comic in comics:
-            Bookmark.objects.create(user=user, comic=comic, finished=True)
+            ReadState.objects.create(user=user, comic=comic, finished=True)
         pks = sorted(comic.pk for comic in comics)
 
         with patch.object(
@@ -449,8 +449,8 @@ class TestUnreadableSubtreeEndToEnd(_DeleteTestBase):
             sorted(Comic.objects.filter(pk__in=pks).values_list("pk", flat=True)) == pks
         )
         assert (
-            Bookmark.objects.filter(comic__pk__in=pks, finished=True).count()
-            == _BOOKMARKED_COMICS
+            ReadState.objects.filter(comic__pk__in=pks, finished=True).count()
+            == _READ_COMICS
         )
         assert Folder.objects.filter(pk=subdir_folder.pk).exists()
 
@@ -462,30 +462,30 @@ class TestUnreadableSubtreeEndToEnd(_DeleteTestBase):
             sorted(Comic.objects.filter(pk__in=pks).values_list("pk", flat=True)) == pks
         )
         assert (
-            Bookmark.objects.filter(comic__pk__in=pks, finished=True).count()
-            == _BOOKMARKED_COMICS
+            ReadState.objects.filter(comic__pk__in=pks, finished=True).count()
+            == _READ_COMICS
         )
 
 
 class TestSecondLookBeforeDeleting(_DeleteTestBase):
     """A path that answers on a second probe was never gone."""
 
-    def _bookmark(self, comic: Comic) -> Bookmark:
+    def _read_state(self, comic: Comic) -> ReadState:
         user = User.objects.create_user(username=f"reader{comic.pk}", password="x")  # noqa: S106
-        return Bookmark.objects.create(user=user, comic=comic, finished=True)
+        return ReadState.objects.create(user=user, comic=comic, finished=True)
 
-    def test_comic_that_comes_back_keeps_row_and_bookmark(self) -> None:
+    def test_comic_that_comes_back_keeps_row_and_read_state(self) -> None:
         """A share that lies for a moment must not cost a comic its place."""
         gone = self._create_comic(_GONE)
         Path(_GONE).unlink()
         flapping = self._create_comic(_EXTANT)
-        bookmark = self._bookmark(flapping)
+        read_state = self._read_state(flapping)
 
         with patch.object(Path, "stat", _stat_reviving(frozenset({_EXTANT}))):
             importer = self._delete(files_deleted=frozenset({_GONE, _EXTANT}))
 
         assert Comic.objects.filter(pk=flapping.pk).exists()
-        assert Bookmark.objects.filter(pk=bookmark.pk).exists()
+        assert ReadState.objects.filter(pk=read_state.pk).exists()
         # The one that really is gone still goes.
         assert not Comic.objects.filter(pk=gone.pk).exists()
         assert importer.counts.comics_deleted == 1
@@ -495,14 +495,14 @@ class TestSecondLookBeforeDeleting(_DeleteTestBase):
         """The cascade is what makes a flapping directory expensive."""
         subdir_folder = self._make_subdir_folder()
         comic = self._create_comic(str(_SUBDIR / "c.cbz"), folder=subdir_folder)
-        bookmark = self._bookmark(comic)
+        read_state = self._read_state(comic)
 
         with patch.object(Path, "stat", _stat_reviving(frozenset({str(_SUBDIR)}))):
             importer = self._delete(dirs_deleted=frozenset({str(_SUBDIR)}))
 
         assert Folder.objects.filter(pk=subdir_folder.pk).exists()
         assert Comic.objects.filter(pk=comic.pk).exists()
-        assert Bookmark.objects.filter(pk=bookmark.pk).exists()
+        assert ReadState.objects.filter(pk=read_state.pk).exists()
         assert importer.counts.folders_deleted == 0
 
     def test_nothing_gone_means_no_wait(self) -> None:

@@ -54,7 +54,7 @@ def _factory_wire() -> dict:
             "viewMode": "cover",
             "twentyFourHourTime": False,
             "alwaysShowFilename": False,
-            "bookmark": "",
+            "readState": "",
             "tableColumns": {},
         },
         "reader": {
@@ -87,8 +87,8 @@ class FactoryParityTestCase(SettingsDefaultsCase):
             assert _field_default(SettingsDefaults, f"show_{key}") == _field_default(
                 SettingsBrowserShow, key
             ), key
-        assert _field_default(SettingsDefaults, "bookmark") == _field_default(
-            SettingsBrowserFilters, "bookmark"
+        assert _field_default(SettingsDefaults, "read_state") == _field_default(
+            SettingsBrowserFilters, "read_state"
         )
         assert _field_default(SettingsDefaults, "table_columns") == {}
 
@@ -120,7 +120,7 @@ class FactoryParityTestCase(SettingsDefaultsCase):
             "view_mode": "cover",
             "twenty_four_hour_time": False,
             "always_show_filename": False,
-            "bookmark": "",
+            "read_state": "",
             "table_columns": {},
             "show": {
                 "publishers": True,
@@ -134,11 +134,11 @@ class FactoryParityTestCase(SettingsDefaultsCase):
     def test_resolver_falls_back_for_out_of_choice_values(self) -> None:
         """Vocabulary drift in a stored value never reaches a settings row."""
         SettingsDefaults.objects.filter(pk=1).update(
-            order_by="gone", bookmark="GONE", fit_to="Z", table_columns={"x": ["y"]}
+            order_by="gone", read_state="GONE", fit_to="Z", table_columns={"x": ["y"]}
         )
         browser = get_browser_defaults()
         assert browser["order_by"] == ""
-        assert browser["bookmark"] == ""
+        assert browser["read_state"] == ""
         assert browser["table_columns"] == {}
         assert get_reader_defaults()["fit_to"] == "W"
 
@@ -187,8 +187,8 @@ class PutValidationTestCase(SettingsDefaultsCase):
     def test_two_pages_with_a_vertical_direction(self) -> None:
         self._assert_rejected({"reader": {"twoPages": True, "readingDirection": "ttb"}})
 
-    def test_unknown_bookmark(self) -> None:
-        self._assert_rejected({"browser": {"bookmark": "SOMETIMES"}})
+    def test_unknown_read_state(self) -> None:
+        self._assert_rejected({"browser": {"readState": "SOMETIMES"}})
 
     def test_unknown_table_column(self) -> None:
         self._assert_rejected({"browser": {"tableColumns": {"folders": ["nope"]}}})
@@ -207,16 +207,16 @@ class PutValidationTestCase(SettingsDefaultsCase):
         self._assert_rejected({"reader": {"readingDirection": "btt"}})
 
     def test_errors_are_a_flat_field_map(self) -> None:
-        response = put(self.client, {"browser": {"bookmark": "SOMETIMES"}})
+        response = put(self.client, {"browser": {"readState": "SOMETIMES"}})
         detail = response.json()["errors"][0]["detail"]
-        assert "bookmark" in detail
+        assert "readState" in detail
 
     def test_valid_put_saves(self) -> None:
         response = put(
             self.client,
             {
                 "browser": {
-                    "bookmark": "UNREAD",
+                    "readState": "UNREAD",
                     "tableColumns": {"folders": FOLDER_COLUMNS},
                 },
                 "reader": {"fitTo": "H"},
@@ -224,7 +224,7 @@ class PutValidationTestCase(SettingsDefaultsCase):
         )
         assert response.status_code == HTTPStatus.OK, response.content
         row = SettingsDefaults.objects.get(pk=1)
-        assert row.bookmark == "UNREAD"
+        assert row.read_state == "UNREAD"
         assert row.table_columns == {"folders": FOLDER_COLUMNS}
         assert row.fit_to == "H"
         assert data_of(response)["browser"]["tableColumns"] == {
@@ -277,6 +277,6 @@ class BroadcastTestCase(SettingsDefaultsCase):
             patch(QUEUE) as queue,
             self.captureOnCommitCallbacks(execute=True),
         ):
-            response = put(self.client, {"browser": {"bookmark": "SOMETIMES"}})
+            response = put(self.client, {"browser": {"readState": "SOMETIMES"}})
         assert response.status_code == HTTPStatus.BAD_REQUEST
         queue.put.assert_not_called()

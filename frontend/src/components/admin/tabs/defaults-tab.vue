@@ -99,12 +99,12 @@
           </div>
           <div class="adminCard">
             <v-select
-              v-model="draft.browser.bookmark"
-              :items="bookmarkChoices"
-              label="Bookmark Filter"
+              v-model="draft.browser.readState"
+              :items="readStateChoices"
+              label="Read State Filter"
               density="compact"
               hide-details="auto"
-              :error-messages="fieldErrors.bookmark"
+              :error-messages="fieldErrors.readState"
             />
           </div>
           <div class="adminCard">
@@ -263,7 +263,7 @@ const BROWSER_KEYS = Object.freeze([
   "viewMode",
   "twentyFourHourTime",
   "alwaysShowFilename",
-  "bookmark",
+  "readState",
   "tableColumns",
 ]);
 const READER_KEYS = Object.freeze([
@@ -282,7 +282,7 @@ const REACH_LABELS = Object.freeze({
   viewMode: "View Mode",
   twentyFourHourTime: "24 Hour Time",
   alwaysShowFilename: "Always Show Filename",
-  bookmark: "Bookmark Filter",
+  readState: "Read State Filter",
   fitTo: "Display",
   readingDirection: "Reading Direction",
   twoPages: "Two Pages",
@@ -300,7 +300,7 @@ const AUTOMATIC_ORDER_BY = Object.freeze({
 const BOUND_ERROR_FIELDS = Object.freeze([
   "topCollection",
   "orderBy",
-  "bookmark",
+  "readState",
   "tableColumns",
 ]);
 
@@ -356,7 +356,7 @@ export default {
         ),
       ]),
       viewModeChoices: BROWSER_CHOICES.VIEW_MODE,
-      bookmarkChoices: BROWSER_CHOICES.BOOKMARK_FILTER,
+      readStateChoices: BROWSER_CHOICES.READ_STATE_FILTER,
     };
   },
   computed: {

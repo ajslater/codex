@@ -1,11 +1,11 @@
 """
-Multi-user semantics of the UNREAD bookmark filter.
+Multi-user semantics of the UNREAD read state filter.
 
-The old filter was ``Q(bookmark=None) | (mine & unfinished)``:
-``bookmark=None`` matches only comics with no bookmark from ANY user or
+The old filter was ``Q(readstate=None) | (mine & unfinished)``:
+``readstate=None`` matches only comics with no read state from ANY user or
 session, so a comic finished by someone else matched neither arm and
 silently vanished from my unread listing. The fix probes "I have no
-finished bookmark on this comic" with a correlated NOT EXISTS, scoped
+finished read state on this comic" with a correlated NOT EXISTS, scoped
 to the requesting user/session and bound to the same joined comic row
 as the other filters.
 """
@@ -21,18 +21,18 @@ from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
 
 from codex.models import (
-    Bookmark,
     Comic,
     Imprint,
     Library,
     Publisher,
+    ReadState,
     Series,
     Volume,
 )
 from codex.startup import init_admin_flags
 from tests.tmp_dirs import tmp_dir
 
-TMP_DIR = tmp_dir("codex.tests.browser_bookmark_unread")
+TMP_DIR = tmp_dir("codex.tests.browser_read_state_unread")
 _TEST_PASSWORD: Final = "test-pw-hush-S106"  # noqa: S105
 _HTTP_OK: Final = 200
 
@@ -58,8 +58,8 @@ def _exists_subqueries(sql: str) -> list[str]:
     return blocks
 
 
-class BookmarkUnreadFilterTestCase(TestCase):
-    """UNREAD must key on MY bookmarks only and bind per comic row."""
+class ReadStateUnreadFilterTestCase(TestCase):
+    """UNREAD must key on MY read states only and bind per comic row."""
 
     @override
     def setUp(self) -> None:
@@ -121,34 +121,34 @@ class BookmarkUnreadFilterTestCase(TestCase):
         return _v4(response)
 
     def _unread_comic_count(self) -> int:
-        return self._browse("comics", {"bookmark": "UNREAD"})["count"]
+        return self._browse("comics", {"read_state": "UNREAD"})["count"]
 
-    def test_foreign_finished_bookmark_does_not_hide_comic(self) -> None:
+    def test_foreign_finished_read_state_does_not_hide_comic(self) -> None:
         """A comic finished only by another user stays in MY unread list."""
         assert self._unread_comic_count() == len(self.comics)
-        Bookmark.objects.create(user=self.other, comic=self.comics[0], finished=True)
-        # Pre-fix: Q(bookmark=None) failed (a bookmark exists) and the
+        ReadState.objects.create(user=self.other, comic=self.comics[0], finished=True)
+        # Pre-fix: Q(readstate=None) failed (a read state exists) and the
         # mine-unfinished arm failed (it isn't mine) — the comic vanished.
         assert self._unread_comic_count() == len(self.comics)
 
-    def test_my_finished_bookmark_hides_comic(self) -> None:
+    def test_my_finished_read_state_hides_comic(self) -> None:
         """A comic I finished leaves my unread list (and counts as READ)."""
-        Bookmark.objects.create(user=self.me, comic=self.comics[0], finished=True)
+        ReadState.objects.create(user=self.me, comic=self.comics[0], finished=True)
         assert self._unread_comic_count() == len(self.comics) - 1
-        read = self._browse("comics", {"bookmark": "READ"})["count"]
+        read = self._browse("comics", {"read_state": "READ"})["count"]
         assert read == 1, read
 
-    def test_collection_rows_follow_my_bookmarks_only(self) -> None:
+    def test_collection_rows_follow_my_read_states_only(self) -> None:
         """A collection drops from UNREAD only when I finished all its comics."""
         pub2_comic = self.comics[2]
         # Someone else finishing Pub2's only comic must not hide Pub2 from me.
-        Bookmark.objects.create(user=self.other, comic=pub2_comic, finished=True)
-        data = self._browse("publishers", {"bookmark": "UNREAD"})
+        ReadState.objects.create(user=self.other, comic=pub2_comic, finished=True)
+        data = self._browse("publishers", {"read_state": "UNREAD"})
         names = {c["name"] for c in data["collections"]}
         assert "Pub2" in names or not data["collections"], data
         # Me finishing it must.
-        Bookmark.objects.create(user=self.me, comic=pub2_comic, finished=True)
-        data = self._browse("publishers", {"bookmark": "UNREAD"})
+        ReadState.objects.create(user=self.me, comic=pub2_comic, finished=True)
+        data = self._browse("publishers", {"read_state": "UNREAD"})
         names = {c["name"] for c in data["collections"]}
         assert "Pub2" not in names, names
 
@@ -162,45 +162,45 @@ class BookmarkUnreadFilterTestCase(TestCase):
         uncorrelated exists would wrongly keep it (one comic matches the
         year, a different one is unread).
         """
-        Bookmark.objects.create(user=self.me, comic=self.comics[0], finished=True)
-        data = self._browse("publishers", {"bookmark": "UNREAD", "year": [2020]})
+        ReadState.objects.create(user=self.me, comic=self.comics[0], finished=True)
+        data = self._browse("publishers", {"read_state": "UNREAD", "year": [2020]})
         names = {c["name"] for c in data["collections"]}
         assert "Pub1" not in names, names
         # Sanity: dropping the year filter brings Pub1 back via its 2021 comic.
-        data = self._browse("publishers", {"bookmark": "UNREAD"})
+        data = self._browse("publishers", {"read_state": "UNREAD"})
         names = {c["name"] for c in data["collections"]}
         assert "Pub1" in names, names
 
-    def test_my_unfinished_bookmark_survives_a_foreign_finished_bookmark(
+    def test_my_unfinished_read_state_survives_a_foreign_finished_read_state(
         self,
     ) -> None:
         """I'm on page 5 of C1 and another user finished it: still unread to me."""
         c1 = self.comics[0]
-        Bookmark.objects.create(user=self.me, comic=c1, page=5)
-        Bookmark.objects.create(user=self.other, comic=c1, page=10, finished=True)
+        ReadState.objects.create(user=self.me, comic=c1, page=5)
+        ReadState.objects.create(user=self.other, comic=c1, page=10, finished=True)
         assert self._unread_comic_count() == len(self.comics)
-        in_progress = self._browse("comics", {"bookmark": "IN_PROGRESS"})
+        in_progress = self._browse("comics", {"read_state": "IN_PROGRESS"})
         assert [book["ids"] for book in in_progress["books"]] == [[c1.pk]], in_progress
 
-    def test_my_page_zero_bookmark_survives_a_foreign_finished_bookmark(
+    def test_my_page_zero_read_state_survives_a_foreign_finished_read_state(
         self,
     ) -> None:
-        """An opened-but-page-0 bookmark of mine must not change the answer."""
+        """An opened-but-page-0 read state of mine must not change the answer."""
         c1 = self.comics[0]
-        Bookmark.objects.create(user=self.me, comic=c1, page=0)
-        Bookmark.objects.create(user=self.other, comic=c1, page=10, finished=True)
+        ReadState.objects.create(user=self.me, comic=c1, page=0)
+        ReadState.objects.create(user=self.other, comic=c1, page=10, finished=True)
         assert self._unread_comic_count() == len(self.comics)
 
     def test_unread_sql_has_a_single_identity_scoped_not_exists(self) -> None:
         """The finished probe carries my identity in the same subquery."""
-        Bookmark.objects.create(user=self.me, comic=self.comics[0], page=5)
+        ReadState.objects.create(user=self.me, comic=self.comics[0], page=5)
         with CaptureQueriesContext(connection) as ctx:
             self._unread_comic_count()
         blocks = [
             block
             for query in ctx.captured_queries
             for block in _exists_subqueries(query["sql"])
-            if "codex_bookmark" in block and "finished" in block
+            if "codex_readstate" in block and "finished" in block
         ]
         assert blocks, [q["sql"] for q in ctx.captured_queries]
         for block in blocks:
@@ -213,9 +213,9 @@ class BookmarkUnreadFilterTestCase(TestCase):
         Pub1's only comic unread by me is C1, which another user finished.
         """
         c1, c2 = self.comics[0], self.comics[1]
-        Bookmark.objects.create(user=self.me, comic=c1, page=5)
-        Bookmark.objects.create(user=self.other, comic=c1, page=10, finished=True)
-        Bookmark.objects.create(user=self.me, comic=c2, finished=True)
-        data = self._browse("publishers", {"bookmark": "UNREAD"})
+        ReadState.objects.create(user=self.me, comic=c1, page=5)
+        ReadState.objects.create(user=self.other, comic=c1, page=10, finished=True)
+        ReadState.objects.create(user=self.me, comic=c2, finished=True)
+        data = self._browse("publishers", {"read_state": "UNREAD"})
         pub1 = next(c for c in data["collections"] if c["name"] == "Pub1")
         assert pub1["coverPk"] == c1.pk, pub1

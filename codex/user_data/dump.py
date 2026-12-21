@@ -39,7 +39,7 @@ _TRACKED_TABLES: Final[tuple[str, ...]] = (
     "user_groups",
     "libraries",
     "library_groups",
-    "bookmarks",
+    "read_states",
     "api_keys",
     "settings_browser",
     "settings_filters",
@@ -83,11 +83,12 @@ def _clear_sidecar(store: SidecarStore) -> None:
     """Truncate every tracked table inside a single transaction."""
     with store.transaction() as conn:
         # A sidecar file first written before shelves existed still holds
-        # the retired favorites table, and one written before shelves folded
-        # into reading lists the shelves tables. Left in place their rows
-        # would never be refreshed again, and a later restore would
-        # resurrect them.
-        for retired in ("favorites", "shelves", "shelf_items"):
+        # the retired favorites table, one written before shelves folded
+        # into reading lists the shelves tables, and one written before
+        # read states the bookmarks table. Left in place their rows would
+        # never be refreshed again, and a later restore would resurrect
+        # them.
+        for retired in ("favorites", "shelves", "shelf_items", "bookmarks"):
             # Names from a static tuple, not user input.
             conn.execute(f"DROP TABLE IF EXISTS {retired}")
         for table in _TRACKED_TABLES:
@@ -114,8 +115,8 @@ def dump_user_data(store: SidecarStore | None = None) -> dict[str, int]:
         Timestamp,
     )
     from codex.models.api_key import UserApiKey
-    from codex.models.bookmark import Bookmark
     from codex.models.library import Library
+    from codex.models.read_state import ReadState
     from codex.models.settings import (
         SettingsBrowser,
         SettingsBrowserFilters,
@@ -162,10 +163,10 @@ def dump_user_data(store: SidecarStore | None = None) -> dict[str, int]:
         SettingsDefaults.objects.all(),
         serializers.serialize_settings_defaults,
     )
-    counts["bookmarks"] = _dump_queryset(
+    counts["read_states"] = _dump_queryset(
         store,
-        Bookmark.objects.filter(user__isnull=False).select_related("user", "comic"),
-        serializers.serialize_bookmark,
+        ReadState.objects.filter(user__isnull=False).select_related("user", "comic"),
+        serializers.serialize_read_state,
     )
     counts["api_keys"] = _dump_queryset(
         store,

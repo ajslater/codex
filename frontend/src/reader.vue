@@ -82,17 +82,17 @@ export default {
   },
   beforeUnmount() {
     /*
-     * Force any debounced bookmark write to fire before the
+     * Force any debounced read state write to fire before the
      * reader tears down. The user may have just nav'd away
      * from the last page they read; without this flush they'd
      * lose up to a second of position depending on where the
      * debounce window landed.
      */
-    this.flushBookmarkWrite();
+    this.flushReadStateWrite();
   },
   methods: {
     ...mapActions(useReaderStore, [
-      "flushBookmarkWrite",
+      "flushReadStateWrite",
       "loadGlobalSettings",
       "reset",
       "seedGlobalDefaults",

@@ -429,15 +429,15 @@ class BrowserOrderByIntegrationTestCase(TestCase):
         response = self.client.get(url)
         assert response.status_code == _HTTP_OK, response.content
 
-    def test_multi_column_sort_bookmark_updated_at_extra(self) -> None:
-        """``bookmark_updated_at`` works as an extra (regression smoke)."""
+    def test_multi_column_sort_last_read_at_extra(self) -> None:
+        """``last_read_at`` works as an extra (regression smoke)."""
         self._patch_settings(
             {
                 "viewMode": "table",
                 "orderBy": "year",
                 "orderReverse": False,
                 "orderExtraKeys": [
-                    {"key": "bookmark_updated_at", "reverse": True},
+                    {"key": "last_read_at", "reverse": True},
                 ],
             }
         )

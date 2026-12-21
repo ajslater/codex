@@ -235,10 +235,6 @@ function dispatchMessage(raw) {
       adminFlagsNotified();
       break;
     }
-    case MESSAGE_TYPES.BOOKMARK_CHANGED: {
-      reloadBrowser();
-      break;
-    }
     case MESSAGE_TYPES.COVERS_CHANGED: {
       useCommonStore().setTimestamp();
       forceReloadBrowser();
@@ -259,6 +255,10 @@ function dispatchMessage(raw) {
     }
     case MESSAGE_TYPES.PENDING_DELETES_CHANGED: {
       pendingDeletesNotified();
+      break;
+    }
+    case MESSAGE_TYPES.READ_STATE_CHANGED: {
+      reloadBrowser();
       break;
     }
     case MESSAGE_TYPES.READING_LISTS_CHANGED: {

@@ -52,7 +52,7 @@ _READING_LISTS: Final = "reading_lists"
 
 # Intersection cells describe what is live. A scanner-stamped comic --
 # one whose path a scan could not find and which is being kept for its
-# bookmarks -- is excluded from both the per-cell numerator and the
+# read states -- is excluded from both the per-cell numerator and the
 # ``_isect_comic_count`` denominator. Filtering one side alone inverts
 # the failure and is easy to miss: a stamped comic left in the
 # denominator blanks a cell that every live child agrees on.
@@ -185,10 +185,10 @@ _SCALAR_FIELD_PATHS: MappingProxyType[str, str] = MappingProxyType(
         "metadata_mtime": "metadata_mtime",
         "created_at": "created_at",
         "updated_at": "updated_at",
-        # ``bookmark_updated_at`` is intentionally absent: it's not a
-        # Comic field but a per-user-filtered ``Max(bookmark__updated_at)``
+        # ``last_read_at`` is intentionally absent: it's not a
+        # Comic field but a per-user-filtered ``Max(readstate__updated_at)``
         # aggregate. The annotate pipeline attaches it directly to collection
-        # rows in table view (see ``_annotate_bookmark_updated_at``); the
+        # rows in table view (see ``_annotate_last_read_at``); the
         # cell display then falls through to ``getattr`` in ``_emit_column``.
         # FK-to-name columns (Comic FK → related model.name).
         "country": "country__name",

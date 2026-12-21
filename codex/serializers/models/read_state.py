@@ -1,27 +1,27 @@
-"""Bookmark Model Serializers."""
+"""ReadState Model Serializers."""
 
-from codex.models.bookmark import Bookmark
+from codex.models.read_state import ReadState
 from codex.serializers.models.base import BaseModelSerializer
 
 
-class BookmarkSerializer(BaseModelSerializer):
-    """Serializer Bookmark."""
+class ReadStateSerializer(BaseModelSerializer):
+    """Serializer ReadState."""
 
     class Meta(BaseModelSerializer.Meta):
         """Configure the model."""
 
-        model = Bookmark
+        model = ReadState
         fields = (
             "finished",
             "page",
         )
 
 
-class BookmarkFinishedSerializer(BaseModelSerializer):
-    """The finished field of the Bookmark."""
+class ReadStateFinishedSerializer(BaseModelSerializer):
+    """The finished field of the ReadState."""
 
     class Meta(BaseModelSerializer.Meta):
         """Model spec."""
 
-        model = Bookmark
+        model = ReadState
         fields = ("finished",)

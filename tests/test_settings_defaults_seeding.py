@@ -44,7 +44,7 @@ _FACTORY_ROW = MappingProxyType(
         "always_show_filename": False,
         "table_columns": {},
         "show": (True, False, True, False),
-        "bookmark": "",
+        "read_state": "",
         "route": ("root", [], 1),
     }
 )
@@ -57,7 +57,7 @@ def _flatten(row: SettingsBrowser) -> dict:
     return {
         **{key: getattr(row, key) for key in _ROW_KEYS},
         "show": (show.publishers, show.imprints, show.series, show.volumes),
-        "bookmark": row.filters.bookmark,  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+        "read_state": row.filters.read_state,  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
         "route": (route.collection, route.pks, route.page),
     }
 
@@ -90,7 +90,7 @@ class NewSessionSeedingTestCase(SettingsDefaultsCase):
             view_mode="table",
             twenty_four_hour_time=True,
             always_show_filename=True,
-            bookmark="UNREAD",
+            read_state="UNREAD",
             table_columns={"folders": FOLDER_COLUMNS},
         )
         assert _flatten(self._anonymous_row()) == {
@@ -103,7 +103,7 @@ class NewSessionSeedingTestCase(SettingsDefaultsCase):
             # Never seeded: the SPA falls back to the site default per collection.
             "table_columns": {},
             "show": (True, True, True, False),
-            "bookmark": "UNREAD",
+            "read_state": "UNREAD",
             "route": ("folders", [], 1),
         }
 
@@ -182,7 +182,7 @@ class ResetTestCase(SettingsDefaultsCase):
         set_defaults(
             top_collection="folders",
             view_mode="table",
-            bookmark="READ",
+            read_state="READ",
             table_columns={"folders": FOLDER_COLUMNS},
         )
         client = Client()
@@ -192,7 +192,7 @@ class ResetTestCase(SettingsDefaultsCase):
                 {
                     "viewMode": "cover",
                     "tableColumns": {"comics": ["cover", "name"]},
-                    "filters": {"bookmark": "UNREAD"},
+                    "filters": {"readState": "UNREAD"},
                 }
             ),
             content_type="application/json",
@@ -200,14 +200,14 @@ class ResetTestCase(SettingsDefaultsCase):
         response = client.delete(BROWSER_SETTINGS_URL)
         assert response.status_code == HTTPStatus.OK, response.content
         data = data_of(response)
-        wire = (data["topCollection"], data["viewMode"], data["filters"]["bookmark"])
+        wire = (data["topCollection"], data["viewMode"], data["filters"]["readState"])
         assert wire == ("folders", "table", "READ")
         assert data["tableColumns"] == {}
         assert _flatten(_session_row(client)) == {
             **_FACTORY_ROW,
             "top_collection": "folders",
             "view_mode": "table",
-            "bookmark": "READ",
+            "read_state": "READ",
             # An emptied route stores the reset's no-pks as [0].
             "route": ("folders", [0], 1),
         }
@@ -238,13 +238,13 @@ class OPDSTestCase(SettingsDefaultsCase):
             show_publishers=False,
             order_by="created_at",
             view_mode="table",
-            bookmark="UNREAD",
+            read_state="UNREAD",
         )
         after = view.init_params()
         assert after == before == SettingsBaseView.get_browser_factory_params()
         assert after["top_collection"] == "publishers"
         assert after["order_by"] == ""
-        assert after["filters"]["bookmark"] == ""
+        assert after["filters"]["read_state"] == ""
 
     def test_new_opds_row_gets_the_top_collection_only(self) -> None:
         user = User.objects.create_user(username="opds", password=TEST_PASSWORD)
@@ -252,7 +252,7 @@ class OPDSTestCase(SettingsDefaultsCase):
             top_collection="series",
             order_by="created_at",
             view_mode="table",
-            bookmark="UNREAD",
+            read_state="UNREAD",
         )
         row = SettingsBaseView._create_browser_settings(  # noqa: SLF001
             user, None, ClientChoices.OPDS, {"name": ""}
@@ -260,5 +260,5 @@ class OPDSTestCase(SettingsDefaultsCase):
         assert row.top_collection == "series"
         assert row.order_by == ""
         assert row.view_mode == "cover"
-        assert row.filters.bookmark == ""  # pyright: ignore[reportAttributeAccessIssue]
+        assert row.filters.read_state == ""  # pyright: ignore[reportAttributeAccessIssue]
         assert row.last_route.collection == "root"  # pyright: ignore[reportAttributeAccessIssue]

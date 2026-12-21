@@ -7,7 +7,7 @@ from typing import Any
 
 from loguru import logger
 
-from codex.librarian.bookmark.tasks import LastRouteUpdateTask
+from codex.librarian.clerk.tasks import LastRouteUpdateTask
 from codex.librarian.mp_queue import LIBRARIAN_QUEUE
 from codex.serializers.browser.settings import (
     BrowserFilterChoicesInputSerializer,
@@ -58,7 +58,7 @@ class BrowserParamsView(BrowserSettingsBaseView):
         The synchronous save made every navigation a write transaction
         on the read path: it stalled behind the WAL writer lock during
         imports (measured 1.85s vs 12ms) and evicted cachalot's settings
-        cache for everyone. The bookmark thread debounces these per
+        cache for everyone. The clerk thread debounces these per
         settings row.
         """
         instance = self._settings_instances.get((self.MODEL, self.CLIENT))

@@ -10,6 +10,10 @@ row, and rows owned by nobody at all.
 
 Duplicates cannot be seeded once the constraints exist, so these drop
 them for the duration of each test and put them back.
+
+0067 renamed the model ``ReadState``; the rows and the merge are the same, so
+these seed ``ReadState`` rows and hand the migration a registry where its
+``Bookmark`` is ``ReadState``.
 """
 
 import importlib
@@ -26,11 +30,11 @@ from django.test import TransactionTestCase
 from django.utils import timezone as django_timezone
 
 from codex.models import (
-    Bookmark,
     Comic,
     Imprint,
     Library,
     Publisher,
+    ReadState,
     Series,
     Volume,
 )
@@ -38,6 +42,18 @@ from tests.tmp_dirs import tmp_dir
 
 _MIGRATION = importlib.import_module("codex.migrations.0054_post_v2_3_3_schema")
 dedupe_bookmarks = _MIGRATION.dedupe_bookmarks
+
+
+class _Apps0054:
+    """The app registry as 0054 saw it: its ``Bookmark`` is ``ReadState`` now."""
+
+    @staticmethod
+    def get_model(app_label: str, model_name: str):
+        """Return ``ReadState`` for 0054's ``Bookmark``, else the live model."""
+        if (app_label, model_name) == ("codex", "Bookmark"):
+            return ReadState
+        return apps.get_model(app_label, model_name)
+
 
 _TMP_DIR: Final = tmp_dir("codex.tests.bookmark_dedupe")
 _SESSION_KEY: Final = "bookmarkdedupesessionkey"
@@ -51,22 +67,22 @@ _TWO_OWNERS: Final = 2
 @contextmanager
 def _without_bookmark_constraints():
     """Drop the partial unique indexes so duplicates can be seeded."""
-    constraints = tuple(Bookmark._meta.constraints)
+    constraints = tuple(ReadState._meta.constraints)
     with connection.schema_editor(atomic=False) as editor:
         for constraint in constraints:
-            editor.remove_constraint(Bookmark, constraint)  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+            editor.remove_constraint(ReadState, constraint)  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
     try:
         yield
     finally:
         with connection.schema_editor(atomic=False) as editor:
             for constraint in constraints:
-                editor.add_constraint(Bookmark, constraint)  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+                editor.add_constraint(ReadState, constraint)  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
 
 
-def _age(bookmark: Bookmark, minutes: int) -> None:
+def _age(bookmark: ReadState, minutes: int) -> None:
     """Backdate a row past ``auto_now``, which ``.update()`` does not touch."""
     when = django_timezone.now() - timedelta(minutes=minutes)
-    Bookmark.objects.filter(pk=bookmark.pk).update(updated_at=when)
+    ReadState.objects.filter(pk=bookmark.pk).update(updated_at=when)
 
 
 class BookmarkDedupeMigrationTests(TransactionTestCase):
@@ -112,19 +128,19 @@ class BookmarkDedupeMigrationTests(TransactionTestCase):
     def test_the_newest_row_survives_with_the_groups_progress(self) -> None:
         """The survivor must not be a downgrade of what the reader had."""
         with _without_bookmark_constraints():
-            oldest = Bookmark.objects.create(
+            oldest = ReadState.objects.create(
                 user=self.user, comic=self.comic, page=_OLD_PAGE, finished=True
             )
-            middle = Bookmark.objects.create(
+            middle = ReadState.objects.create(
                 user=self.user, comic=self.comic, page=_MID_PAGE
             )
-            newest = Bookmark.objects.create(user=self.user, comic=self.comic)
+            newest = ReadState.objects.create(user=self.user, comic=self.comic)
             _age(oldest, minutes=30)
             _age(middle, minutes=15)
 
-            dedupe_bookmarks(apps, None)
+            dedupe_bookmarks(_Apps0054, None)
 
-        survivors = list(Bookmark.objects.filter(comic=self.comic))
+        survivors = list(ReadState.objects.filter(comic=self.comic))
         assert len(survivors) == 1, survivors
         assert survivors[0].pk == newest.pk
         # Finished anywhere in the group is finished: an explicit
@@ -136,55 +152,57 @@ class BookmarkDedupeMigrationTests(TransactionTestCase):
     def test_a_winner_with_a_page_keeps_it(self) -> None:
         """The newest row's own position is the reader's real position."""
         with _without_bookmark_constraints():
-            loser = Bookmark.objects.create(
+            loser = ReadState.objects.create(
                 user=self.user, comic=self.comic, page=_MID_PAGE
             )
-            Bookmark.objects.create(user=self.user, comic=self.comic, page=_WINNER_PAGE)
+            ReadState.objects.create(
+                user=self.user, comic=self.comic, page=_WINNER_PAGE
+            )
             _age(loser, minutes=30)
 
-            dedupe_bookmarks(apps, None)
+            dedupe_bookmarks(_Apps0054, None)
 
-        assert Bookmark.objects.get(comic=self.comic).page == _WINNER_PAGE
+        assert ReadState.objects.get(comic=self.comic).page == _WINNER_PAGE
 
     def test_session_duplicates_are_merged_too(self) -> None:
         with _without_bookmark_constraints():
-            older = Bookmark.objects.create(
+            older = ReadState.objects.create(
                 session=self.session, comic=self.comic, finished=True
             )
-            newer = Bookmark.objects.create(
+            newer = ReadState.objects.create(
                 session=self.session, comic=self.comic, page=_WINNER_PAGE
             )
             _age(older, minutes=30)
 
-            dedupe_bookmarks(apps, None)
+            dedupe_bookmarks(_Apps0054, None)
 
-        survivor = Bookmark.objects.get(comic=self.comic)
+        survivor = ReadState.objects.get(comic=self.comic)
         assert survivor.pk == newer.pk
         assert survivor.finished is True
 
     def test_a_user_row_and_a_session_row_are_both_kept(self) -> None:
         """Different owners are not duplicates."""
         with _without_bookmark_constraints():
-            Bookmark.objects.create(user=self.user, comic=self.comic, page=1)
-            Bookmark.objects.create(session=self.session, comic=self.comic, page=2)
+            ReadState.objects.create(user=self.user, comic=self.comic, page=1)
+            ReadState.objects.create(session=self.session, comic=self.comic, page=2)
 
-            dedupe_bookmarks(apps, None)
+            dedupe_bookmarks(_Apps0054, None)
 
-        assert Bookmark.objects.filter(comic=self.comic).count() == _TWO_OWNERS
+        assert ReadState.objects.filter(comic=self.comic).count() == _TWO_OWNERS
 
     def test_other_comics_are_not_touched(self) -> None:
         """The grouping is per comic, not per owner."""
         with _without_bookmark_constraints():
-            Bookmark.objects.create(user=self.user, comic=self.comic, page=1)
-            Bookmark.objects.create(user=self.user, comic=self.comic, page=2)
-            elsewhere = Bookmark.objects.create(
+            ReadState.objects.create(user=self.user, comic=self.comic, page=1)
+            ReadState.objects.create(user=self.user, comic=self.comic, page=2)
+            elsewhere = ReadState.objects.create(
                 user=self.user, comic=self.other_comic, page=_MID_PAGE
             )
 
-            dedupe_bookmarks(apps, None)
+            dedupe_bookmarks(_Apps0054, None)
 
-        assert Bookmark.objects.filter(pk=elsewhere.pk).exists()
-        assert Bookmark.objects.filter(comic=self.comic).count() == 1
+        assert ReadState.objects.filter(pk=elsewhere.pk).exists()
+        assert ReadState.objects.filter(comic=self.comic).count() == 1
 
     def test_rows_owned_by_nobody_are_deleted(self) -> None:
         """
@@ -194,18 +212,18 @@ class BookmarkDedupeMigrationTests(TransactionTestCase):
         table starts clean rather than carrying them forward.
         """
         with _without_bookmark_constraints():
-            orphan = Bookmark.objects.create(comic=self.comic, page=1)
-            kept = Bookmark.objects.create(user=self.user, comic=self.comic, page=2)
+            orphan = ReadState.objects.create(comic=self.comic, page=1)
+            kept = ReadState.objects.create(user=self.user, comic=self.comic, page=2)
 
-            dedupe_bookmarks(apps, None)
+            dedupe_bookmarks(_Apps0054, None)
 
-        assert not Bookmark.objects.filter(pk=orphan.pk).exists()
-        assert Bookmark.objects.filter(pk=kept.pk).exists()
+        assert not ReadState.objects.filter(pk=orphan.pk).exists()
+        assert ReadState.objects.filter(pk=kept.pk).exists()
 
     def test_a_clean_table_is_a_no_op(self) -> None:
-        kept = Bookmark.objects.create(user=self.user, comic=self.comic, page=1)
+        kept = ReadState.objects.create(user=self.user, comic=self.comic, page=1)
 
-        dedupe_bookmarks(apps, None)
+        dedupe_bookmarks(_Apps0054, None)
 
-        assert Bookmark.objects.filter(pk=kept.pk, page=1).exists()
-        assert Bookmark.objects.count() == 1
+        assert ReadState.objects.filter(pk=kept.pk, page=1).exists()
+        assert ReadState.objects.count() == 1

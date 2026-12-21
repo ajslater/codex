@@ -1,9 +1,9 @@
 """
-A queued bookmark update whose session is gone is dropped, not retried.
+A queued read state update whose session is gone is dropped, not retried.
 
 A page turn queued just before login is flushed after the login deleted
 the visitor's session: the insert fails its foreign key check at commit.
-BookmarkThread logged the traceback and kept the key, so it retried, and
+ClerkThread logged the traceback and kept the key, so it retried, and
 failed, on every flush, every three seconds, for the life of the process.
 """
 
@@ -15,17 +15,17 @@ from unittest.mock import MagicMock
 from django.test import TransactionTestCase
 from loguru import logger
 
-from codex.librarian.bookmark.bookmarkd import BookmarkThread
-from codex.librarian.bookmark.tasks import BookmarkUpdateTask
-from codex.models import Bookmark, Comic, Imprint, Library, Publisher, Series, Volume
+from codex.librarian.clerk.clerkd import ClerkThread
+from codex.librarian.clerk.tasks import ReadStateUpdateTask
+from codex.models import Comic, Imprint, Library, Publisher, ReadState, Series, Volume
 from codex.startup import init_admin_flags
 from tests.tmp_dirs import tmp_dir
 
-_TMP_DIR: Final = tmp_dir("codex.tests.bookmark_gone_session")
+_TMP_DIR: Final = tmp_dir("codex.tests.read_state_gone_session")
 _FLUSHES: Final = 3
 
 
-class BookmarkThreadGoneSessionTestCase(TransactionTestCase):
+class ReadStateThreadGoneSessionTestCase(TransactionTestCase):
     """The FK failure evicts the key."""
 
     @override
@@ -59,9 +59,9 @@ class BookmarkThreadGoneSessionTestCase(TransactionTestCase):
         shutil.rmtree(_TMP_DIR, ignore_errors=True)
 
     def test_an_update_for_a_gone_session_is_dropped(self) -> None:
-        thread = BookmarkThread(logger, MagicMock(), Lock())
+        thread = ClerkThread(logger, MagicMock(), Lock())
         thread.aggregate_items(
-            BookmarkUpdateTask(
+            ReadStateUpdateTask(
                 auth_filter={"session_id": "gone-at-login"},
                 comic_pks=(self.comic.pk,),
                 updates={"page": 3},
@@ -72,4 +72,4 @@ class BookmarkThreadGoneSessionTestCase(TransactionTestCase):
             thread.send_all_items()
 
         assert not thread.cache
-        assert not Bookmark.objects.exists()
+        assert not ReadState.objects.exists()

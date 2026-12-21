@@ -24,7 +24,7 @@ from django.db.models import Q
 from codex.choices.readinglists import SOURCE_LABELS, ReadingListSourceKind
 from codex.librarian.scribe.readinglists.documents import COMICBOX_KINDS
 from codex.librarian.scribe.readinglists.references import PK_BATCH
-from codex.models import Bookmark, Comic
+from codex.models import Comic, ReadState
 from codex.models.readinglist import ReadingList, ReadingListEntry, ReadingListSource
 from codex.views.browser.filters.field import ComicFieldFilterView
 from codex.views.browser.filters.reading_lists import filters_within_a_list
@@ -33,7 +33,7 @@ from codex.views.readinglists.access import can_edit, shown_entries_q, visible_l
 _CODEX_KINDS = {comicbox: codex for codex, comicbox in COMICBOX_KINDS.items()}
 
 
-def _bookmarks(request, comic_pks: Sequence[int]) -> dict[int, tuple[int, bool]]:
+def _read_states(request, comic_pks: Sequence[int]) -> dict[int, tuple[int, bool]]:
     """Return the viewer's ``(page, finished)`` per comic."""
     user = request.user
     if user is not None and user.is_authenticated:
@@ -45,7 +45,7 @@ def _bookmarks(request, comic_pks: Sequence[int]) -> dict[int, tuple[int, bool]]
     rows = (
         row
         for batch in batched(comic_pks, PK_BATCH)
-        for row in Bookmark.objects.filter(owner, comic_id__in=batch).values_list(
+        for row in ReadState.objects.filter(owner, comic_id__in=batch).values_list(
             "comic_id", "page", "finished"
         )
     )
@@ -85,14 +85,14 @@ def _readable(
 
 def _continue_from(
     comics: Sequence[int | None],
-    bookmarks: Mapping[int, tuple[int, bool]],
+    read_states: Mapping[int, tuple[int, bool]],
     readable: Collection[int],
 ) -> dict[str, int] | None:
     """Return the first comic in list order the viewer has not finished."""
     for comic_pk in comics:
         if comic_pk is None or comic_pk not in readable:
             continue
-        page, finished = bookmarks.get(comic_pk, (0, False))
+        page, finished = read_states.get(comic_pk, (0, False))
         if not finished:
             return {"pk": comic_pk, "page": page}
     return None
@@ -100,7 +100,7 @@ def _continue_from(
 
 def continue_blocked(
     present: Sequence[int],
-    bookmarks: Mapping[int, tuple[int, bool]],
+    read_states: Mapping[int, tuple[int, bool]],
     continued: Mapping[str, int] | None,
 ) -> str:
     """
@@ -114,7 +114,7 @@ def continue_blocked(
         return ""
     if not present:
         return "none_in_library"
-    unread = any(not bookmarks.get(pk, (0, False))[1] for pk in present)
+    unread = any(not read_states.get(pk, (0, False))[1] for pk in present)
     return "filtered" if unread else "all_read"
 
 
@@ -129,7 +129,7 @@ def continue_comic(
     comics = _shown_comics(acl, request, reading_list)
     present = [comic_pk for comic_pk in comics if comic_pk is not None]
     readable = _readable(request, present, filters)
-    return _continue_from(comics, _bookmarks(request, present), readable)
+    return _continue_from(comics, _read_states(request, present), readable)
 
 
 def _by_source(lists, ref: Mapping[str, Any]) -> ReadingList | None:
@@ -198,8 +198,10 @@ def list_details(
     """
     comics = _shown_comics(acl, request, reading_list)
     present = [comic_pk for comic_pk in comics if comic_pk is not None]
-    bookmarks = _bookmarks(request, present)
-    continued = _continue_from(comics, bookmarks, _readable(request, present, filters))
+    read_states = _read_states(request, present)
+    continued = _continue_from(
+        comics, read_states, _readable(request, present, filters)
+    )
     extra = reading_list.extra or {}
     return {
         "pk": reading_list.pk,
@@ -215,11 +217,11 @@ def list_details(
         "total": len(comics),
         "in_library": len(present),
         "missing": len(comics) - len(present),
-        "read": sum(1 for pk in present if bookmarks.get(pk, (0, False))[1]),
+        "read": sum(1 for pk in present if read_states.get(pk, (0, False))[1]),
         "previous": _neighbour(request.user, extra.get(PREVIOUS_KEY)),
         "next": _neighbour(request.user, extra.get(NEXT_KEY)),
         "continue": continued,
-        "continue_blocked": continue_blocked(present, bookmarks, continued),
+        "continue_blocked": continue_blocked(present, read_states, continued),
         "editable": can_edit(request.user, reading_list),
         "personal": reading_list.user_id is not None,  # pyright: ignore[reportAttributeAccessIssue]
     }

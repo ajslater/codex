@@ -188,14 +188,14 @@ def _build_flows(
 
     - Reader endpoint (``c/<pk>``) cold + warm.
     - Settings GET (single + multi-scope).
-    - Page binary (first / middle / no-bookmark variants).
+    - Page binary (first / middle / no-read-state variants).
 
     Page-binary flows hit the comic file on disk via Comicbox; the
     archive-open cost dominates wall time on those rows. The first
-    / middle / no-bookmark split is intended to surface (a) the
+    / middle / no-read-state split is intended to surface (a) the
     archive-open cost, (b) any per-page-index variance, and (c) the
-    cost of the bookmark-update task enqueue (suppressed via
-    ``?bookmark=0``).
+    cost of the read-state update task enqueue (suppressed via
+    ``?read_state=0``).
     """
     middle_page = max(1, high_page_count // 2)
     return [
@@ -242,7 +242,7 @@ def _build_flows(
             "description": (
                 "Page binary GET for page 0 of the high-page-count comic. "
                 "Exercises the Comicbox archive open + first-page extraction "
-                "+ bookmark-update task enqueue (sub-plan 03 #1)."
+                "+ read-state update task enqueue (sub-plan 03 #1)."
             ),
             "kind": "url",
             "url": f"/api/v4/comics/{high_page_pk}/pages/0",
@@ -258,15 +258,15 @@ def _build_flows(
             "url": f"/api/v4/comics/{high_page_pk}/pages/{middle_page}",
         },
         {
-            "name": "page_no_bookmark",
+            "name": "page_no_read_state",
             "description": (
-                "Page binary GET with ``?bookmark=0`` — same archive open "
+                "Page binary GET with ``?read_state=0`` — same archive open "
                 "as page_first but skips the librarian-queue enqueue. The "
                 "wall-time delta vs. page_first reflects task-queue "
                 "overhead (sub-plan 03 #3)."
             ),
             "kind": "url",
-            "url": f"/api/v4/comics/{high_page_pk}/pages/0?bookmark=0",
+            "url": f"/api/v4/comics/{high_page_pk}/pages/0?read_state=0",
         },
     ]
 

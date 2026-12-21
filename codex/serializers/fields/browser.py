@@ -12,8 +12,10 @@ from rest_framework.fields import CharField
 from rest_framework.serializers import ListField
 
 from codex.choices.browser import (
-    BROWSER_BOOKMARK_FILTER_CHOICES,
+    BROWSER_LEGACY_ORDER_BY_KEYS,
     BROWSER_MATCH_ALL_WIRE_NAMES,
+    BROWSER_ORDER_BY_CHOICES,
+    BROWSER_READ_STATE_FILTER_CHOICES,
     BROWSER_READING_LIST_KIND_CHOICES,
     DUMMY_NULL_NAME,
 )
@@ -27,10 +29,23 @@ _MATCH_ALL_API_NAMES: Final = {
 }
 
 
-class BookmarkFilterField(CodexChoiceField):
-    """Bookmark Choice Field."""
+class ReadStateFilterField(CodexChoiceField):
+    """Read state filter choice field."""
 
-    class_choices = tuple(BROWSER_BOOKMARK_FILTER_CHOICES.keys())
+    class_choices = tuple(BROWSER_READ_STATE_FILTER_CHOICES.keys())
+
+
+class OrderByField(CodexChoiceField):
+    """A sort key, accepting the names older clients send."""
+
+    class_choices = tuple(BROWSER_ORDER_BY_CHOICES.keys())
+
+    @override
+    def to_internal_value(self, data) -> str:
+        """Upgrade an old sort key name."""
+        if isinstance(data, str):
+            data = BROWSER_LEGACY_ORDER_BY_KEYS.get(data, data)
+        return super().to_internal_value(data)
 
 
 class ReadingListKindFilterField(CodexChoiceField):

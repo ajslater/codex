@@ -168,17 +168,12 @@ export const getCollectionDownloadURL = (
   return `${V4_BASE}browse/${_segment(collection, pks)}/download/${encoded}?${queryString}`;
 };
 
-export const updateCollectionBookmarks = (
-  { collection, ids },
-  settings,
-  updates,
-) => {
+export const updateReadState = ({ collection, ids }, settings, updates) => {
   const params = serializeParams(settings);
   const queryString = new URLSearchParams(params).toString();
-  const body = updates.fitTo === null ? { ...updates, fitTo: "" } : updates;
   return HTTP.patch(
-    `/browse/${_segment(collection, ids)}/bookmark?${queryString}`,
-    body,
+    `/browse/${_segment(collection, ids)}/read-state?${queryString}`,
+    updates,
   );
 };
 

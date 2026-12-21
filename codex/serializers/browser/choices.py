@@ -19,9 +19,9 @@ from codex.serializers.fields import (
     VuetifyIntegerField,
 )
 from codex.serializers.fields.browser import (
-    BookmarkFilterField,
     MatchAllFilterField,
     ReadingListKindFilterField,
+    ReadStateFilterField,
 )
 from codex.serializers.fields.vuetify import (
     VuetifyFileTypeChoiceField,
@@ -68,7 +68,7 @@ class BrowserFilterChoicesSerializer(Serializer):
 class BrowserSettingsFilterSerializer(Serializer):
     """Filter values for settings."""
 
-    bookmark = BookmarkFilterField(required=False, read_only=True)
+    read_state = ReadStateFilterField(required=False, read_only=True)
     reading_list_kind = VuetifyReadOnlyListField(child=ReadingListKindFilterField)
     match_all = VuetifyReadOnlyListField(child=MatchAllFilterField)
     # Dynamic filters
@@ -171,7 +171,7 @@ _CHOICES_NAME_SERIALIZER_MAP = MappingProxyType(
     {
         "age_rating_metron": BrowserChoicesAgeRatingMetronPkSerializer,
         "age_rating_tagged": BrowserChoicesAgeRatingPkSerializer,
-        "bookmark": BrowserChoicesCharPkSerializer,
+        "read_state": BrowserChoicesCharPkSerializer,
         "country": CountrySerializer,
         "community_rating": BrowserChoicesDecimalPkSerializer,
         "file_type": BrowserChoicesCharPkSerializer,

@@ -95,14 +95,14 @@ const readerRoute = (page) => ({
 
 describe("getReaderRoute", () => {
   it.each(["ltr", "rtl", "ttb", "btt"])(
-    "opens an unbookmarked %s comic at page 0",
+    "opens an unread %s comic at page 0",
     (readingDirection) => {
       const item = { ids: [7], page: 0, pageCount: 20, readingDirection };
       expect(getReaderRoute(item, false)).toStrictEqual(readerRoute(0));
     },
   );
 
-  it("opens at the bookmarked page", () => {
+  it("opens at the read page", () => {
     const item = { ids: [7], page: "12", pageCount: 20 };
     expect(getReaderRoute(item, false)).toStrictEqual(readerRoute(12));
   });

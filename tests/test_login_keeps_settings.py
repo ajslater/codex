@@ -1,5 +1,5 @@
 """
-Logging in keeps a visitor's settings and bookmarks.
+Logging in keeps a visitor's settings and read states.
 
 ``login()`` cycles the session key. The codex session store re-points the
 old key's rows to the new key and the ``user_logged_in`` receiver adopts
@@ -26,11 +26,11 @@ from django.utils import timezone
 from codex.choices.admin import AdminFlagChoices
 from codex.models import (
     AdminFlag,
-    Bookmark,
     Comic,
     Imprint,
     Library,
     Publisher,
+    ReadState,
     Series,
     Volume,
 )
@@ -272,48 +272,48 @@ class ReaderSettingsLoginTests(_LoginTestCase):
         ]
 
 
-class BookmarkLoginTests(_LoginTestCase):
-    """Anonymous bookmarks are adopted at login."""
+class ReadStateLoginTests(_LoginTestCase):
+    """Anonymous read states are adopted at login."""
 
     def _anonymous_session_key(self) -> str:
         # Any anonymous API call creates the session row.
         self._set_order_by()
         return self._session_key()
 
-    def test_bookmark_is_adopted(self) -> None:
+    def test_read_state_is_adopted(self) -> None:
         comic = _make_comic()
         key = self._anonymous_session_key()
-        bookmark = Bookmark.objects.create(session_id=key, comic=comic, page=3)
+        read_state = ReadState.objects.create(session_id=key, comic=comic, page=3)
         user = self._make_user()
 
         self._login()
 
-        bookmark.refresh_from_db()
-        assert bookmark.user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
-        assert bookmark.session_id is None  # pyright: ignore[reportAttributeAccessIssue]
-        assert bookmark.page == 3  # noqa: PLR2004
+        read_state.refresh_from_db()
+        assert read_state.user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
+        assert read_state.session_id is None  # pyright: ignore[reportAttributeAccessIssue]
+        assert read_state.page == 3  # noqa: PLR2004
 
-    def test_users_bookmark_wins_on_conflict(self) -> None:
+    def test_users_read_state_wins_on_conflict(self) -> None:
         comic = _make_comic()
         other = _make_comic("other")
         key = self._anonymous_session_key()
         user = self._make_user()
-        user_bookmark = Bookmark.objects.create(user=user, comic=comic, page=9)
-        Bookmark.objects.create(session_id=key, comic=comic, page=1)
-        adopted = Bookmark.objects.create(session_id=key, comic=other, page=2)
+        user_read_state = ReadState.objects.create(user=user, comic=comic, page=9)
+        ReadState.objects.create(session_id=key, comic=comic, page=1)
+        adopted = ReadState.objects.create(session_id=key, comic=other, page=2)
 
         self._login()
 
-        assert set(Bookmark.objects.values_list("pk", flat=True)) == {
-            user_bookmark.pk,
+        assert set(ReadState.objects.values_list("pk", flat=True)) == {
+            user_read_state.pk,
             adopted.pk,
         }
-        user_bookmark.refresh_from_db()
-        assert user_bookmark.page == 9  # noqa: PLR2004
+        user_read_state.refresh_from_db()
+        assert user_read_state.page == 9  # noqa: PLR2004
         adopted.refresh_from_db()
         assert adopted.user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
 
-    def test_adopted_bookmarks_keep_their_timestamps(self) -> None:
+    def test_adopted_read_states_keep_their_timestamps(self) -> None:
         """
         Adoption is not reading: "Last Read" order survives the login.
 
@@ -325,28 +325,28 @@ class BookmarkLoginTests(_LoginTestCase):
         key = self._anonymous_session_key()
         old = timezone.now() - timedelta(days=30)
         for n, comic in enumerate(comics):
-            bookmark = Bookmark.objects.create(session_id=key, comic=comic, page=n)
-            Bookmark.objects.filter(pk=bookmark.pk).update(
+            read_state = ReadState.objects.create(session_id=key, comic=comic, page=n)
+            ReadState.objects.filter(pk=read_state.pk).update(
                 updated_at=old + timedelta(hours=n)
             )
-        before = dict(Bookmark.objects.values_list("comic_id", "updated_at"))
+        before = dict(ReadState.objects.values_list("comic_id", "updated_at"))
         user = self._make_user()
 
         self._login()
 
         after = dict(
-            Bookmark.objects.filter(user=user).values_list("comic_id", "updated_at")
+            ReadState.objects.filter(user=user).values_list("comic_id", "updated_at")
         )
         assert after == before
 
     def test_adoption_is_set_based(self) -> None:
-        """A visitor with many bookmarks costs a constant number of writes."""
+        """A visitor with many read states costs a constant number of writes."""
         comics = [_make_comic(f"m{n}") for n in range(20)]
         key = self._anonymous_session_key()
         user = self._make_user()
-        Bookmark.objects.create(user=user, comic=comics[0], page=7)
-        Bookmark.objects.bulk_create(
-            Bookmark(session_id=key, comic=comic, page=1) for comic in comics
+        ReadState.objects.create(user=user, comic=comics[0], page=7)
+        ReadState.objects.bulk_create(
+            ReadState(session_id=key, comic=comic, page=1) for comic in comics
         )
 
         with CaptureQueriesContext(connection) as ctx:
@@ -357,24 +357,24 @@ class BookmarkLoginTests(_LoginTestCase):
         adoption_writes = [
             q["sql"]
             for q in ctx.captured_queries
-            if q["sql"].startswith('DELETE FROM "codex_bookmark"')
+            if q["sql"].startswith('DELETE FROM "codex_readstate"')
             or (
-                q["sql"].startswith('UPDATE "codex_bookmark"')
+                q["sql"].startswith('UPDATE "codex_readstate"')
                 and '"user_id"' in q["sql"].split("WHERE")[0]
             )
         ]
         assert len(adoption_writes) <= 2, adoption_writes  # noqa: PLR2004
-        assert Bookmark.objects.filter(user=user).count() == len(comics)
-        assert Bookmark.objects.get(user=user, comic=comics[0]).page == 7  # noqa: PLR2004
+        assert ReadState.objects.filter(user=user).count() == len(comics)
+        assert ReadState.objects.get(user=user, comic=comics[0]).page == 7  # noqa: PLR2004
 
-    def test_users_own_bookmark_is_never_modified(self) -> None:
+    def test_users_own_read_state_is_never_modified(self) -> None:
         comic = _make_comic()
         key = self._anonymous_session_key()
         user = self._make_user()
-        mine = Bookmark.objects.create(user=user, comic=comic, page=9)
+        mine = ReadState.objects.create(user=user, comic=comic, page=9)
         stamp = timezone.now() - timedelta(days=3)
-        Bookmark.objects.filter(pk=mine.pk).update(updated_at=stamp)
-        Bookmark.objects.create(session_id=key, comic=comic, page=1, finished=True)
+        ReadState.objects.filter(pk=mine.pk).update(updated_at=stamp)
+        ReadState.objects.create(session_id=key, comic=comic, page=1, finished=True)
 
         self._login()
 
@@ -389,7 +389,7 @@ class OIDCLoginTests(_LoginTestCase):
         comic = _make_comic()
         self._set_order_by()
         key = self._session_key()
-        Bookmark.objects.create(session_id=key, comic=comic, page=4)
+        ReadState.objects.create(session_id=key, comic=comic, page=4)
         SettingsReader.objects.create(session_id=key, fit_to=_FIT_TO)
         user = self._make_user()
 
@@ -405,7 +405,7 @@ class OIDCLoginTests(_LoginTestCase):
         assert browser.user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
         assert browser.session_id == new_key  # pyright: ignore[reportAttributeAccessIssue]
         assert SettingsReader.objects.get().user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
-        assert Bookmark.objects.get().user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
+        assert ReadState.objects.get().user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
 
 
 class SessionStoreTests(TestCase):
@@ -435,7 +435,7 @@ class SessionStoreTests(TestCase):
         store = self._new_store()
         old_key = store.session_key
         reader = SettingsReader.objects.create(session_id=old_key, fit_to=_FIT_TO)
-        bookmark = Bookmark.objects.create(session_id=old_key, comic=comic, page=1)
+        read_state = ReadState.objects.create(session_id=old_key, comic=comic, page=1)
 
         store.cycle_key()
 
@@ -443,9 +443,9 @@ class SessionStoreTests(TestCase):
         assert new_key != old_key
         assert not Session.objects.filter(session_key=old_key).exists()
         reader.refresh_from_db()
-        bookmark.refresh_from_db()
+        read_state.refresh_from_db()
         assert reader.session_id == new_key  # pyright: ignore[reportAttributeAccessIssue]
-        assert bookmark.session_id == new_key  # pyright: ignore[reportAttributeAccessIssue]
+        assert read_state.session_id == new_key  # pyright: ignore[reportAttributeAccessIssue]
 
     def test_acycle_key_repoints_rows(self) -> None:
         store = self._new_store()

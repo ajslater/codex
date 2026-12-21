@@ -15,12 +15,12 @@ from django.db.models import Count
 
 from codex.choices.api_key import ApiKeyScope
 from codex.models.api_key import UserApiKey
-from codex.models.bookmark import Bookmark
 from codex.models.comic import Comic
 from codex.models.identifier import Identifier, IdentifierType
 from codex.models.library import Library
 from codex.models.named import Credit, Reprint
 from codex.models.paths import CustomCover, FailedImport
+from codex.models.read_state import ReadState
 from codex.models.readinglist import (
     ITEM_COLLECTIONS,
     MISSING_Q,
@@ -232,7 +232,7 @@ def _get_saved_view_stats() -> dict[str, int]:
 
 def get_usage_stats() -> dict[str, Any]:
     """
-    Report reader engagement: bookmarks, reading lists, API keys, saved views.
+    Report reader engagement: read states, reading lists, API keys, saved views.
 
     Counts only; see :func:`_get_list_stats` for the lists and
     :func:`_get_saved_view_stats` for the saved views. API keys are counted
@@ -242,7 +242,7 @@ def get_usage_stats() -> dict[str, Any]:
     device_keys = UserApiKey.objects.filter(scope=ApiKeyScope.DEVICE.value)
     universal_keys = UserApiKey.objects.filter(scope=ApiKeyScope.UNIVERSAL.value)
     return {
-        "bookmark_count": Bookmark.objects.count(),
+        "read_state_count": ReadState.objects.count(),
         **_get_list_stats(),
         "device_key_count": device_keys.count(),
         "device_key_user_count": device_keys.values("user").distinct().count(),

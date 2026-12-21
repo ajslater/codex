@@ -90,7 +90,7 @@ class StaleStatRefreshTestCase(TestCase):
         # The stored stat now reflects disk's fresh inode...
         assert comic.stat is not None
         assert comic.stat[1] == fresh_inode
-        # ...but the row's updated_at didn't advance, so bookmark
+        # ...but the row's updated_at didn't advance, so read state
         # "fresh" semantics aren't disturbed.
         assert comic.updated_at == original_updated_at
 

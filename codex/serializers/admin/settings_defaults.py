@@ -14,7 +14,7 @@ from rest_framework.serializers import (
 )
 
 from codex.choices.browser import (
-    BROWSER_BOOKMARK_FILTER_CHOICES,
+    BROWSER_READ_STATE_FILTER_CHOICES,
     BROWSER_TOP_COLLECTION_CHOICES,
     BROWSER_VIEW_MODE_CHOICES,
     SETTINGS_DEFAULTS_ORDER_BY_CHOICES,
@@ -44,8 +44,8 @@ class SettingsDefaultsBrowserSerializer(Serializer):
     view_mode = ChoiceField(choices=tuple(BROWSER_VIEW_MODE_CHOICES.keys()))
     twenty_four_hour_time = BooleanField()
     always_show_filename = BooleanField()
-    bookmark = ChoiceField(
-        choices=tuple(BROWSER_BOOKMARK_FILTER_CHOICES.keys()), allow_blank=True
+    read_state = ChoiceField(
+        choices=tuple(BROWSER_READ_STATE_FILTER_CHOICES.keys()), allow_blank=True
     )
     table_columns = DictField(
         child=ListField(child=CharField(), allow_empty=True), allow_empty=True

@@ -1,12 +1,12 @@
 /*
  * Tests for when ``pager.vue`` sets the active page.
  *
- * ``setActivePage`` pages and bookmarks the store's current book. On a book
+ * ``setActivePage`` pages and records the read state of the store's current book. On a book
  * change the route moves to the new book before ``loadBooks`` swaps the
  * books, and the book-change flag has already mounted the new book's pager.
  * That pager used to answer the route at once, so the book being left got
  * the new book's page: a keyboard change from the end of a book reset that
- * book's bookmark to page 0.
+ * book's read state to page 0.
  */
 import { createTestingPinia } from "@pinia/testing";
 import { mount } from "@vue/test-utils";

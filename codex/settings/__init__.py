@@ -1094,7 +1094,8 @@ SPECTACULAR_SETTINGS = {
         "BrowseCollectionEnum": "codex.serializers.fields.collection.BrowseCollectionField.class_choices",
         "BrowserRouteCollectionEnum": "codex.serializers.fields.collection.BrowserRouteCollectionField.class_choices",
         # reading_direction
-        "BookmarkReadingDirectionEnum": "codex.models.choices.ReadingDirectionChoices.choices",
+        # The model choices, shared by Comic, SettingsReader and SettingsDefaults.
+        "ModelReadingDirectionEnum": "codex.models.choices.ReadingDirectionChoices.choices",
         "ReaderReadingDirectionEnum": "codex.serializers.fields.reader.ReadingDirectionField.class_choices",
         "VuetifyReadingDirectionEnum": "codex.serializers.fields.vuetify.VuetifyReadingDirectionChoiceField.class_choices",
     },

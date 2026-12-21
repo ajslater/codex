@@ -35,7 +35,7 @@ class WatchedPath(BaseModel):
     # When a scan last failed to find this path on disk. NULL means
     # present. A stamped row is kept, hidden from ordinary users and
     # really deleted only after the retention window, so a filesystem
-    # outage does not destroy bookmarks. Owned solely by the scanner's
+    # outage does not destroy read states. Owned solely by the scanner's
     # stamp and unstamp paths -- see _EXCLUDEBULK_UPDATE_COMIC_FIELDS.
     # Inert on FailedImport and CustomCover: neither is ever stamped.
     # No db_index -- ``IS NULL`` matches ~every row and no index can

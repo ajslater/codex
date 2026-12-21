@@ -43,7 +43,7 @@ class MtimeView(BrowserCollectionMtimeView):
         qs = Reprint.objects.filter(pk__in=pks)
         agg_terms = [
             Max("updated_at", default=EPOCH_START_DATETIMEFIELD),
-            self.get_max_bookmark_updated_at_aggregate(
+            self.get_max_last_read_at_aggregate(
                 Reprint, default=EPOCH_START_DATETIMEFIELD
             ),
         ]

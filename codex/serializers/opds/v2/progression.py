@@ -33,7 +33,7 @@ class OPDS2ProgressionSerializer(Serializer):
     """
 
     title = CharField(read_only=True, required=False)
-    # ``modified`` is BOTH input and output: GET emits the bookmark's
+    # ``modified`` is BOTH input and output: GET emits the read state's
     # last-update timestamp; PUT clients echo it back so the server can detect
     # a concurrent-update conflict.
     modified = DateTimeField(required=False)

@@ -57,7 +57,7 @@ function storeWith({
         page: { mtime: 4, count: 10 },
         settings: {
           breadcrumbs: [],
-          filters: { bookmark: "", characters: [] },
+          filters: { readState: "", characters: [] },
           show: {},
           topCollection: "series",
           viewMode: "cover",

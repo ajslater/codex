@@ -95,13 +95,13 @@ class JanitorCleanupCoversStatus(JanitorStatus):
     ITEM_NAME = "orphan covers"
 
 
-class JanitorCleanupBookmarksStatus(JanitorStatus):
-    """Janitor Cleanup Bookmarks Status."""
+class JanitorCleanupReadStatesStatus(JanitorStatus):
+    """Janitor Cleanup Read States Status."""
 
     CODE = "JRB"
     VERB = "Cleanup"
     _verbed = "Cleaned up"
-    ITEM_NAME = "orphan bookmarks"
+    ITEM_NAME = "orphan read states"
 
 
 class JanitorCleanupSettingsStatus(JanitorStatus):
@@ -202,7 +202,7 @@ JANITOR_STATII = (
     JanitorDumpUserDataStatus,
     JanitorCleanupSessionsStatus,
     JanitorCleanupCoversStatus,
-    JanitorCleanupBookmarksStatus,
+    JanitorCleanupReadStatesStatus,
     JanitorCleanupSettingsStatus,
     JanitorKoreaderHashStatus,
     JanitorCleanupTaggingStateStatus,

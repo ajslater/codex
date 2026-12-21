@@ -110,8 +110,8 @@ class BrowserOrderByView(BrowserCollectionMtimeView):
         # Comic order micro optimizations.
         if order_key == "story_arc_number":
             head.append("date")
-        elif order_key == "bookmark_updated_at":
-            head.append("bookmark_updated_at")
+        elif order_key == "last_read_at":
+            head.append("last_read_at")
         return head
 
     def _comic_order_fields_head(self, order_key: str, comic_sort_names) -> list:

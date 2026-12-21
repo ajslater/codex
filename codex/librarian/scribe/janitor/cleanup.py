@@ -34,8 +34,8 @@ from codex.librarian.scribe.importer.delete.existence import (
 )
 from codex.librarian.scribe.janitor.failed_imports import JanitorUpdateFailedImports
 from codex.librarian.scribe.janitor.status import (
-    JanitorCleanupBookmarksStatus,
     JanitorCleanupCoversStatus,
+    JanitorCleanupReadStatesStatus,
     JanitorCleanupSessionsStatus,
     JanitorCleanupSettingsStatus,
     JanitorCleanupTaggingStateStatus,
@@ -70,9 +70,9 @@ from codex.models import (
     Universe,
     Volume,
 )
-from codex.models.bookmark import Bookmark
 from codex.models.comic import Comic
 from codex.models.paths import CustomCover
+from codex.models.read_state import ReadState
 from codex.models.settings import SettingsBrowser, SettingsReader
 
 if TYPE_CHECKING:
@@ -139,20 +139,20 @@ def _create_reverse_rel_map() -> MappingProxyType:
 
 
 _MODEL_REVERSE_EMPTY_FILTER_MAP = _create_reverse_rel_map()
-# A bookmark belongs to a user or to a session. One with neither is
+# A read state belongs to a user or to a session. One with neither is
 # owned by nobody: invisible to every reader, and returned by no query.
 #
 # ``comic`` is deliberately absent. It is a non-nullable FK, so including
 # it made this filter match nothing at all, and the sweep had never
-# deleted a row. It is also unnecessary: ``Bookmark.comic`` cascades, so
-# a deleted comic takes its bookmarks with it and cannot orphan one.
-_BOOKMARK_FILTER = dict.fromkeys(
+# deleted a row. It is also unnecessary: ``ReadState.comic`` cascades, so
+# a deleted comic takes its read states with it and cannot orphan one.
+_READ_STATE_FILTER = dict.fromkeys(
     (f"{rel}__isnull" for rel in ("session", "user")), True
 )
 _SETTINGS_ORPHAN_FILTER = dict.fromkeys(
     (f"{rel}__isnull" for rel in ("session", "user")), True
 )
-#: Orphan bookmark pks named in the log before they are deleted.
+#: Orphan read state pks named in the log before they are deleted.
 _ORPHAN_PKS_LOGGED = 10
 # Iteration cap on ``cleanup_fks``'s convergence loop. Codex's FK graph
 # depth is bounded by the hierarchy
@@ -444,9 +444,9 @@ class JanitorCleanup(JanitorUpdateFailedImports):
         finally:
             self.status_controller.finish(status)
 
-    def cleanup_orphan_bookmarks(self) -> None:
+    def cleanup_orphan_read_states(self) -> None:
         """
-        Delete bookmarks belonging to neither a user nor a session.
+        Delete read states belonging to neither a user nor a session.
 
         No ORM path creates one: the auth filter is exclusive and
         non-null, restore forces a user, and ``cascade_if_user_null``
@@ -459,21 +459,21 @@ class JanitorCleanup(JanitorUpdateFailedImports):
         for its whole life, so the first real run on any install is also
         the first, and its count should be attributable.
         """
-        status = JanitorCleanupBookmarksStatus()
+        status = JanitorCleanupReadStatesStatus()
         try:
             self.status_controller.start(status)
             with self.db_write_lock:
-                orphan_bms = Bookmark.objects.filter(**_BOOKMARK_FILTER)
+                orphans = ReadState.objects.filter(**_READ_STATE_FILTER)
                 pks = tuple(
-                    orphan_bms.order_by("pk").values_list("pk", flat=True)[
+                    orphans.order_by("pk").values_list("pk", flat=True)[
                         :_ORPHAN_PKS_LOGGED
                     ]
                 )
                 if pks:
-                    self.log.info(f"Deleting orphan bookmarks, pks {pks}...")
-                count, _ = orphan_bms.delete()
+                    self.log.info(f"Deleting orphan read states, pks {pks}...")
+                count, _ = orphans.delete()
             level = "INFO" if count else "DEBUG"
-            self.log.log(level, f"Deleted {count} orphan bookmarks.")
+            self.log.log(level, f"Deleted {count} orphan read states.")
         finally:
             self.status_controller.finish(status)
 

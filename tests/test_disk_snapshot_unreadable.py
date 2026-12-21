@@ -3,7 +3,7 @@ A walk that could not read a path must say so instead of dropping it.
 
 The poller infers deletes by subtracting the disk walk from the database.
 Anything the walk skipped silently therefore reads as deleted, and deleting
-a comic row cascades the user's bookmarks away for a file that is fine. Two
+a comic row cascades the user's read states away for a file that is fine. Two
 routes skip a path: ``scandir`` failing on a directory (its children go
 missing) and an entry failing to ``stat`` while its parent is listed (the
 entry itself and everything under it go missing). The second one used to log

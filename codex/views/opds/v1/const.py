@@ -8,8 +8,8 @@ from types import MappingProxyType
 
 from codex.collection import Collection
 from codex.views.opds.const import (
-    BookmarkFilters,
     MimeType,
+    ReadStateFilters,
     Rel,
     TopRoutes,
 )
@@ -68,8 +68,8 @@ class RootTopLinks:
         MimeType.ACQUISITION,
         {
             "topCollection": "series",
-            "filters": json.dumps(dict(BookmarkFilters.IN_PROGRESS)),
-            "orderBy": "bookmark_updated_at",
+            "filters": json.dumps(dict(ReadStateFilters.IN_PROGRESS)),
+            "orderBy": "last_read_at",
             "orderReverse": "true",
         },
         "👀",
@@ -82,7 +82,7 @@ class RootTopLinks:
         MimeType.ACQUISITION,
         {
             "topCollection": "series",
-            "filters": json.dumps(dict(BookmarkFilters.UNREAD)),
+            "filters": json.dumps(dict(ReadStateFilters.UNREAD)),
             "orderBy": "created_at",
             "orderReverse": "true",
         },
@@ -96,7 +96,7 @@ class RootTopLinks:
         MimeType.ACQUISITION,
         {
             "topCollection": "series",
-            "filters": json.dumps(dict(BookmarkFilters.UNREAD)),
+            "filters": json.dumps(dict(ReadStateFilters.UNREAD)),
             "orderBy": "date",
             "orderReverse": "false",
         },
@@ -122,7 +122,7 @@ def list_top_link(list_pk: int, name: str) -> TopLink:
         MimeType.ACQUISITION,
         {
             "topCollection": "arcs",
-            "filters": json.dumps({"bookmark": ""}),
+            "filters": json.dumps({"read_state": ""}),
             "orderBy": "story_arc_number",
             "orderReverse": "false",
         },
@@ -289,7 +289,7 @@ def reading_list_continue_top_link(list_pk: int) -> TopLink:
         MimeType.ACQUISITION,
         {
             "topCollection": "arcs",
-            "filters": json.dumps(dict(BookmarkFilters.UNREAD)),
+            "filters": json.dumps(dict(ReadStateFilters.UNREAD)),
             "orderBy": "story_arc_number",
             "orderReverse": False,
         },

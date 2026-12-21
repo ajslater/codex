@@ -412,8 +412,8 @@ export default {
     },
     onSubMenuKeydown(event) {
       /*
-       * Vuetify's select picks a bookmark for any printable key pressed
-       * in its list, and a bookmark pick closes the menu. Keep those keys
+       * Vuetify's select picks a read state for any printable key pressed
+       * in its list, and a read state pick closes the menu. Keep those keys
        * in the sub-menu; Escape and the navigation keys go through.
        */
       const isPrintable =

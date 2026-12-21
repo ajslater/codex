@@ -308,7 +308,7 @@ class MigrationShapeTestCase(TestCase):
         """0039 backfills UserAuth for every existing User."""
         # ``UserActive`` was renamed (not dropped+created), then 0039
         # backfills a default ``UserAuth`` row for any User missing one
-        # — heals the legacy lazy-create gap so the bookmark thread's
+        # — heals the legacy lazy-create gap so the clerk thread's
         # activity touch is silent for everyone (the new invariant is
         # enforced going forward by a User ``post_save`` signal).
         from django.contrib.auth.models import User

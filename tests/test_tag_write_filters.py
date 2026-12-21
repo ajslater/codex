@@ -17,7 +17,7 @@ from django.core.cache import cache
 from django.test import Client, TestCase
 
 from codex.models import Comic, Imprint, Library, Publisher, Series, Volume
-from codex.models.bookmark import Bookmark
+from codex.models.read_state import ReadState
 from codex.startup import init_admin_flags
 from tests.tmp_dirs import tmp_dir
 
@@ -119,12 +119,12 @@ class TagWriteFilterTestCase(TestCase):
 
     def test_read_filter_excludes_unread(self) -> None:
         """A read/unread filter is honored: READ keeps only the finished comic."""
-        Bookmark.objects.create(user=self.admin, comic=self.cbr, finished=True)
-        self._set_filters({"bookmark": "READ"})
+        ReadState.objects.create(user=self.admin, comic=self.cbr, finished=True)
+        self._set_filters({"read_state": "READ"})
         assert self._write_tags() == {self.cbr.pk}
 
     def test_unread_filter_excludes_read(self) -> None:
         """The inverse: UNREAD drops the finished comic, keeps the rest."""
-        Bookmark.objects.create(user=self.admin, comic=self.cbr, finished=True)
-        self._set_filters({"bookmark": "UNREAD"})
+        ReadState.objects.create(user=self.admin, comic=self.cbr, finished=True)
+        self._set_filters({"read_state": "UNREAD"})
         assert self._write_tags() == {self.cbz.pk}

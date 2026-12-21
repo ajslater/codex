@@ -56,8 +56,8 @@ class JanitorCleanupSessionsTask(JanitorTask):
     """Cleanup Session table."""
 
 
-class JanitorCleanupBookmarksTask(JanitorTask):
-    """Clean unused bookmarks."""
+class JanitorCleanupReadStatesTask(JanitorTask):
+    """Clean unused read states."""
 
 
 class JanitorCleanupSettingsTask(JanitorTask):

@@ -6,7 +6,7 @@ from django.db.models import CharField
 from django.db.models.expressions import Case, F, Value, When
 from django.db.models.functions import Concat
 
-from codex.librarian.bookmark.tasks import UserActiveTask
+from codex.librarian.clerk.tasks import UserActiveTask
 from codex.librarian.mp_queue import LIBRARIAN_QUEUE
 from codex.models.collections import Imprint, Volume
 from codex.models.comic import Comic

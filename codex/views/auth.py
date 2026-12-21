@@ -557,7 +557,7 @@ class MissingACLFilterMixin(RelPrefixMixin):
     Pending-delete (``missing_since``) visibility filter.
 
     A row whose path a scan could not find is kept for a retention
-    window instead of being deleted, so its bookmarks survive a
+    window instead of being deleted, so its read states survive a
     filesystem outage. It is hidden from every browsing surface for that
     window, staff included. An admin acts on these rows through the
     Pending Deletes panel, which reads the unfiltered admin endpoint, so
@@ -567,7 +567,7 @@ class MissingACLFilterMixin(RelPrefixMixin):
     unconditionally.
 
     Deliberately uniform across users, so it takes no ``user``. The
-    reader and the bookmark writers keep their own exemption through
+    reader and the read state writers keep their own exemption through
     ``include_missing``, which is where "do not yank an open book out
     from under its reader" lives.
     """

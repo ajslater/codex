@@ -25,6 +25,7 @@ from codex.choices.browser import (
 )
 from codex.serializers.browser.filters import BrowserSettingsFilterInputSerializer
 from codex.serializers.fields import TimestampField
+from codex.serializers.fields.browser import OrderByField
 from codex.serializers.fields.collection import (
     BrowseCollectionField,
     BrowserRouteCollectionField,
@@ -117,9 +118,7 @@ class BrowserSettingsSerializerBase(BrowserFilterChoicesInputSerializer):
 
     JSON_FIELDS = frozenset(BrowserFilterChoicesInputSerializer.JSON_FIELDS | {"show"})
 
-    order_by = ChoiceField(
-        choices=tuple(BROWSER_ORDER_BY_CHOICES.keys()), required=False
-    )
+    order_by = OrderByField(required=False)
     order_reverse = BooleanField(required=False)
     show = BrowserSettingsShowCollectionFlagsSerializer(required=False)
     top_collection = BrowseCollectionField(required=False)

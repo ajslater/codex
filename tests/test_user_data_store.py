@@ -10,7 +10,7 @@ from codex.user_data.store import SCHEMA_VERSION, SidecarStore, reset_store_for_
 from tests.tmp_dirs import tmp_dir
 
 _TMP_DIR: Final = tmp_dir("codex.tests.sidecar")
-_EXPECTED_BOOKMARK_PAGE: Final = 7
+_EXPECTED_READ_STATE_PAGE: Final = 7
 
 
 class SidecarStoreTests(TestCase):
@@ -115,9 +115,9 @@ class SidecarStoreTests(TestCase):
         assert rows == []
 
     def test_composite_pk_upsert(self) -> None:
-        """Composite-PK tables (bookmarks) round-trip correctly."""
+        """Composite-PK tables (read states) round-trip correctly."""
         self.store.upsert(
-            "bookmarks",
+            "read_states",
             ("username", "comic_path"),
             {
                 "username": "alice",
@@ -127,7 +127,7 @@ class SidecarStoreTests(TestCase):
             },
         )
         self.store.upsert(
-            "bookmarks",
+            "read_states",
             ("username", "comic_path"),
             {
                 "username": "alice",
@@ -136,9 +136,9 @@ class SidecarStoreTests(TestCase):
                 "finished": 1,
             },
         )
-        rows = self.store.fetchall("bookmarks")
+        rows = self.store.fetchall("read_states")
         assert len(rows) == 1
-        assert rows[0]["page"] == _EXPECTED_BOOKMARK_PAGE
+        assert rows[0]["page"] == _EXPECTED_READ_STATE_PAGE
         assert rows[0]["finished"] == 1
 
     def test_is_empty_tracks_inserts(self) -> None:

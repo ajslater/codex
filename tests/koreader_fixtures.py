@@ -5,7 +5,7 @@ import json
 from typing import Any, Final, override
 
 from codex.choices.admin import AdminFlagChoices
-from codex.models import AdminFlag, Bookmark, Comic, ComicKoreaderHash, Library
+from codex.models import AdminFlag, Comic, ComicKoreaderHash, Library, ReadState
 from codex.models.api_key import UserApiKey
 from tests.reader_fixtures import ReaderFixture
 from tests.tmp_dirs import tmp_dir
@@ -89,9 +89,9 @@ class KOSyncTestCase(ReaderFixture):
             f"/koreader/syncs/progress/{document}", **(headers or self._headers())
         )
 
-    def _bookmarks(self) -> list[tuple[int, int | None, bool]]:
+    def _read_states(self) -> list[tuple[int, int | None, bool]]:
         return list(
-            Bookmark.objects.order_by("comic_id").values_list(
+            ReadState.objects.order_by("comic_id").values_list(
                 "comic_id", "page", "finished"
             )
         )

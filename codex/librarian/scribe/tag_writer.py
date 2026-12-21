@@ -300,11 +300,11 @@ class TagWriter(WorkerStatusAbortableBase):
         Rename each archive to its final name, then write tags there.
 
         Renaming first, and applying each move to the database before this
-        method returns, is what keeps a comic's bookmarks through the churn.
+        method returns, is what keeps a comic's read states through the churn.
         Every path a write moves through used to be reconciled *later*, by
         an ``ImportTask`` queued behind whatever else the scribe was doing —
         so a scan landing in between saw an unexplained delete plus create,
-        deleted the row by its now-dead path, and cascaded the bookmarks
+        deleted the row by its now-dead path, and cascaded the read states
         away. Doing the move here, on the scribe's own thread, means no scan
         can be processed while the database disagrees with the disk: a
         stale delete finds no row and a stale create converges onto the row

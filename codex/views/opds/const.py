@@ -17,13 +17,13 @@ AUTHOR_ROLES = {"Writer", "Author", "Script", "Plot", "Plotter", "Scripter"}
 OPDS_M2M_MODELS = (Character, Genre, Location, SeriesGroup, StoryArc, Tag, Team)
 
 
-class BookmarkFilters:
-    """Bookmark Filters."""
+class ReadStateFilters:
+    """Read state filters."""
 
-    UNREAD = MappingProxyType({"bookmark": "UNREAD"})
-    IN_PROGRESS = MappingProxyType({"bookmark": "IN_PROGRESS"})
-    READ = MappingProxyType({"bookmark": "READ"})
-    NONE = MappingProxyType({"bookmark": ""})
+    UNREAD = MappingProxyType({"read_state": "UNREAD"})
+    IN_PROGRESS = MappingProxyType({"read_state": "IN_PROGRESS"})
+    READ = MappingProxyType({"read_state": "READ"})
+    NONE = MappingProxyType({"read_state": ""})
 
 
 class Rel:

@@ -146,6 +146,6 @@ class ReadingListFilterSidecarTests(_ListsFixture):
     def test_an_older_sidecar_restores_no_lists(self) -> None:
         """A row from before the column restores an empty filter."""
         filters = self._filters(self.owner, [self.secret.pk])
-        _restore_one_filter({"bookmark": ""}, filters.browser, RestoreReport())
+        _restore_one_filter({"read_state": ""}, filters.browser, RestoreReport())
         filters.refresh_from_db()
         assert filters.reading_lists == []

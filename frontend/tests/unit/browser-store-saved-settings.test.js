@@ -74,7 +74,7 @@ const makeStore = (settings = {}) => {
 
 // A saved view as the server sends it.
 const savedView = (settings = {}) => ({
-  filters: { bookmark: "" },
+  filters: { readState: "" },
   orderBy: "sort_name",
   orderReverse: false,
   search: "",

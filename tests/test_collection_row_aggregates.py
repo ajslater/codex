@@ -6,7 +6,7 @@ Every number here is read off the wire: ``childCount`` / ``finished`` /
 which ships the raw sums. The fixtures deliberately create each fan-out
 source the collection join can produce:
 
-* a second user's bookmark on every comic, so the bare ``comic__bookmark``
+* a second user's read state on every comic, so the bare ``comic__readstate``
   LEFT JOIN doubles every comic row on every request;
 * two characters on one comic and one on the rest, so an ``characters``
   filter fans a *single* comic out (non-uniform, so the inflation does not
@@ -26,13 +26,13 @@ from django.utils import timezone
 
 from codex.librarian.scribe.readinglists.sync import sync_tag_lists
 from codex.models import (
-    Bookmark,
     Character,
     Comic,
     Folder,
     Imprint,
     Library,
     Publisher,
+    ReadState,
     Series,
     StoryArc,
     Volume,
@@ -147,7 +147,7 @@ class CollectionRowAggregateTestCase(TestCase):
         self.me = User.objects.create_user(username="me", password=_PW, is_staff=True)
         self.other = User.objects.create_user(username="other", password=_PW)
         for comic in self.comics:
-            Bookmark.objects.create(user=self.other, comic=comic, page=5)
+            ReadState.objects.create(user=self.other, comic=comic, page=5)
         sync_tag_lists()
         self.client = Client()
         self.client.force_login(self.me)
@@ -159,9 +159,9 @@ class CollectionRowAggregateTestCase(TestCase):
 
     def _finish(self, count: int, *, page: int | None = None) -> None:
         """Mark the first ``count`` comics finished for me."""
-        Bookmark.objects.filter(user=self.me).delete()
+        ReadState.objects.filter(user=self.me).delete()
         for comic in self.comics[:count]:
-            Bookmark.objects.create(
+            ReadState.objects.create(
                 user=self.me,
                 comic=comic,
                 page=_PAGES - 1 if page is None else page,
@@ -273,7 +273,7 @@ class CollectionRowAggregateTestCase(TestCase):
                 )
 
     def test_finished_child_credits_full_page_count(self) -> None:
-        """A finished child whose bookmark page is 3 of 24 still counts 24."""
+        """A finished child whose read state page is 3 of 24 still counts 24."""
         self._finish(1, page=3)
         for _label, collection, pks in self._cases():
             self._assert_row(collection, pks, children=_N, page=_PAGES, finished=None)
@@ -375,7 +375,7 @@ class MergedCardAggregateTestCase(TestCase):
         self.other = User.objects.create_user(username="other", password=_PW)
         for comics in self.comics.values():
             for comic in comics:
-                Bookmark.objects.create(user=self.other, comic=comic, page=5)
+                ReadState.objects.create(user=self.other, comic=comic, page=5)
         self.client = Client()
         self.client.force_login(self.me)
 
@@ -387,7 +387,7 @@ class MergedCardAggregateTestCase(TestCase):
     def test_merged_card_aggregates_both_publishers(self) -> None:
         """The merged card's numbers must cover every merged pk."""
         for comic in self.comics["a"]:
-            Bookmark.objects.create(user=self.me, comic=comic, page=3, finished=True)
+            ReadState.objects.create(user=self.me, comic=comic, page=3, finished=True)
         params = {
             "filters": "{}",
             "search": "",

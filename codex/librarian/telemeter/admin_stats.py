@@ -16,7 +16,7 @@ from django.conf import settings
 
 from codex.choices.admin import AdminFlagChoices
 from codex.choices.api_key import ApiKeyScope
-from codex.choices.browser import BROWSER_BOOKMARK_FILTER_CHOICES
+from codex.choices.browser import BROWSER_READ_STATE_FILTER_CHOICES
 from codex.collection import Collection
 from codex.librarian.onlinetag.sources import SUPPORTED_SOURCES
 from codex.models.admin import (
@@ -77,8 +77,8 @@ _FLAG_AGE_RATINGS: Final = MappingProxyType(
     }
 )
 _COLLECTION_VALUES: Final = frozenset(member.value for member in Collection)
-# The default bookmark filter's closed vocabulary. "" is "All".
-_BOOKMARK_FILTER_VALUES: Final = frozenset(BROWSER_BOOKMARK_FILTER_CHOICES)
+# The default read state filter's closed vocabulary. "" is "All".
+_READ_STATE_FILTER_VALUES: Final = frozenset(BROWSER_READ_STATE_FILTER_CHOICES)
 # The closed set of OIDC client authentication methods. Anything else is an
 # admin typo or a provider we don't know about; report it as "other".
 _TOKEN_AUTH_METHODS: Final = frozenset(
@@ -159,8 +159,8 @@ def _add_settings_defaults(stats: dict[str, Any]) -> None:
     stats["browser_default_collection"] = _closed(
         defaults.top_collection, _COLLECTION_VALUES
     )
-    stats["browser_default_bookmark_filter"] = _closed(
-        defaults.bookmark, _BOOKMARK_FILTER_VALUES
+    stats["browser_default_read_state_filter"] = _closed(
+        defaults.read_state, _READ_STATE_FILTER_VALUES
     )
     stats["settings_defaults_customized"] = _settings_defaults_customized(defaults)
 

@@ -33,7 +33,7 @@ const FACTORY = Object.freeze({
     viewMode: "cover",
     twentyFourHourTime: false,
     alwaysShowFilename: false,
-    bookmark: "",
+    readState: "",
     tableColumns: {},
   },
   reader: {
@@ -49,7 +49,7 @@ const SERVER = Object.freeze({
   browser: {
     ...FACTORY.browser,
     orderBy: "created_at",
-    bookmark: "UNREAD",
+    readState: "UNREAD",
     tableColumns: { folders: ["cover", "name"] },
   },
   reader: { ...FACTORY.reader, fitTo: "H" },
@@ -205,7 +205,7 @@ describe("AdminDefaultsTab — Save and the catch-up", () => {
       viewMode: 5,
       show: 7,
       orderBy: 100,
-      bookmark: 40,
+      readState: 40,
     });
     store.updateSettingsDefaults.mockResolvedValue({ viewMode: 5, show: 7 });
     vm.applyToAnonymous.browser = true;

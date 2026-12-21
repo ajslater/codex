@@ -26,7 +26,7 @@ class UserActiveMixin:
         in :mod:`codex.signals.django_signals` for every creation path
         (admin UI, ``createsuperuser``, fixtures), and existing users were
         backfilled by migration 0039, so the row is guaranteed to exist
-        for any logged-in pk reaching the bookmark thread.
+        for any logged-in pk reaching the clerk thread.
         ``filter().update()`` is one round trip vs the prior
         ``User.objects.get`` + ``update_or_create`` (which fired
         SELECT + SELECT + UPDATE-or-INSERT). Mirrors the

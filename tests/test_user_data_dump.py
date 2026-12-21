@@ -159,7 +159,7 @@ class DumpUserDataTests(TestCase):
             pk=1,
             defaults={
                 "top_collection": "series",
-                "bookmark": "UNREAD",
+                "read_state": "UNREAD",
                 "table_columns": columns,
                 "two_pages": True,
             },
@@ -171,7 +171,7 @@ class DumpUserDataTests(TestCase):
         rows = self.store.fetchall("settings_defaults")
         assert len(rows) == 1
         assert rows[0]["top_collection"] == "series"
-        assert rows[0]["bookmark"] == "UNREAD"
+        assert rows[0]["read_state"] == "UNREAD"
         assert json.loads(rows[0]["table_columns"]) == columns
         assert rows[0]["two_pages"] == 1
         assert rows[0]["page_transition"] == 1

@@ -7,7 +7,7 @@
  *     carries ``closeOnContentClick: false``, so ``onSubMenuSelected`` is
  *     the only thing left that closes this menu after a pick.
  *   - the list keydown capture added by ``useScrolling`` wraps from either
- *     end of the bookmark rows and stops propagation, which used to strand
+ *     end of the read state rows and stops propagation, which used to strand
  *     prepend/append slot rows ("Clear All Filters", the filter
  *     sub-menus) with no keyboard route in. ``onMenuKeydownCapture`` hands
  *     those two edge steps to the adjacent slot row instead.
@@ -62,8 +62,8 @@ async function mountOpenMenu({
       browser: {
         filterMode: "base",
         choicesStale,
-        // A non-default bookmark makes the "Clear All Filters" row render.
-        settings: { filters: { bookmark: "UNREAD", ...filters } },
+        // A non-default read state makes the "Clear All Filters" row render.
+        settings: { filters: { readState: "UNREAD", ...filters } },
         choices: { dynamic },
       },
     },
@@ -88,7 +88,7 @@ afterEach(() => {
 });
 
 describe("BrowserFilterBySelect — closing on select", () => {
-  test("picking a bookmark applies it and closes the menu", async () => {
+  test("picking a read state applies it and closes the menu", async () => {
     const { wrapper, rows, browserStore } = await mountOpenMenu();
     const inProgress = rows.find((row) =>
       row.textContent.includes("In Progress"),
@@ -98,7 +98,7 @@ describe("BrowserFilterBySelect — closing on select", () => {
     await flushPromises();
 
     expect(browserStore.setSettings).toHaveBeenCalledWith({
-      filters: { bookmark: "IN_PROGRESS" },
+      filters: { readState: "IN_PROGRESS" },
     });
     expect(wrapper.vm.menu).toBe(false);
   });
@@ -270,7 +270,7 @@ const arrow = (el, key) =>
   );
 
 describe("BrowserFilterBySelect — keyboard reach into the slot rows", () => {
-  test("ArrowUp off the first bookmark row lands on Clear All Filters", async () => {
+  test("ArrowUp off the first read state row lands on Clear All Filters", async () => {
     const { content, rows } = await mountOpenMenu();
     const first = rows[0];
 
@@ -304,7 +304,7 @@ describe("BrowserFilterBySelect — keyboard reach into the slot rows", () => {
     last.focus();
     arrow(last, "ArrowDown");
 
-    // Not a bookmark row: it stepped past the list instead of wrapping.
+    // Not a read state row: it stepped past the list instead of wrapping.
     expect(content.contains(document.activeElement)).toBe(true);
     expect(document.activeElement.hasAttribute("aria-posinset")).toBe(false);
   });

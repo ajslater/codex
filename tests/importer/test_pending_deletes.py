@@ -9,7 +9,7 @@ whole publisher's read progress destroyed each time.
 
 So a poll-inferred delete stamps ``missing_since`` and keeps the row.
 The nightly sweeps have to spare a stamped row, a file that comes back
-has to reclaim its own row and its bookmarks with it, and only the
+has to reclaim its own row and its read states with it, and only the
 reaper, a day later, finally applies the delete.
 """
 
@@ -49,7 +49,7 @@ from codex.librarian.scribe.janitor.tasks import (
 )
 from codex.librarian.scribe.priority import _SCRIBE_TASK_PRIORITY, get_task_priority
 from codex.librarian.scribe.search.tasks import SearchIndexSyncTask
-from codex.models import Bookmark, Comic, Folder
+from codex.models import Comic, Folder, ReadState
 from tests.importer.test_basic import COMIC_PATH
 from tests.importer.test_delete_backstop import (
     _EACCES,
@@ -60,7 +60,7 @@ from tests.importer.test_delete_backstop import (
     _stat_failing_for,
 )
 
-_BOOKMARK_PAGE: Final = 140
+_READ_STATE_PAGE: Final = 140
 
 
 class TestSoftDeleteStamping(_DeleteTestBase):
@@ -78,18 +78,18 @@ class TestSoftDeleteStamping(_DeleteTestBase):
         """Run the delete phase the way the poller asks for it."""
         return self._delete(soft_delete=True, **task_kwargs)
 
-    def test_a_vanished_comic_keeps_its_row_and_its_bookmark(self) -> None:
+    def test_a_vanished_comic_keeps_its_row_and_its_read_state(self) -> None:
         """The headline behaviour, and the thing being protected."""
         comic = self._create_comic(_GONE)
         user = User.objects.create_user(username="reader", password="x")  # noqa: S106
-        Bookmark.objects.create(user=user, comic=comic, page=140, finished=False)
+        ReadState.objects.create(user=user, comic=comic, page=140, finished=False)
         Path(_GONE).unlink()
 
         importer = self._soft_delete(files_deleted=frozenset({_GONE}))
 
         comic.refresh_from_db()
         assert comic.missing_since is not None
-        assert Bookmark.objects.get(comic=comic).page == _BOOKMARK_PAGE
+        assert ReadState.objects.get(comic=comic).page == _READ_STATE_PAGE
         assert importer.counts.comics_missing == 1
         assert importer.counts.comics_deleted == 0
 
@@ -261,7 +261,7 @@ class TestJanitorSpares(_DeleteTestBase):
         A stamped folder holds no comics precisely because they vanished
         with it, so it is in neither ``protected`` nor ``needed`` and
         would be deleted hours early -- cascading its comics and their
-        bookmarks away, with no probe.
+        read states away, with no probe.
         """
         subdir_folder = self._make_subdir_folder()
         self._stamp_folder(subdir_folder)
@@ -314,11 +314,11 @@ class TestJanitorSpares(_DeleteTestBase):
 
 class TestRevival(_DeleteTestBase):
     """
-    A file that comes back reuses its row, and its bookmarks with it.
+    A file that comes back reuses its row, and its read states with it.
 
     Without this the feature is net-negative: the row stays hidden until
     the reaper hard-deletes it, and the *next* poll sees the path as
-    ``added`` and imports it as a fresh comic with no bookmarks -- the
+    ``added`` and imports it as a fresh comic with no read states -- the
     original bug, delayed by a day and now silent, because the
     intervening day of invisibility looks like the feature working.
     """
@@ -358,7 +358,7 @@ class TestRevival(_DeleteTestBase):
         """
         comic = self._create_comic(_GONE)
         user = User.objects.create_user(username="reader", password="x")  # noqa: S106
-        Bookmark.objects.create(user=user, comic=comic, page=_BOOKMARK_PAGE)
+        ReadState.objects.create(user=user, comic=comic, page=_READ_STATE_PAGE)
         pk = comic.pk
         stat = Path(_GONE).stat()
 
@@ -372,7 +372,7 @@ class TestRevival(_DeleteTestBase):
         comic.refresh_from_db()
         assert comic.pk == pk
         assert comic.missing_since is None
-        assert Bookmark.objects.get(comic=comic).page == _BOOKMARK_PAGE
+        assert ReadState.objects.get(comic=comic).page == _READ_STATE_PAGE
 
     def test_revival_with_a_changed_stat(self) -> None:
         """A file rewritten while it was away still reuses its row."""
@@ -425,7 +425,7 @@ class TestRevival(_DeleteTestBase):
 
         A genuinely new file cannot be inserted at that path during the
         window, so the stamp has to clear and the row be reused. That is
-        also the better answer: the pk and its bookmarks belong to the
+        also the better answer: the pk and its read states belong to the
         path, and the import that follows overwrites the metadata.
         """
         comic = self._create_comic(_GONE)
@@ -481,7 +481,7 @@ class TestImporterRevival(_DeleteTestBase):
         """
         comic = self._create_comic(_GONE)
         user = User.objects.create_user(username="back", password="x")  # noqa: S106
-        Bookmark.objects.create(user=user, comic=comic, page=_BOOKMARK_PAGE)
+        ReadState.objects.create(user=user, comic=comic, page=_READ_STATE_PAGE)
         pk = comic.pk
         self._vanish(comic)
         shutil.copy(COMIC_PATH, _GONE)
@@ -492,7 +492,7 @@ class TestImporterRevival(_DeleteTestBase):
         assert comic.pk == pk
         assert comic.missing_since is None
         assert importer.counts.comics_revived == 1
-        assert Bookmark.objects.get(comic=comic).page == _BOOKMARK_PAGE
+        assert ReadState.objects.get(comic=comic).page == _READ_STATE_PAGE
 
     def test_a_modified_file_at_a_stamped_path_is_unstamped(self) -> None:
         """
@@ -688,7 +688,7 @@ class TestReaper(_DeleteTestBase):
         A folder delete cascades to its comics through
         ``Comic.parent_folder`` and to sub-folders through
         ``Folder.parent_folder``, so reaping a stamped ancestor would
-        take live descendants -- and their bookmarks -- with it.
+        take live descendants -- and their read states -- with it.
         """
         subdir_folder = self._make_subdir_folder()
         live = self._create_comic(str(_SUBDIR / "live.cbz"), folder=subdir_folder)

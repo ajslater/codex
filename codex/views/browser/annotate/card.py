@@ -22,7 +22,7 @@ from codex.models.collections import (
 )
 from codex.models.comic import Comic
 from codex.models.readinglist import ReadingList
-from codex.views.browser.annotate.bookmark import BrowserAnnotateBookmarkView
+from codex.views.browser.annotate.read_state import BrowserAnnotateReadStateView
 
 _COLLECTION_BY: MappingProxyType[type[BrowserCollectionModel], tuple[str, ...]] = (
     MappingProxyType(
@@ -40,7 +40,7 @@ _COLLECTION_BY: MappingProxyType[type[BrowserCollectionModel], tuple[str, ...]] 
 )
 
 
-class BrowserAnnotateCardView(BrowserAnnotateBookmarkView):
+class BrowserAnnotateCardView(BrowserAnnotateReadStateView):
     """Base class for views that need special metadata annotations."""
 
     def add_group_by(self, qs):
@@ -120,13 +120,13 @@ class BrowserAnnotateCardView(BrowserAnnotateBookmarkView):
         qs = self.annotate_collection_names(qs)
         qs = self._annotate_file_name(qs)
         qs = self.annotate_child_count(qs)
-        qs = self.annotate_bookmarks(qs)
+        qs = self.annotate_read_states(qs)
         qs = self.annotate_progress(qs)
         qs = self._annotate_has_metadata(qs)
         # ``updated_at_max`` is read only by ``BrowserAggregateSerializerMixin``
         # to compute the card mtime — and only browser + metadata responses
         # use that mixin. OPDS feeds compute their own mtime from the
-        # bookmark aggregate; cover/download paths never read it. Skipping
+        # read state aggregate; cover/download paths never read it. Skipping
         # the aggregate on those targets removes one scalar aggregate per
         # collection row in the cold path.
         if self.TARGET not in self.CARD_TARGETS:
