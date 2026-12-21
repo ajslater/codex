@@ -77,7 +77,7 @@
       </tr>
       <tr>
         <td><v-hotkey keys="b" /></td>
-        <td>Read in Bottom to Top</td>
+        <td>Read Bottom to Top</td>
       </tr>
     </tbody>
   </v-table>

@@ -10,7 +10,8 @@ border-radius: 128px;
 
 ### 🐛 Fixed
 
-- The reader's shortcut help no longer swaps the next and previous page keys.
+- The reader's shortcut help no longer swaps the page keys, and the two page key
+  always toggles.
 
 ## v2.8.8
 
