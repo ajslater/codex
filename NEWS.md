@@ -6,6 +6,12 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.8.9
+
+### 🐛 Fixed
+
+- User data backups now include reader settings.
+
 ## v2.8.8
 
 ### 🐛 Fixed

@@ -32,6 +32,7 @@ from codex.user_data.restore_api_keys import restore_api_keys
 from codex.user_data.restore_filter_lists import resolve_filter_reading_lists
 from codex.user_data.restore_filters import restore_list_kinds, restore_match_all
 from codex.user_data.restore_reading_lists import restore_reading_lists
+from codex.user_data.restore_settings_reader import restore_settings_reader
 from codex.user_data.restore_shelves import (
     resolve_filter_shelves,
     restore_shelf_items,
@@ -114,6 +115,7 @@ def restore(
             store, report, resolve_browse_collection_pks, dry_run=dry_run
         )
         _restore_settings_browser(store, report, dry_run=dry_run)
+        restore_settings_reader(store, report, dry_run=dry_run)
         total_written = sum(report.written.values())
         total_skipped = sum(report.skipped.values())
         mode = "Dry-run restore" if dry_run else "Restored user data"
