@@ -48,6 +48,8 @@ const rootPath = normalizeUrlPathPrefix(rawPathPrefix);
 const STATIC_DIR_NAME = "static";
 const BASE_PATH = `${rootPath}/${STATIC_DIR_NAME}/`;
 const IS_TEST_ENV = process.env.NODE_ENV === "test";
+// Vite's and django-vite's own default.
+const DEFAULT_VITE_PORT = 5173;
 
 const defineObj = {
   CODEX_PACKAGE_VERSION: JSON.stringify(package_json.version),
@@ -97,6 +99,19 @@ const config = defineConfig(({ mode }) => {
    * ERR_CONNECTION_REFUSED for HMR + module fetches.
    */
   const HMR_HOST = process.env.VITE_HOST?.toLowerCase() || mDNSHost;
+  /*
+   * Mirror Django's ``VITE_PORT``, the port django-vite renders into
+   * every <script src=...> and the CSP. ``bin/dev.sh`` exports the
+   * value Django parsed. A second dev stack on another port gets its
+   * own deps cache: worktrees share node_modules through a symlink,
+   * and Vite re-optimizes the cache whenever its root differs, under
+   * the Vite already serving from it.
+   */
+  const VITE_PORT = Number(process.env.VITE_PORT || DEFAULT_VITE_PORT);
+  const CACHE_DIR =
+    VITE_PORT === DEFAULT_VITE_PORT
+      ? "node_modules/.vite"
+      : `node_modules/.vite-${VITE_PORT}`;
   const ALLOWED_HOSTS = IS_DEV
     ? [
         ...new Set([
@@ -144,6 +159,7 @@ const config = defineConfig(({ mode }) => {
 
   return {
     base: BASE_PATH,
+    cacheDir: CACHE_DIR,
     build: {
       emptyOutDir: true,
       manifest: "manifest.json",
@@ -257,6 +273,8 @@ const config = defineConfig(({ mode }) => {
       allowedHosts: ALLOWED_HOSTS,
       cors: { origin: CORS_ORIGIN },
       hmr: { host: HMR_HOST },
+      port: VITE_PORT,
+      // A taken port stays an error: the page looks for scripts on VITE_PORT.
       strictPort: true,
     },
     test: {

@@ -20,6 +20,7 @@ from typing import Final, NamedTuple
 from comicbox.config import get_config
 from comicbox.config.settings import ComicboxSettings
 from comicbox.formats.comicbox.schema.yaml import ComicboxYamlSubSchema
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.csp import CSP
 from loguru import logger
 
@@ -62,6 +63,26 @@ def truthy_env_default_on(name):
     return environ.get(name, "").lower() not in _FALSY_EXPLICIT
 
 
+_MAX_PORT: Final = 65535
+
+
+def port_env(name: str, default: int) -> int:
+    """
+    Return a TCP port number from an environment variable.
+
+    Unset or empty gives ``default``. Anything but a whole number from 1
+    to 65535 stops startup with the variable named, instead of failing
+    later as a bind error or a broken URL.
+    """
+    raw = environ.get(name, "").strip()
+    if not raw:
+        return default
+    if not (raw.isascii() and raw.isdigit() and 0 < int(raw) <= _MAX_PORT):
+        reason = f"{name} must be a port number from 1 to {_MAX_PORT}, not {raw!r}"
+        raise ImproperlyConfigured(reason)
+    return int(raw)
+
+
 ##############
 # Base Paths #
 ##############
@@ -84,7 +105,7 @@ BUILD = not_falsy_env("BUILD")
 PERF = not_falsy_env("PERF")
 VITE_HMR = DEBUG and not BUILD
 VITE_HOST = environ.get("VITE_HOST")
-VITE_PORT = 5173
+VITE_PORT = port_env("VITE_PORT", 5173)
 
 
 def _vite_dev_server_host() -> str:
@@ -463,8 +484,8 @@ _API_DOCS_SECURE_CSP: Mapping[str, tuple[str, ...]] = MappingProxyType(
 
 # Vite dev server (HMR + on-the-fly module transforms). The host must
 # match django-vite's ``DEV_SERVER_HOST`` — django-vite renders every
-# script ``src`` as ``http://{host}:5173/...``, so a hardcoded host
-# here would block the script under any other hostname.
+# script ``src`` as ``http://{host}:{VITE_PORT}/...``, so a hardcoded
+# host here would block the script under any other hostname.
 _VITE_HMR_DEV_SERVER = f"{VITE_DEV_SERVER_HOST}:{VITE_PORT}"
 _VITE_HMR_SECURE_CSP: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
@@ -1119,6 +1140,7 @@ if FEATURES.vite_hmr:
         "default": {
             "dev_mode": DEBUG,
             "dev_server_host": VITE_DEV_SERVER_HOST,
+            "dev_server_port": VITE_PORT,
         }
     }
 
