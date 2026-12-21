@@ -4,25 +4,25 @@
     <tbody>
       <tr>
         <td>
-          <v-hotkey keys="j" />, <v-hotkey keys="arrowleft" />,
+          <v-hotkey keys="k" />, <v-hotkey keys="arrowleft" />,
           <v-hotkey keys="shift+space" />
         </td>
         <td>Previous page</td>
       </tr>
       <tr>
         <td>
-          <v-hotkey keys="k" />, <v-hotkey keys="arrowright" />,
+          <v-hotkey keys="j" />, <v-hotkey keys="arrowright" />,
           <v-hotkey keys="space" />
         </td>
         <td>Next page</td>
       </tr>
       <tr>
         <td><v-hotkey keys="," /></td>
-        <td>Next <em>only</em> one page in two page mode.</td>
+        <td>Previous <em>only</em> one page in two page mode.</td>
       </tr>
       <tr>
         <td><v-hotkey keys="." /></td>
-        <td>Previous <em>only</em> one page in two page mode.</td>
+        <td>Next <em>only</em> one page in two page mode.</td>
       </tr>
       <tr>
         <td><v-hotkey keys="p" /></td>

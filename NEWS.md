@@ -6,6 +6,12 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.8.9
+
+### 🐛 Fixed
+
+- The reader's shortcut help no longer swaps the next and previous page keys.
+
 ## v2.8.8
 
 ### 🐛 Fixed
