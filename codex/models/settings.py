@@ -7,7 +7,6 @@ from django.contrib.sessions.models import Session
 from django.db.models import (
     CASCADE,
     PROTECT,
-    SET_NULL,
     BooleanField,
     CharField,
     CheckConstraint,
@@ -473,7 +472,7 @@ class SettingsReader(SettingsBase):
         "codex.Series", db_index=True, on_delete=CASCADE, null=True, blank=True
     )
     folder = ForeignKey(
-        "codex.Folder", db_index=True, on_delete=SET_NULL, null=True, blank=True
+        "codex.Folder", db_index=True, on_delete=CASCADE, null=True, blank=True
     )
     reading_list = ForeignKey(
         "codex.ReadingList", db_index=True, on_delete=CASCADE, null=True, blank=True
