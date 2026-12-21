@@ -12,6 +12,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from loguru import logger
 from rest_framework.exceptions import NotFound
+from rest_framework.fields import BooleanField
 
 from codex.librarian.clerk.tasks import ReadStateUpdateTask
 from codex.librarian.mp_queue import LIBRARIAN_QUEUE
@@ -58,9 +59,12 @@ class ReaderPageView(OwnerFilterMixin, AuthFilterAPIView):
     def _update_read_state(self) -> None:
         """Update the read state if the read state param was passed."""
         # ``bookmark`` is the old name, still in page links that OPDS readers saved.
+        # The flag is a documented boolean: ``false`` or ``0`` means no.
         qps = self.request.GET
+        flag = qps.get("read_state") or qps.get("bookmark")
         do_read_state = bool(
-            (qps.get("read_state") or qps.get("bookmark"))
+            flag
+            and flag.lower() not in BooleanField.FALSE_VALUES
             and self.request.headers.get("X-moz") not in self.X_MOZ_PRE_HEADERS
         )
         if not do_read_state:
@@ -209,7 +213,7 @@ class ReaderPageView(OwnerFilterMixin, AuthFilterAPIView):
 
     @extend_schema(
         parameters=[
-            OpenApiParameter("read_state", OpenApiTypes.BOOL, default=True),
+            OpenApiParameter("read_state", OpenApiTypes.BOOL, default=False),
             OpenApiParameter(
                 _SERVE_PARAM,
                 OpenApiTypes.STR,

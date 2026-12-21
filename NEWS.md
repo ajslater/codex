@@ -19,6 +19,7 @@ border-radius: 128px;
   always toggles.
 - Removing a folder with its own reader settings no longer fails or changes your
   default reader settings.
+- A page request with `read_state=false` no longer records reading progress.
 
 ## v2.8.8
 
