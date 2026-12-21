@@ -10,6 +10,7 @@ border-radius: 128px;
 
 ### 🐛 Fixed
 
+- User data backups now include reader settings.
 - The reader's shortcut help no longer swaps the page keys, and the two page key
   always toggles.
 

@@ -20,6 +20,10 @@ from loguru import logger
 
 from codex.user_data import serializers
 from codex.user_data.dump_reading_lists import READING_LIST_TABLES, dump_reading_lists
+from codex.user_data.dump_settings_reader import (
+    SETTINGS_READER_TABLE,
+    dump_settings_reader,
+)
 from codex.user_data.store import SidecarStore, get_store
 
 if TYPE_CHECKING:
@@ -40,6 +44,7 @@ _TRACKED_TABLES: Final[tuple[str, ...]] = (
     "settings_browser",
     "settings_filters",
     "settings_last_route",
+    SETTINGS_READER_TABLE,
     "admin_flags",
     "timestamps",
     "tagging_defaults",
@@ -184,6 +189,7 @@ def dump_user_data(store: SidecarStore | None = None) -> dict[str, int]:
         SettingsBrowserLastRoute.objects.select_related("browser__user"),
         serializers.serialize_settings_last_route,
     )
+    counts[SETTINGS_READER_TABLE] = dump_settings_reader(store)
     counts.update(dump_reading_lists(store))
 
     return counts

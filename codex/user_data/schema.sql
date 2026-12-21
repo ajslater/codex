@@ -236,6 +236,24 @@ CREATE TABLE IF NOT EXISTS settings_last_route (
     PRIMARY KEY (username, client, name)
 );
 
+-- Per-user, per-client reader settings: the global row and the overrides.
+-- ``scope`` is ``global`` or the collection of the row's target, ``comics``,
+-- ``series``, ``folders`` or ``arcs``; ``target`` names it by identity (see
+-- identifiers.py), empty for the global row. A NULL flag or an empty string
+-- is unset: it inherits. Anonymous-session rows are skipped.
+CREATE TABLE IF NOT EXISTS settings_reader (
+    username TEXT NOT NULL,
+    client TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    target TEXT NOT NULL DEFAULT '',
+    fit_to TEXT NOT NULL DEFAULT '',
+    two_pages INTEGER,
+    reading_direction TEXT NOT NULL DEFAULT '',
+    page_transition INTEGER,
+    cache_book INTEGER,
+    PRIMARY KEY (username, client, scope, target)
+);
+
 CREATE TABLE IF NOT EXISTS admin_flags (
     key TEXT NOT NULL PRIMARY KEY,
     on_flag INTEGER NOT NULL DEFAULT 1,
