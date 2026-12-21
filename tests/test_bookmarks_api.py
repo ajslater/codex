@@ -4,8 +4,8 @@ Page bookmarks over ``/api/v4/comics/<pk>/bookmarks``.
 A bookmark belongs to its owner, a user or a session, and only to them. The
 list is in page order and every write answers with it. A page outside the
 comic is refused, a comic the reader cannot see is not there, and a visitor
-with no session reads an empty list without being given a session. Writes
-land on a stamped (missing) comic; the list hides it, as every read does.
+with no session reads an empty list without being given a session. An open
+book stays readable on a stamped (missing) comic, and so do its bookmarks.
 """
 
 from typing import Final, override
@@ -140,21 +140,37 @@ class BookmarksApiTests(ReaderFixture):
         assert Session.objects.count() == sessions
         assert Bookmark.objects.filter(user=self.user).count() == 1
 
-    def test_write_lands_on_a_stamped_comic_list_hides_it(self) -> None:
+    def _stamp(self, comic) -> None:
+        comic.__class__.objects.filter(pk=comic.pk).update(missing_since=timezone.now())
+
+    def test_a_stamped_comic_keeps_its_bookmarks(self) -> None:
         self._put(2)
-        self.comic.__class__.objects.filter(pk=self.comic.pk).update(
-            missing_since=timezone.now()
-        )
+        self._stamp(self.comic)
         response = self._put(8, "During the outage")
         assert response.status_code == _HTTP_OK
         assert _data(response) == [
             {"page": 2, "name": ""},
             {"page": 8, "name": "During the outage"},
         ]
-        assert self.client.get(self._url()).status_code == _HTTP_NOT_FOUND
+        assert _data(self.client.get(self._url())) == [
+            {"page": 2, "name": ""},
+            {"page": 8, "name": "During the outage"},
+        ]
         assert _data(self.client.delete(self._url(2))) == [
             {"page": 8, "name": "During the outage"}
         ]
+        # Still the owner's only.
+        other = User.objects.create_user(username="other", password=PASSWORD)
+        other_client = Client()
+        other_client.login(username=other.username, password=PASSWORD)
+        assert _data(other_client.get(self._url())) == []
+
+    def test_a_stamped_comic_still_obeys_the_library_acl(self) -> None:
+        pk = self.private_comic.pk
+        self._stamp(self.private_comic)
+        assert self.client.get(self._url(pk=pk)).status_code == _HTTP_NOT_FOUND
+        assert self._put(1, pk=pk).status_code == _HTTP_NOT_FOUND
+        assert self.client.delete(self._url(1, pk=pk)).status_code == _HTTP_NOT_FOUND
 
     def test_past_a_shrunken_page_count_kept_not_listed(self) -> None:
         self._put(1)

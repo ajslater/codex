@@ -8,7 +8,7 @@ import { createTestingPinia } from "@pinia/testing";
 import { mount } from "@vue/test-utils";
 import { describe, expect, test } from "vitest";
 
-import BookmarkMenu from "@/components/reader/bookmarks/bookmark-menu.vue";
+import BookmarkButton from "@/components/reader/bookmarks/bookmark-button.vue";
 import KeyboardShortcutsTable from "@/components/reader/drawer/keyboard-shortcuts-table.vue";
 import ReaderToolbarNav from "@/components/reader/toolbars/nav/reader-toolbar-nav.vue";
 import vuetify from "@/plugins/vuetify";
@@ -125,7 +125,7 @@ function pressBookmarkKey(key) {
       readerBookmarks: { pk: 1, bookmarks: [] },
     },
   });
-  const wrapper = mount(BookmarkMenu, {
+  const wrapper = mount(BookmarkButton, {
     global: { plugins: [pinia, vuetify] },
   });
   wrapper.vm._keyUpListener({ key, stopPropagation() {} });

@@ -51,7 +51,17 @@
             <span class="nameListLead">{{ item.lead }}</span>
           </template>
           <template #append>
-            <v-menu v-if="$slots.menu || optionsMenu" location="bottom end">
+            <!--
+              A click inside a menu nested in another menu closes both, so a
+              menu of only Rename and Delete closes itself instead.
+            -->
+            <v-menu
+              v-if="$slots.menu || optionsMenu"
+              :close-on-content-click="Boolean($slots.menu)"
+              location="bottom end"
+              :model-value="menuPk === item.pk"
+              @update:model-value="onRowMenu(item.pk, $event)"
+            >
               <template #activator="{ props }">
                 <v-btn
                   v-bind="props"
@@ -202,6 +212,8 @@ export default {
     return {
       deleteTarget: null,
       editingPk: null,
+      // The row whose menu is open.
+      menuPk: null,
       editName: "",
       mdiCheck,
       mdiClose,
@@ -256,7 +268,15 @@ export default {
       const plural = item.count === 1 ? "" : "s";
       return `${item.count} ${this.countNoun}${plural}`;
     },
+    onRowMenu(pk, open) {
+      if (open) {
+        this.menuPk = pk;
+      } else if (this.menuPk === pk) {
+        this.menuPk = null;
+      }
+    },
     startRename(item) {
+      this.menuPk = null;
       this.editingPk = item.pk;
       this.editName = item.name;
     },
@@ -277,6 +297,7 @@ export default {
       this.cancelRename();
     },
     onDelete(item) {
+      this.menuPk = null;
       if (!this.confirmUnnamedDelete && !item.name) {
         this.$emit("delete", item.pk);
       } else {

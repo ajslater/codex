@@ -29,6 +29,7 @@
             collection="comics"
             :pk="currentBookPk"
           />
+          <BookmarkButton v-if="currentBookPk" class="readerBookmarkButton" />
           <MetadataDialog
             ref="metadataDialog"
             :book="metadataBook"
@@ -50,7 +51,6 @@
           </v-toolbar-title>
         </template>
       </v-toolbar>
-      <BookmarkMenu v-if="!empty && currentBookPk" />
     </header>
   </v-slide-y-transition>
 </template>
@@ -63,7 +63,7 @@ import AppBanner from "@/components/banner.vue";
 import MetadataDialog from "@/components/metadata/metadata-dialog.vue";
 import OnlineTagReviewButton from "@/components/online-tag/review-button.vue";
 import ReadingListMenu from "@/components/reading-list-menu.vue";
-import BookmarkMenu from "@/components/reader/bookmarks/bookmark-menu.vue";
+import BookmarkButton from "@/components/reader/bookmarks/bookmark-button.vue";
 import ReaderArcSelect from "@/components/reader/toolbars/top/reader-arc-select.vue";
 import { useReaderKeyUp } from "@/components/reader/use-reader-keyup";
 import SettingsDrawerButton from "@/components/settings/button.vue";
@@ -74,7 +74,7 @@ export default {
   name: "ReaderTitleToolbar",
   components: {
     AppBanner,
-    BookmarkMenu,
+    BookmarkButton,
     MetadataDialog,
     OnlineTagReviewButton,
     ReaderArcSelect,
@@ -224,13 +224,26 @@ export default {
 }
 
 /*
- * Nothing else in this toolbar can shrink, so below 360px the Review button
- * would push the settings button off-screen (a three-digit reading order
- * needs 360px with it, 302px without). The settings drawer item still offers
- * the review there.
+ * Nothing in this row can shrink, so these keep the settings button on
+ * screen. Measured on a phone, logged in, with a three-digit reading order:
+ * Close Book 116px, reading order 94px, reading lists 20px, bookmarks 20px,
+ * tags 48px and settings 28px make 326px. The Review button adds 58px with
+ * a one-digit count, 71px with three digits and 81px with four (1,234), so
+ * the row needs 384px, 397px and 407px.
+ *
+ * Below 408px the Review button hides; the settings drawer item still
+ * offers the review. Below 327px the bookmark button hides too (the row
+ * needs 306px without it); the page slider's marks still show which pages
+ * are bookmarked.
  */
-@media (max-width: 359.98px) {
+@media (max-width: 407.98px) {
   .readerReviewButton {
+    display: none;
+  }
+}
+
+@media (max-width: 326.98px) {
+  #readerToolbarTop :deep(.readerBookmarkButton) {
     display: none;
   }
 }

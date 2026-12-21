@@ -3,7 +3,6 @@
     <div v-if="!empty">
       <div id="readerContainer">
         <ReaderTopToolbar />
-        <BookmarkRibbon />
         <BooksWindow />
         <ReaderNavToolbar />
       </div>
@@ -19,7 +18,6 @@
 import { mapActions, mapState } from "pinia";
 
 import OnlineTagPromptPopup from "@/components/online-tag/prompt-popup.vue";
-import BookmarkRibbon from "@/components/reader/bookmarks/bookmark-ribbon.vue";
 import BooksWindow from "@/components/reader/books-window.vue";
 import ReaderSettingsDrawer from "@/components/reader/drawer/reader-settings-drawer.vue";
 import ReaderEmpty from "@/components/reader/empty.vue";
@@ -33,7 +31,6 @@ import { useReaderBookmarksStore } from "@/stores/reader-bookmarks";
 export default {
   name: "MainReader",
   components: {
-    BookmarkRibbon,
     BooksWindow,
     OnlineTagPromptPopup,
     ReaderEmpty,

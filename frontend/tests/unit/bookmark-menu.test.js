@@ -1,19 +1,19 @@
 /*
- * The reader's bookmark button and menu (``bookmark-menu.vue``) and the
- * passive ribbon shown with the toolbars hidden (``bookmark-ribbon.vue``).
+ * The reader's bookmark button (``bookmark-button.vue``) in the top toolbar
+ * and the menu it opens (``bookmark-menu.vue``).
  *
  * The button is outlined or filled by whether a page on screen is marked;
  * the menu ticks a page per visible page, lists the comic's bookmarks and
  * asks before removing one that has a name. Real Vuetify is mounted; the
  * store's actions are stubbed so each test sees what the menu asked for.
+ * Nothing of the feature is drawn over the page.
  */
 import { mdiBookmark, mdiBookmarkOutline } from "@mdi/js";
 import { createTestingPinia } from "@pinia/testing";
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeAll, describe, expect, test } from "vitest";
 
-import BookmarkMenu from "@/components/reader/bookmarks/bookmark-menu.vue";
-import BookmarkRibbon from "@/components/reader/bookmarks/bookmark-ribbon.vue";
+import BookmarkButton from "@/components/reader/bookmarks/bookmark-button.vue";
 import vuetify from "@/plugins/vuetify";
 import { useReaderBookmarksStore } from "@/stores/reader-bookmarks";
 
@@ -37,13 +37,10 @@ const BOOKMARKS = Object.freeze([
 
 const wrappers = [];
 
-function mountWith(
-  component,
-  { bookmarks = BOOKMARKS, page = 3, pages, showToolbars = true } = {},
-) {
+function mountWith(component, { bookmarks = BOOKMARKS, page = 3, pages } = {}) {
   const pinia = createTestingPinia({
     initialState: {
-      reader: { page, showToolbars },
+      reader: { page },
       readerBookmarks: { pk: 1, bookmarks: [...bookmarks] },
     },
   });
@@ -67,6 +64,12 @@ function pageRows(menu) {
   return [...menu.querySelectorAll(".bookmarkPageRow")];
 }
 
+// A pointer press: Vuetify's click-outside reads the mousedown, then the click.
+function pointerClick(el) {
+  el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  el.click();
+}
+
 afterEach(() => {
   for (const wrapper of wrappers) {
     wrapper.unmount();
@@ -74,9 +77,9 @@ afterEach(() => {
   wrappers.length = 0;
 });
 
-describe("BookmarkMenu button", () => {
+describe("BookmarkButton", () => {
   test("is outlined when no page on screen is marked", () => {
-    const { wrapper } = mountWith(BookmarkMenu, { page: 5 });
+    const { wrapper } = mountWith(BookmarkButton, { page: 5 });
     const button = wrapper.find(".bookmarkButton");
     expect(button.classes()).not.toContain("bookmarkButtonOn");
     expect(button.attributes("aria-label")).toBe("Bookmarks");
@@ -85,7 +88,7 @@ describe("BookmarkMenu button", () => {
 
   test("is filled when a page on screen is marked", () => {
     // Two-page mode: page 3 is marked beside unmarked page 2.
-    const { wrapper } = mountWith(BookmarkMenu, { page: 2, pages: [2, 3] });
+    const { wrapper } = mountWith(BookmarkButton, { page: 2, pages: [2, 3] });
     const button = wrapper.find(".bookmarkButton");
     expect(button.classes()).toContain("bookmarkButtonOn");
     expect(button.attributes("aria-label")).toBe("Bookmarked");
@@ -95,7 +98,7 @@ describe("BookmarkMenu button", () => {
 
 describe("BookmarkMenu menu", () => {
   test("ticks one row per page on screen, then lists the bookmarks", async () => {
-    const { wrapper } = mountWith(BookmarkMenu, { page: 2, pages: [2, 3] });
+    const { wrapper } = mountWith(BookmarkButton, { page: 2, pages: [2, 3] });
     const menu = await openMenu(wrapper);
     expect(pageRows(menu).map((row) => row.textContent.trim())).toEqual([
       "Bookmark page 2",
@@ -120,14 +123,14 @@ describe("BookmarkMenu menu", () => {
   });
 
   test("shows no list when the comic has no bookmarks", async () => {
-    const { wrapper } = mountWith(BookmarkMenu, { bookmarks: [] });
+    const { wrapper } = mountWith(BookmarkButton, { bookmarks: [] });
     const menu = await openMenu(wrapper);
     expect(pageRows(menu)).toHaveLength(1);
     expect(menu.querySelector(".nameListEditor")).toBeNull();
   });
 
   test("ticking an unmarked page adds it and keeps the menu open", async () => {
-    const { store, wrapper } = mountWith(BookmarkMenu, { page: 5 });
+    const { store, wrapper } = mountWith(BookmarkButton, { page: 5 });
     const menu = await openMenu(wrapper);
     pageRows(menu)[0].click();
     await flushPromises();
@@ -136,7 +139,7 @@ describe("BookmarkMenu menu", () => {
   });
 
   test("unticking an unnamed bookmark removes it at once", async () => {
-    const { store, wrapper } = mountWith(BookmarkMenu, { page: 3 });
+    const { store, wrapper } = mountWith(BookmarkButton, { page: 3 });
     const menu = await openMenu(wrapper);
     pageRows(menu)[0].click();
     await flushPromises();
@@ -145,7 +148,7 @@ describe("BookmarkMenu menu", () => {
   });
 
   test("unticking a named bookmark asks first", async () => {
-    const { store, wrapper } = mountWith(BookmarkMenu, { page: 8 });
+    const { store, wrapper } = mountWith(BookmarkButton, { page: 8 });
     const menu = await openMenu(wrapper);
     pageRows(menu)[0].click();
     await flushPromises();
@@ -157,8 +160,27 @@ describe("BookmarkMenu menu", () => {
     expect(store.remove).toHaveBeenCalledWith(8);
   });
 
+  test.each([
+    ["Cancel", ".cancelButton", false],
+    ["Delete", ".confirmButton", true],
+  ])(
+    "answering the question with %s keeps the menu open",
+    async (_label, selector, removed) => {
+      const { store, wrapper } = mountWith(BookmarkButton, { page: 8 });
+      const menu = await openMenu(wrapper);
+      pageRows(menu)[0].click();
+      await flushPromises();
+      pointerClick(document.querySelector(`.confirmDialog ${selector}`));
+      // Vuetify closes a menu clicked outside of on a timer.
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await flushPromises();
+      expect(store.remove.mock.calls).toEqual(removed ? [[8]] : []);
+      expect(wrapper.vm.open).toBe(true);
+    },
+  );
+
   test("a row goes to its page and closes the menu", async () => {
-    const { store, wrapper } = mountWith(BookmarkMenu, { page: 0 });
+    const { store, wrapper } = mountWith(BookmarkButton, { page: 0 });
     const menu = await openMenu(wrapper);
     menu.querySelectorAll(".nameListRow")[1].click();
     await flushPromises();
@@ -166,9 +188,32 @@ describe("BookmarkMenu menu", () => {
     expect(wrapper.vm.open).toBe(false);
   });
 
-  test("a rename is sent for the row's page", () => {
-    const { store, wrapper } = mountWith(BookmarkMenu);
-    wrapper.vm.onRename({ pk: 8, name: "" });
+  test("Rename from a row's menu keeps the bookmark menu open", async () => {
+    const { wrapper } = mountWith(BookmarkButton, { page: 0 });
+    const menu = await openMenu(wrapper);
+    menu.querySelectorAll(".nameListMenuBtn")[1].click();
+    await flushPromises();
+    const rename = [
+      ...document.querySelectorAll(
+        ".v-overlay--active .nameListMenu .v-list-item",
+      ),
+    ].find((item) => item.textContent.trim() === "Rename");
+    rename.click();
+    // Vuetify closes a menu and then its parent, 40ms apart, after a click.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await flushPromises();
+    expect(wrapper.vm.open).toBe(true);
+    const field = menu.querySelector(":scope .nameListEditField input");
+    expect(field.value).toBe("Splash");
+  });
+
+  test("a rename is sent for the row's page", async () => {
+    const { store, wrapper } = mountWith(BookmarkButton);
+    await openMenu(wrapper);
+    wrapper.findComponent({ name: "BookmarkMenu" }).vm.onRename({
+      pk: 8,
+      name: "",
+    });
     expect(store.rename).toHaveBeenCalledWith(8, "");
   });
 });
@@ -177,9 +222,9 @@ function press(wrapper, key) {
   wrapper.vm._keyUpListener({ key });
 }
 
-describe("BookmarkMenu keys", () => {
+describe("BookmarkButton keys", () => {
   test("a toggles the current page; [ and ] step between bookmarks", async () => {
-    const { store, wrapper } = mountWith(BookmarkMenu, { page: 5 });
+    const { store, wrapper } = mountWith(BookmarkButton, { page: 5 });
     press(wrapper, "a");
     expect(store.add).toHaveBeenCalledWith(5);
     press(wrapper, "[");
@@ -188,39 +233,68 @@ describe("BookmarkMenu keys", () => {
   });
 
   test("a on a named bookmark asks before removing it", async () => {
-    const { store, wrapper } = mountWith(BookmarkMenu, { page: 8 });
+    const { store, wrapper } = mountWith(BookmarkButton, { page: 8 });
     press(wrapper, "a");
     await flushPromises();
     expect(store.remove).not.toHaveBeenCalled();
-    expect(wrapper.vm.removeTarget).toBe(8);
+    expect(wrapper.vm.open).toBe(false);
+    const dialog = document.querySelector(".confirmDialog");
+    expect(dialog.textContent).toContain('Delete the bookmark "Splash"?');
   });
 });
 
-describe("BookmarkRibbon", () => {
-  test("shows with the toolbars hidden and a page on screen marked", () => {
-    const { wrapper } = mountWith(BookmarkRibbon, {
-      page: 3,
-      showToolbars: false,
-    });
-    expect(wrapper.find(".bookmarkRibbon").exists()).toBe(true);
-    expect(wrapper.find(".bookmarkRibbon").attributes("aria-hidden")).toBe(
-      "true",
+// Every source file, as text, to see where the feature is mounted.
+const SOURCES = import.meta.glob(["@/**/*.vue", "@/**/*.js"], {
+  eager: true,
+  import: "default",
+  query: "?raw",
+});
+
+const byName = (a, b) => a.localeCompare(b);
+
+// The path below the source root, or the bare file name.
+const fromSrc = (file) => file.slice(file.lastIndexOf("/src/") + 5);
+const baseName = (file) => file.slice(file.lastIndexOf("/") + 1);
+
+function importersOf(path) {
+  return Object.entries(SOURCES)
+    .filter(([, text]) =>
+      text.includes(`"@/components/reader/bookmarks/${path}"`),
+    )
+    .map(([file]) => fromSrc(file))
+    .toSorted(byName);
+}
+
+describe("Bookmark placement", () => {
+  test("only the top toolbar mounts the button, and only it the menu", () => {
+    expect(importersOf("bookmark-button.vue")).toEqual([
+      "components/reader/toolbars/top/reader-toolbar-top.vue",
+    ]);
+    expect(importersOf("bookmark-menu.vue")).toEqual([
+      "components/reader/bookmarks/bookmark-button.vue",
+    ]);
+    const files = Object.keys(SOURCES).filter((file) =>
+      file.includes("/components/reader/bookmarks/"),
     );
+    expect(files.map((file) => baseName(file)).toSorted(byName)).toEqual([
+      "bookmark-button.vue",
+      "bookmark-menu.vue",
+    ]);
   });
 
-  test("hides while the toolbars show; their button says it instead", () => {
-    const { wrapper } = mountWith(BookmarkRibbon, {
-      page: 3,
-      showToolbars: true,
-    });
-    expect(wrapper.find(".bookmarkRibbon").exists()).toBe(false);
-  });
-
-  test("hides when no page on screen is marked", () => {
-    const { wrapper } = mountWith(BookmarkRibbon, {
-      page: 5,
-      showToolbars: false,
-    });
-    expect(wrapper.find(".bookmarkRibbon").exists()).toBe(false);
+  test("the button sits in the row between reading lists and tags", () => {
+    const toolbar = Object.entries(SOURCES).find(([file]) =>
+      file.endsWith("/reader-toolbar-top.vue"),
+    )[1];
+    const template = toolbar.slice(
+      0,
+      toolbar.indexOf("</template>\n\n<script"),
+    );
+    const at = (tag) => template.indexOf(tag);
+    expect(at("<ReadingListMenu")).toBeGreaterThan(at("<v-toolbar-items"));
+    expect(at("<BookmarkButton")).toBeGreaterThan(at("<ReadingListMenu"));
+    expect(at("<MetadataDialog")).toBeGreaterThan(at("<BookmarkButton"));
+    // Inside the toolbar, not hung from the header below it.
+    expect(at("<BookmarkButton")).toBeLessThan(at("</v-toolbar>"));
   });
 });

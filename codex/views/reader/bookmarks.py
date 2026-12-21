@@ -8,8 +8,6 @@ request's user, else its session, as for read states. Writes are
 synchronous.
 """
 
-from typing import Final
-
 from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -23,22 +21,14 @@ from codex.serializers.models.bookmark import (
 from codex.views.auth import AuthFilterAPIView
 from codex.views.read_state import OwnerFilterMixin
 
-#: Writes land on a stamped (missing) comic, so a mark made in an open book
-#: during a filesystem outage is kept.
-_WRITES_INCLUDE_MISSING: Final = True
-#: Reads hide it, as every listing does. The one place to change if the
-#: open book's list should stay readable on a stamped comic.
-_LIST_INCLUDES_MISSING: Final = False
-
 
 class BookmarksView(OwnerFilterMixin, AuthFilterAPIView):
     """List the owner's page bookmarks in a comic."""
 
-    def _get_comic(self, *, include_missing: bool) -> Comic:
+    def _get_comic(self) -> Comic:
         """Find the comic the user may see, or 404."""
-        visible = self.get_acl_filter(
-            Comic, self.request.user, include_missing=include_missing
-        )
+        # The reader stays open on a stamped comic (D8); so do its bookmarks.
+        visible = self.get_acl_filter(Comic, self.request.user, include_missing=True)
         pk = self.kwargs.get("pk")
         comic = Comic.objects.filter(visible, pk=pk).only("pk", "page_count").first()
         if comic is None:
@@ -78,7 +68,7 @@ class BookmarksView(OwnerFilterMixin, AuthFilterAPIView):
     @extend_schema(responses=BookmarkSerializer(many=True))
     def get(self, *_args, **_kwargs) -> Response:
         """List the owner's bookmarks in the comic."""
-        comic = self._get_comic(include_missing=_LIST_INCLUDES_MISSING)
+        comic = self._get_comic()
         return self._list(comic, self._get_read_owner())
 
 
@@ -87,7 +77,7 @@ class BookmarkView(BookmarksView):
 
     def _get_page_comic(self) -> tuple[Comic, int]:
         """Find the comic and check the page is one of its pages."""
-        comic = self._get_comic(include_missing=_WRITES_INCLUDE_MISSING)
+        comic = self._get_comic()
         page = self.kwargs["page"]
         if not 0 <= page < comic.page_count:
             reason = f"page {page} is not a page of comic {comic.pk}"
