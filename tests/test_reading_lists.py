@@ -23,7 +23,6 @@ from django.test import Client, TestCase
 from codex.librarian.scribe.readinglists.live import add_item
 from codex.librarian.scribe.readinglists.sync import sync_tag_lists
 from codex.models import (
-    Bookmark,
     Comic,
     Folder,
     Imprint,
@@ -32,6 +31,7 @@ from codex.models import (
     ReadingList,
     ReadingListEntry,
     ReadingListSource,
+    ReadState,
     Series,
     StoryArc,
     StoryArcNumber,
@@ -327,15 +327,15 @@ class VisibilityTests(ReadingListFixture):
             ("Shared", 2, 2)
         ]
 
-    def test_bookmark_skips_private_list(self) -> None:
+    def test_read_state_skips_private_list(self) -> None:
         """Marking a private list read reaches none of its comics."""
         response = self.client.patch(
-            f"/api/v4/browse/arcs/{self.private.pk}/bookmark",
+            f"/api/v4/browse/arcs/{self.private.pk}/read-state",
             data=json.dumps({"finished": True}),
             content_type="application/json",
         )
         assert response.status_code < 500  # noqa: PLR2004
-        assert not Bookmark.objects.filter(user=self.other, finished=True).exists()
+        assert not ReadState.objects.filter(user=self.other, finished=True).exists()
 
     def test_owner_sees_own_list(self) -> None:
         """The owner browses their own list."""
@@ -477,7 +477,7 @@ class ReadingListOPDSContinueTests(ReadingListFixture):
         self.client.force_login(self.user)
 
     def _finish(self, comic: Comic) -> None:
-        Bookmark.objects.create(user=self.user, comic=comic, page=9, finished=True)
+        ReadState.objects.create(user=self.user, comic=comic, page=9, finished=True)
 
     def _continue(self) -> list[str]:
         cache.clear()

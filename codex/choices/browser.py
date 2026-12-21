@@ -8,7 +8,7 @@ from comicbox.enums.maps.identifiers import ID_SOURCE_NAME_MAP
 
 from codex.views.browser.const import BROWSER_FILTER_KEYS
 
-BROWSER_BOOKMARK_FILTER_CHOICES = MappingProxyType(
+BROWSER_READ_STATE_FILTER_CHOICES = MappingProxyType(
     {
         "": "All",
         "IN_PROGRESS": "In Progress",
@@ -68,7 +68,7 @@ BROWSER_ORDER_BY_CHOICES = MappingProxyType(
         "imprint_name": "Imprint",
         "issue": "Issue",
         "language": "Language",
-        "bookmark_updated_at": "Last Read",
+        "last_read_at": "Last Read",
         "locations": "Locations",
         "main_character": "Main Character",
         "main_team": "Main Team",
@@ -97,6 +97,10 @@ BROWSER_ORDER_BY_CHOICES = MappingProxyType(
         "year": "Year",
     }
 )
+# Old names that clients outside the install may still send: OPDS feed URLs a
+# reader app saved, API scripts. Accepted on input, never emitted.
+BROWSER_LEGACY_FILTER_KEYS = MappingProxyType({"bookmark": "read_state"})
+BROWSER_LEGACY_ORDER_BY_KEYS = MappingProxyType({"bookmark_updated_at": "last_read_at"})
 # Subset of order-by keys that make sense in cover view's dropdown.
 # The full enum (33 keys) is needed for the table view's header-click
 # sorting, but most of the table-only additions (reading_direction,
@@ -114,7 +118,7 @@ BROWSER_COVER_ORDER_BY_KEYS = frozenset(
         "community_rating",
         "filename",
         "size",
-        "bookmark_updated_at",
+        "last_read_at",
         "sort_name",
         "page_count",
         "date",
@@ -180,7 +184,7 @@ _IDENTIFIER_SOURCES = MappingProxyType(
 )
 BROWSER_CHOICES = MappingProxyType(
     {
-        "BOOKMARK_FILTER": BROWSER_BOOKMARK_FILTER_CHOICES,
+        "READ_STATE_FILTER": BROWSER_READ_STATE_FILTER_CHOICES,
         "ORDER_BY": BROWSER_ORDER_BY_CHOICES,
         "COVER_ORDER_BY_KEYS": tuple(sorted(BROWSER_COVER_ORDER_BY_KEYS)),
         "EXTRA_SORT_UNSUPPORTED_KEYS": tuple(
@@ -204,7 +208,7 @@ BROWSER_CHOICES = MappingProxyType(
 # used by the backend (models / serializers) but no JSON dump is needed.
 BROWSER_CHOICES_VUETIFY_KEYS = frozenset(
     {
-        "BOOKMARK_FILTER",
+        "READ_STATE_FILTER",
         "ORDER_BY",
         "COVER_ORDER_BY_KEYS",
         "EXTRA_SORT_UNSUPPORTED_KEYS",
@@ -304,7 +308,7 @@ _DEFAULT_SHOW = MappingProxyType(
 )
 _DEFAULT_FILTERS = MappingProxyType(
     {
-        "bookmark": "",
+        "read_state": "",
         **dict.fromkeys(BROWSER_FILTER_KEYS, ()),
         # Not a filter of comics: the filters set to match all ticked.
         "match_all": (),
@@ -554,9 +558,9 @@ BROWSER_TABLE_COLUMNS = MappingProxyType(
             "editable": False,
             "edit_widget": None,
         },
-        "bookmark_updated_at": {
+        "last_read_at": {
             "label": "Last Read",
-            "sort_key": "bookmark_updated_at",
+            "sort_key": "last_read_at",
             "m2m": False,
             "editable": False,
             "edit_widget": None,

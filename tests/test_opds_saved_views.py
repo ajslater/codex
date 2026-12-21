@@ -75,7 +75,7 @@ _SELF_REL: Final = "self"
 # ``monochrome`` offer no "None" choice.
 _FILTER_SAMPLES: Final = MappingProxyType(
     {
-        "bookmark": "UNREAD",
+        "read_state": "UNREAD",
         "reading_list_kind": ["mine", "curated"],
         "match_all": ["series_groups", "characters"],
         "age_rating_metron": [None, 2],
@@ -296,7 +296,7 @@ class OPDSSavedViewStartPageTestCase(KeepReadingSeedTestCase):
         return next(link["href"] for link in group["links"] if link["rel"] == _SELF_REL)
 
     def test_a_placed_view_is_a_v1_entry_and_a_v2_group(self) -> None:
-        _seed_view(self.user, "Unread Ser", filters={"bookmark": "UNREAD"})
+        _seed_view(self.user, "Unread Ser", filters={"read_state": "UNREAD"})
         self._login()
 
         assert _v1_entry_href(self._v1(self.client), "Unread Ser")

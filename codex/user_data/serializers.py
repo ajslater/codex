@@ -109,31 +109,29 @@ def serialize_library(library) -> tuple[str, tuple[str, ...], dict[str, Any]]:
     )
 
 
-# ── Bookmark ─────────────────────────────────────────────────────────
+# ── ReadState ─────────────────────────────────────────────────────────
 
 
-def serialize_bookmark(
-    bookmark,
+def serialize_read_state(
+    read_state,
 ) -> tuple[str, tuple[str, ...], dict[str, Any]] | None:
     """
-    Bookmark row keyed by ``(username, comic_path)``.
+    Read state row keyed by ``(username, comic_path)``.
 
-    Anonymous (``user IS NULL``) bookmarks are ephemeral by design —
-    they get a synthetic session id from Django, not a persistent
-    user. Returning ``None`` tells the signal handler to skip the
-    sidecar write.
+    Skip anonymous-session rows (no username): they belong to a session,
+    which a restore cannot bring back.
     """
-    if bookmark.user_id is None:
+    if read_state.user_id is None:
         return None
     return (
-        "bookmarks",
+        "read_states",
         ("username", "comic_path"),
         {
-            "username": bookmark.user.username,
-            "comic_path": str(bookmark.comic.path),
-            "page": bookmark.page,
-            "finished": int(bool(bookmark.finished)),
-            "updated_at": _datetime_str(getattr(bookmark, "updated_at", None)),
+            "username": read_state.user.username,
+            "comic_path": str(read_state.comic.path),
+            "page": read_state.page,
+            "finished": int(bool(read_state.finished)),
+            "updated_at": _datetime_str(getattr(read_state, "updated_at", None)),
         },
     )
 
@@ -204,7 +202,7 @@ def serialize_settings_browser(
 
 
 # Filter columns written apart from the tag and scalar columns.
-_SPECIAL_FILTER_COLUMNS: Final = frozenset({"bookmark", "reading_lists"})
+_SPECIAL_FILTER_COLUMNS: Final = frozenset({"read_state", "reading_lists"})
 
 
 def _rewrite_filter_value(column: str, value: Any) -> Any:
@@ -291,7 +289,7 @@ def serialize_settings_filters(
         "username": browser.user.username,
         "client": browser.client,
         "name": browser.name,
-        "bookmark": filters.bookmark,
+        "read_state": filters.read_state,
     }
     data["reading_lists"] = json.dumps(
         _filter_reading_list_uuids(filters, browser.user), separators=(",", ":")
@@ -430,7 +428,7 @@ SETTINGS_DEFAULTS_TEXT = (
     "top_collection",
     "order_by",
     "view_mode",
-    "bookmark",
+    "read_state",
     "fit_to",
     "reading_direction",
 )

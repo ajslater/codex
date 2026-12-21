@@ -4,7 +4,7 @@ Tests for ``TagWriter``'s rename-first flow and its inline database sync.
 Renaming happens before the write, and every move it causes is applied to
 the database before ``write_tags`` returns. That ordering is the whole
 point: no scan can be processed while the database disagrees with the
-disk, so a comic keeps its bookmarks through a rename, a conversion, or
+disk, so a comic keeps its read states through a rename, a conversion, or
 both. What remains queued is only the metadata re-read, which names a path
 the database already holds.
 """
@@ -211,7 +211,7 @@ class TagWriterRenameFirstTests(TestCase):
         assert not _imports(queue)
 
     def test_the_row_keeps_its_identity(self) -> None:
-        """The row is moved, not replaced, so its bookmarks survive."""
+        """The row is moved, not replaced, so its read states survive."""
         comic = _make_comic(events=False)
         pk = comic.pk
         queue = _FakeQueue()

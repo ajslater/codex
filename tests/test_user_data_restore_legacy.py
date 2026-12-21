@@ -157,7 +157,7 @@ class LegacyKeyRenameTests(TestCase):
         show, _ = SettingsBrowserShow.objects.get_or_create()
         browser = SettingsBrowser.objects.create(user=user, show=show)
         # A legacy sidecar row: critical_rating column, no community_rating.
-        row = {"bookmark": "", "favorite": 0, "critical_rating": "[4.5]"}
+        row = {"read_state": "", "favorite": 0, "critical_rating": "[4.5]"}
         _restore_one_filter(row, browser, RestoreReport())
         filters = SettingsBrowserFilters.objects.get(browser=browser)
         assert filters.community_rating == [4.5]

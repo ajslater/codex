@@ -34,6 +34,7 @@ from codex.user_data.restore_filters import restore_list_kinds, restore_match_al
 from codex.user_data.restore_reading_lists import restore_reading_lists
 from codex.user_data.restore_settings_reader import restore_settings_reader
 from codex.user_data.restore_shelves import (
+    has_table,
     resolve_filter_shelves,
     restore_shelf_items,
     restore_shelves,
@@ -105,7 +106,7 @@ def restore(
         _restore_timestamps(store, report, dry_run=dry_run)
         _restore_tagging_defaults(store, report, dry_run=dry_run)
         _restore_settings_defaults(store, report, dry_run=dry_run)
-        _restore_bookmarks(store, report, dry_run=dry_run)
+        _restore_read_states(store, report, dry_run=dry_run)
         # Before the shelf items and saved filters, which find lists by UUID.
         restore_reading_lists(
             store, report, resolve_browse_collection_pks, dry_run=dry_run
@@ -497,6 +498,12 @@ def _build_settings_defaults(row, carried: frozenset[str]) -> dict[str, Any]:
     defaults.update(
         {key: bool(row[key]) for key in SETTINGS_DEFAULTS_BOOLS if key in carried}
     )
+    if (
+        "read_state" not in carried
+        and _LEGACY_READ_STATE_COLUMN in carried
+        and row[_LEGACY_READ_STATE_COLUMN] is not None
+    ):
+        defaults["read_state"] = row[_LEGACY_READ_STATE_COLUMN]
     # Retired sort keys and columns are renamed, as the per-user rows are.
     if "order_by" in defaults:
         defaults["order_by"] = _rename_sort_key(defaults["order_by"])
@@ -568,36 +575,45 @@ def _restore_settings_defaults(
     report.note_written("settings_defaults")
 
 
-def _restore_bookmarks(
+# A backup written at sidecar schema 8 or earlier names read states
+# ``bookmarks``, and the read state filter column ``bookmark``.
+_LEGACY_READ_STATES_TABLE: Final = "bookmarks"
+_LEGACY_READ_STATE_COLUMN: Final = "bookmark"
+
+
+def _restore_read_states(
     store: SidecarStore, report: RestoreReport, *, dry_run: bool
 ) -> None:
-    """Restore Bookmark rows; missing comics are logged and skipped."""
+    """Restore ReadState rows; missing comics are logged and skipped."""
     from django.contrib.auth import get_user_model
 
     from codex.models import Comic
-    from codex.models.bookmark import Bookmark
+    from codex.models.read_state import ReadState
 
     user_model = get_user_model()
-    for row in store.fetchall("bookmarks"):
+    tables = ["read_states"]
+    if has_table(store, _LEGACY_READ_STATES_TABLE):
+        tables.append(_LEGACY_READ_STATES_TABLE)
+    for row in (row for table in tables for row in store.fetchall(table)):
         if dry_run:
-            report.note_written("bookmarks")
+            report.note_written("read_states")
             continue
         user = user_model.objects.filter(username=row["username"]).first()
         if user is None:
-            report.note_skipped("bookmarks", f"missing user {row['username']!r}")
+            report.note_skipped("read_states", f"missing user {row['username']!r}")
             continue
         comic_pks = watched_path_pks(Comic, row["comic_path"])
         if not comic_pks:
-            report.note_skipped("bookmarks", f"missing comic {row['comic_path']!r}")
+            report.note_skipped("read_states", f"missing comic {row['comic_path']!r}")
             continue
         for comic_pk in comic_pks:
-            Bookmark.objects.update_or_create(
+            ReadState.objects.update_or_create(
                 user=user,
                 session=None,
                 comic_id=comic_pk,
                 defaults={"page": row["page"], "finished": bool(row["finished"])},
             )
-        report.note_written("bookmarks")
+        report.note_written("read_states")
 
 
 # ── Browser settings ─────────────────────────────────────────────────
@@ -660,6 +676,8 @@ _SORT_KEY_RENAMES: Final[dict[str, str]] = {
     "shelved": "reading_lists",
     # Story arcs and reading lists are one concept: Reading Lists.
     "story_arcs": "reading_lists",
+    # Bookmarks became read states (0067).
+    "bookmark_updated_at": "last_read_at",
 }
 
 
@@ -862,7 +880,10 @@ def _restore_one_filter(row, browser, report: RestoreReport) -> None:
 
     row_keys = row.keys()
     defaults: dict[str, Any] = {
-        "bookmark": row["bookmark"] or "",
+        # An older backup gets an empty ``read_state`` column on open.
+        "read_state": row["read_state"]
+        or _row_column(row, _LEGACY_READ_STATE_COLUMN)
+        or "",
         "reading_list_kind": restore_list_kinds(row_keys, row),
         "match_all": restore_match_all(row_keys, row),
         # An older backup's shelves are personal lists now: one filter.

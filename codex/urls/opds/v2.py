@@ -22,7 +22,7 @@ urlpatterns = [
         name="manifest",
     ),
     # Progression GET / PUT is correctness-sensitive — a PUT mutates
-    # the bookmark, and a GET within the cache window would otherwise
+    # the read state, and a GET within the cache window would otherwise
     # return the pre-PUT position (multi-device sync would also see
     # stale data). cache_page only caches GETs, but the freshness
     # cost outweighs the ~9-query saving. Comic-only: the ``group``

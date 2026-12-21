@@ -30,9 +30,9 @@ from codex.models import (
     AdminFlag,
     AgeRating,
     AgeRatingMetron,
-    Bookmark,
     Comic,
     ComicKoreaderHash,
+    ReadState,
 )
 from codex.models.auth import UserAuth
 from codex.views.koreader.progress import CODEX_DEVICE_ID, map_push
@@ -76,7 +76,7 @@ class KOSyncFlagTestCase(KOSyncTestCase):
         )
         for response in responses:
             assert response.status_code == _HTTP_NOT_FOUND, response
-        assert not self._bookmarks()
+        assert not self._read_states()
 
     def test_healthcheck(self) -> None:
         """Up, without credentials."""
@@ -144,7 +144,7 @@ class KOSyncAuthTestCase(KOSyncTestCase):
         """A push without credentials stores nothing."""
         response = self._push(binary_hash(self.comic), HTTP_ACCEPT=ACCEPT)
         assert response.status_code == _HTTP_UNAUTHORIZED
-        assert not self._bookmarks()
+        assert not self._read_states()
 
 
 class KOSyncProgressTestCase(KOSyncTestCase):
@@ -157,7 +157,7 @@ class KOSyncProgressTestCase(KOSyncTestCase):
         body = push.json()
         assert body["document"] == binary_hash(self.comic)
         assert isinstance(body["timestamp"], int)
-        assert self._bookmarks() == [(self.comic.pk, _STORED_PAGE, False)]
+        assert self._read_states() == [(self.comic.pk, _STORED_PAGE, False)]
 
     def test_pull_reads_back_the_one_based_page(self) -> None:
         """The pushed position pulls back as "5" with the push's timestamp."""
@@ -189,11 +189,11 @@ class KOSyncProgressTestCase(KOSyncTestCase):
             **self._headers(),
         )
         assert response.status_code == _HTTP_OK
-        assert self._bookmarks() == [(self.comic.pk, 2, False)]
+        assert self._read_states() == [(self.comic.pk, 2, False)]
 
     def test_pull_of_codex_progress(self) -> None:
         """A position read on the web pulls to the device."""
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=9)
+        ReadState.objects.create(user=self.user, comic=self.comic, page=9)
         doc = self._pull(binary_hash(self.comic)).json()
         assert doc["progress"] == "10"
         assert doc["percentage"] == _HALF
@@ -201,14 +201,14 @@ class KOSyncProgressTestCase(KOSyncTestCase):
     def test_last_page_finishes(self) -> None:
         """Page 20 of 20 marks the comic read."""
         self._push(binary_hash(self.comic), progress="20", percentage=1.0)
-        assert self._bookmarks() == [(self.comic.pk, PAGE_COUNT - 1, True)]
+        assert self._read_states() == [(self.comic.pk, PAGE_COUNT - 1, True)]
         doc = self._pull(binary_hash(self.comic)).json()
         assert doc["progress"] == str(PAGE_COUNT)
         assert doc["percentage"] == 1.0
 
     def test_finished_without_a_page_pulls_the_last_page(self) -> None:
         """Marked read in the browser: the device jumps to the end."""
-        Bookmark.objects.create(user=self.user, comic=self.comic, finished=True)
+        ReadState.objects.create(user=self.user, comic=self.comic, finished=True)
         assert self._pull(binary_hash(self.comic)).json()["progress"] == str(PAGE_COUNT)
 
     def test_out_of_range_page_is_clamped(self) -> None:
@@ -220,9 +220,9 @@ class KOSyncProgressTestCase(KOSyncTestCase):
         which only "mark unread" undoes.
         """
         self._push(binary_hash(self.comic), progress="99", percentage=0.99)
-        assert self._bookmarks() == [(self.comic.pk, PAGE_COUNT - 1, False)]
+        assert self._read_states() == [(self.comic.pk, PAGE_COUNT - 1, False)]
         self._push(binary_hash(self.comic), progress="100", percentage=1.0)
-        assert self._bookmarks() == [(self.comic.pk, PAGE_COUNT - 1, True)]
+        assert self._read_states() == [(self.comic.pk, PAGE_COUNT - 1, True)]
 
     def test_percentage_fallback_when_page_counts_differ(self) -> None:
         """
@@ -231,7 +231,7 @@ class KOSyncProgressTestCase(KOSyncTestCase):
         Page 10 of 40 is a quarter through: page 5 of 20, stored as 4.
         """
         self._push(binary_hash(self.comic), progress="10", percentage=0.25)
-        assert self._bookmarks() == [(self.comic.pk, _STORED_PAGE, False)]
+        assert self._read_states() == [(self.comic.pk, _STORED_PAGE, False)]
 
     def test_percentage_fallback_when_progress_is_not_a_page(self) -> None:
         """An xpointer is not a page number; use the percentage."""
@@ -240,13 +240,13 @@ class KOSyncProgressTestCase(KOSyncTestCase):
             progress="/body/DocFragment[3]/body/p[1]",
             percentage=0.5,
         )
-        assert self._bookmarks() == [(self.comic.pk, 9, False)]
+        assert self._read_states() == [(self.comic.pk, 9, False)]
 
     def test_unmappable_push_is_200_and_stores_nothing(self) -> None:
         """An unreadable page and an out-of-range percentage store nothing."""
         response = self._push(binary_hash(self.comic), progress="x", percentage=5)
         assert response.status_code == _HTTP_OK
-        assert not self._bookmarks()
+        assert not self._read_states()
 
     def _malformed_bodies(self) -> tuple[tuple[Any, int], ...]:
         good = {
@@ -282,24 +282,24 @@ class KOSyncProgressTestCase(KOSyncTestCase):
         assert [(r.status_code, r.json()["code"]) for r, _ in results] == [
             (_HTTP_FORBIDDEN, code) for _, code in results
         ]
-        assert not self._bookmarks()
+        assert not self._read_states()
 
     def test_percentage_zero_is_a_value(self) -> None:
         """0 is a legal percentage, not a missing field."""
         response = self._push(binary_hash(self.comic), progress="1", percentage=0)
         assert response.status_code == _HTTP_OK
-        assert self._bookmarks() == [(self.comic.pk, 0, False)]
+        assert self._read_states() == [(self.comic.pk, 0, False)]
 
     def test_unread_pull_is_empty(self) -> None:
-        """No bookmark, or a page-0 unfinished one, is no progress."""
+        """No read state, or a page-0 unfinished one, is no progress."""
         assert self._pull(binary_hash(self.comic)).json() == {}
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=0)
+        ReadState.objects.create(user=self.user, comic=self.comic, page=0)
         assert self._pull(binary_hash(self.comic)).json() == {}
 
     def test_filename_hash_matches(self) -> None:
         """Devices set to Filename matching find the same comic."""
         self._push(name_hash(self.comic))
-        assert self._bookmarks() == [(self.comic.pk, _STORED_PAGE, False)]
+        assert self._read_states() == [(self.comic.pk, _STORED_PAGE, False)]
         assert self._pull(name_hash(self.comic)).json()["progress"] == "5"
 
     def test_a_shared_file_name_matches_nothing(self) -> None:
@@ -314,14 +314,14 @@ class KOSyncProgressTestCase(KOSyncTestCase):
         ComicKoreaderHash.objects.filter(comic_id=namesake.pk).update(
             name_hash=name_hash(self.comic)
         )
-        Bookmark.objects.create(user=self.user, comic=namesake, page=9)
+        ReadState.objects.create(user=self.user, comic=namesake, page=9)
         response = self._push(
             name_hash(self.comic),
             progress=str(self.COMIC_PAGE_COUNT),
             percentage=1.0,
         )
         assert response.status_code == _HTTP_OK
-        assert self._bookmarks() == [(namesake.pk, _WEB_PAGE, False)]
+        assert self._read_states() == [(namesake.pk, _WEB_PAGE, False)]
         assert self._pull(name_hash(self.comic)).json() == {}
 
     def test_a_hidden_namesake_does_not_spoil_a_unique_name(self) -> None:
@@ -330,7 +330,7 @@ class KOSyncProgressTestCase(KOSyncTestCase):
             name_hash=name_hash(self.comic)
         )
         self._push(name_hash(self.comic))
-        assert self._bookmarks() == [(self.comic.pk, _STORED_PAGE, False)]
+        assert self._read_states() == [(self.comic.pk, _STORED_PAGE, False)]
         assert self._pull(name_hash(self.comic)).json()["progress"] == "5"
 
     def test_uncounted_pages_store_and_pull_nothing(self) -> None:
@@ -341,8 +341,8 @@ class KOSyncProgressTestCase(KOSyncTestCase):
         """
         Comic.objects.filter(pk=self.comic.pk).update(page_count=0)
         assert self._push(binary_hash(self.comic)).status_code == _HTTP_OK
-        assert not self._bookmarks()
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=3)
+        assert not self._read_states()
+        ReadState.objects.create(user=self.user, comic=self.comic, page=3)
         assert self._pull(binary_hash(self.comic)).json() == {}
 
     def test_a_crafted_page_is_not_a_500(self) -> None:
@@ -355,13 +355,13 @@ class KOSyncProgressTestCase(KOSyncTestCase):
         """Upper-case hex matches; the response echoes what was sent."""
         upper = str(binary_hash(self.comic)).upper()
         assert self._push(upper).json()["document"] == upper
-        assert self._bookmarks() == [(self.comic.pk, _STORED_PAGE, False)]
+        assert self._read_states() == [(self.comic.pk, _STORED_PAGE, False)]
         assert self._pull(upper).json()["document"] == upper
 
     def test_other_users_progress_is_not_pulled(self) -> None:
-        """Bookmarks are per user."""
+        """Read states are per user."""
         other = User.objects.create_user(username="other", password="x")  # noqa: S106
-        Bookmark.objects.create(user=other, comic=self.comic, page=9)
+        ReadState.objects.create(user=other, comic=self.comic, page=9)
         assert self._pull(binary_hash(self.comic)).json() == {}
 
 
@@ -373,7 +373,7 @@ class KOSyncACLTestCase(KOSyncTestCase):
         push = self._push(_UNKNOWN_HASH)
         assert push.status_code == _HTTP_OK
         assert push.json()["document"] == _UNKNOWN_HASH
-        assert not self._bookmarks()
+        assert not self._read_states()
         pull = self._pull(_UNKNOWN_HASH)
         assert pull.status_code == _HTTP_OK
         assert pull.json() == {}
@@ -382,16 +382,16 @@ class KOSyncACLTestCase(KOSyncTestCase):
         """Anything that isn't 32 hex digits is unknown, not an error."""
         assert self._push("not-a-hash").status_code == _HTTP_OK
         assert self._pull("not-a-hash").json() == {}
-        assert not self._bookmarks()
+        assert not self._read_states()
 
     def test_private_library_is_indistinguishable_from_unknown(self) -> None:
         """Library-group ACL: nothing stored, nothing read, same shapes."""
-        Bookmark.objects.create(user=self.user, comic=self.private_comic, page=9)
+        ReadState.objects.create(user=self.user, comic=self.private_comic, page=9)
         push = self._push(binary_hash(self.private_comic))
         unknown = self._push(_UNKNOWN_HASH)
         assert push.status_code == unknown.status_code == _HTTP_OK
         assert set(push.json()) == set(unknown.json())
-        assert Bookmark.objects.get(comic=self.private_comic).page == _WEB_PAGE
+        assert ReadState.objects.get(comic=self.private_comic).page == _WEB_PAGE
         assert self._pull(binary_hash(self.private_comic)).json() == {}
 
     def test_age_rating_ceiling(self) -> None:
@@ -404,28 +404,28 @@ class KOSyncACLTestCase(KOSyncTestCase):
         UserAuth.objects.filter(user=self.user).update(age_rating_metron=teen)
         cache.clear()
         assert self._push(binary_hash(adult)).status_code == _HTTP_OK
-        assert not Bookmark.objects.filter(comic=adult).exists()
-        Bookmark.objects.create(user=self.user, comic=adult, page=9)
+        assert not ReadState.objects.filter(comic=adult).exists()
+        ReadState.objects.create(user=self.user, comic=adult, page=9)
         assert self._pull(binary_hash(adult)).json() == {}
 
     def test_duplicate_hashes(self) -> None:
         """
         Two visible copies of one file share a hash.
 
-        A push updates both; a pull returns the newer bookmark.
+        A push updates both; a pull returns the newer read state.
         """
         twin = self._make_comic(self.library, "twin")
         ComicKoreaderHash.objects.filter(comic_id=twin.pk).update(
             binary_hash=binary_hash(self.comic)
         )
         self._push(binary_hash(self.comic))
-        assert self._bookmarks() == [
+        assert self._read_states() == [
             (self.comic.pk, _STORED_PAGE, False),
             (twin.pk, _STORED_PAGE, False),
         ]
-        Bookmark.objects.filter(comic=twin).update(page=14)
-        Bookmark.objects.filter(comic=self.comic).update(
-            updated_at=Bookmark.objects.get(comic=twin).updated_at.replace(year=2000)
+        ReadState.objects.filter(comic=twin).update(page=14)
+        ReadState.objects.filter(comic=self.comic).update(
+            updated_at=ReadState.objects.get(comic=twin).updated_at.replace(year=2000)
         )
         assert self._pull(binary_hash(self.comic)).json()["progress"] == "15"
 

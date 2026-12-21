@@ -9,7 +9,7 @@ from loguru import logger
 from rest_framework.response import Response
 
 from codex.choices.notifications import Notifications
-from codex.librarian.bookmark.tasks import (
+from codex.librarian.clerk.tasks import (
     ClearLibrarianStatusTask,
     CodexLatestVersionTask,
 )
@@ -38,7 +38,7 @@ from codex.librarian.scribe.janitor.tasks import (
     JanitorBackupTask,
     JanitorCleanCoversTask,
     JanitorCleanFKsTask,
-    JanitorCleanupBookmarksTask,
+    JanitorCleanupReadStatesTask,
     JanitorCleanupSessionsTask,
     JanitorCleanupSettingsTask,
     JanitorCleanupTaggingStateTask,
@@ -118,7 +118,7 @@ _TASK_MAP = MappingProxyType(
         "cleanup_fks": JanitorCleanFKsTask(),
         "cleanup_db_custom_covers": JanitorCleanCoversTask(),
         "cleanup_sessions": JanitorCleanupSessionsTask(),
-        "cleanup_bookmarks": JanitorCleanupBookmarksTask(),
+        "cleanup_read_states": JanitorCleanupReadStatesTask(),
         "cleanup_settings": JanitorCleanupSettingsTask(),
         "cleanup_tagging_state": JanitorCleanupTaggingStateTask(),
         "koreader_hash": JanitorKoreaderHashTask(),
@@ -182,10 +182,10 @@ class AdminLibrarianTaskView(AdminAPIView):
 
     def _get_task(self, name, pk) -> LibrarianTask | None:
         """Stuff library ids into tasks."""
-        if name == "notify_bookmark_changed":
+        if name == "notify_read_state_changed":
             uid = self.request.user.pk
             group = f"user_{uid}"
-            return NotifierTask(Notifications.BOOKMARK, group)
+            return NotifierTask(Notifications.READ_STATE, group)
         task = _TASK_MAP.get(name)
         if isinstance(task, FSPollLibrariesTask):
             # ``_TASK_MAP`` holds a single shared ``FSPollLibrariesTask``

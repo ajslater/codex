@@ -43,9 +43,9 @@ from codex.views.const import (
 from codex.views.mixins import SharedAnnotationsMixin
 from codex.views.readinglists.access import visible_lists
 
-# The ``FilteredRelation`` alias for the requesting user's own bookmark row.
-# See ``BrowserAnnotateOrderView.alias_my_bookmark``.
-MY_BOOKMARK_ALIAS = "my_bm"
+# The ``FilteredRelation`` alias for the requesting user's own read state row.
+# See ``BrowserAnnotateOrderView.alias_my_read_state``.
+MY_READ_STATE_ALIAS = "my_rs"
 
 _ORDER_AGGREGATE_FUNCS = MappingProxyType(
     # These are annotated to order_value because they're simple relations.
@@ -92,7 +92,7 @@ _ORDER_AGGREGATE_FUNCS = MappingProxyType(
 _ANNOTATED_ORDER_FIELDS = frozenset(
     # These are annotated with their own functions
     {
-        "bookmark_updated_at",
+        "last_read_at",
         "child_count",
         "filename",
         "search_score",
@@ -113,7 +113,7 @@ class BrowserAnnotateOrderView(BrowserOrderByView, SharedAnnotationsMixin):
     def __init__(self, *args, **kwargs) -> None:
         """Set params for the type checker."""
         super().__init__(*args, **kwargs)
-        self.bmua_is_max = False
+        self.lra_is_max = False
         self._child_count_annotated = False
 
     @cached_property
@@ -288,13 +288,13 @@ class BrowserAnnotateOrderView(BrowserOrderByView, SharedAnnotationsMixin):
 
         return qs.alias(story_arc_number=story_arc_number)
 
-    def alias_my_bookmark(self, qs):
+    def alias_my_read_state(self, qs):
         """
-        Alias ``my_bm``: the bookmark join restricted to *my* bookmark row.
+        Alias ``my_rs``: the read state join restricted to *my* read state row.
 
-        Every bookmark reference on a collection queryset goes through this
-        alias instead of the bare ``comic__bookmark`` relation. The bare
-        relation joins on ``comic_id`` alone, so a comic carrying bookmarks
+        Every read state reference on a collection queryset goes through this
+        alias instead of the bare ``comic__readstate`` relation. The bare
+        relation joins on ``comic_id`` alone, so a comic carrying read states
         from N users or sessions contributes N joined rows and multiplies
         every plain ``Sum`` over the comic join — the fan-out that
         ``Sum(distinct=True)`` used to paper over (and, being a sum of
@@ -306,14 +306,14 @@ class BrowserAnnotateOrderView(BrowserOrderByView, SharedAnnotationsMixin):
 
         Aliased unconditionally for collection querysets and idempotent:
         Django prunes a ``FilteredRelation`` that nothing references, so
-        paths that never read a bookmark emit no extra join.
+        paths that never read a read state emit no extra join.
         """
-        if qs.model is Comic or MY_BOOKMARK_ALIAS in qs.query.annotations:
+        if qs.model is Comic or MY_READ_STATE_ALIAS in qs.query.annotations:
             return qs
-        rel = self.get_bm_rel(qs.model)
-        condition = self.get_my_bookmark_filter(rel)
+        rel = self.get_rs_rel(qs.model)
+        condition = self.get_my_read_state_filter(rel)
         return qs.alias(
-            **{MY_BOOKMARK_ALIAS: FilteredRelation(rel, condition=condition)}
+            **{MY_READ_STATE_ALIAS: FilteredRelation(rel, condition=condition)}
         )
 
     def _annotate_page_count(self, qs):
@@ -329,8 +329,8 @@ class BrowserAnnotateOrderView(BrowserOrderByView, SharedAnnotationsMixin):
         # A plain Sum over the comic join. ``distinct=True`` here was
         # ``SUM(DISTINCT page_count)``, which sums the distinct *values* —
         # 12 issues of 24 pages summed to 24. It only looked plausible
-        # because it also masked the bookmark-join fan-out; that is now
-        # handled at the join (see ``alias_my_bookmark``).
+        # because it also masked the read state join fan-out; that is now
+        # handled at the join (see ``alias_my_read_state``).
         page_count_sum = Sum(rel)
         if self.TARGET == "browser":
             qs = qs.alias(page_count=page_count_sum)
@@ -338,10 +338,10 @@ class BrowserAnnotateOrderView(BrowserOrderByView, SharedAnnotationsMixin):
             qs = qs.annotate(page_count=page_count_sum)
         return qs
 
-    def _annotate_bookmark_updated_at(self, qs) -> QuerySet:
+    def _annotate_last_read_at(self, qs) -> QuerySet:
         # Aggregate triggers:
         # - OPDS acquisition needs the per-entry "last read" timestamp.
-        # - Sorting by ``bookmark_updated_at`` needs it as the order key.
+        # - Sorting by ``last_read_at`` needs it as the order key.
         # - Collection rows in table view display it as a column; the cell
         #   display path (``_emit_column`` → ``getattr``) reads the
         #   annotation directly, so without this branch the column would
@@ -349,30 +349,30 @@ class BrowserAnnotateOrderView(BrowserOrderByView, SharedAnnotationsMixin):
         #   aggregated as a Comic-relative scalar without the user
         #   filter). Comic rows keep going through
         #   ``annotate_comic_extra_specials`` to avoid double-annotation.
-        primary = self.is_opds_acquisition or self.order_key == "bookmark_updated_at"
+        primary = self.is_opds_acquisition or self.order_key == "last_read_at"
         table_column = (
             qs.model is not Comic
             and self.params.get("view_mode") == "table"
-            and self.order_key != "bookmark_updated_at"
+            and self.order_key != "last_read_at"
         )
         if not primary and not table_column:
             return qs
         agg_func = self.order_agg_func if primary else Max
-        qs = self.alias_my_bookmark(qs)
-        bmua_agg = self.get_max_bookmark_updated_at_aggregate(
-            qs.model, agg_func=agg_func, bm_rel=self.collection_bm_rel(qs.model)
+        qs = self.alias_my_read_state(qs)
+        lra_agg = self.get_max_last_read_at_aggregate(
+            qs.model, agg_func=agg_func, rs_rel=self.collection_rs_rel(qs.model)
         )
         if primary:
-            # `self.bmua_is_max` is read by `annotate.bookmark` to skip a
+            # `self.lra_is_max` is read by `annotate.read_state` to skip a
             # second aggregate, and by the serializer to compute mtime.
             # Only set in the primary branch — that path annotates both
             # collection and Comic querysets, so the scalar exists on every
             # serialized row. The table-column branch annotates only
             # collection row; flipping the flag here would make
-            # ``get_mtime`` reach for a missing ``bookmark_updated_at``
+            # ``get_mtime`` reach for a missing ``last_read_at``
             # on Comic books in the same response.
-            self.bmua_is_max = agg_func is Max
-        return qs.annotate(bookmark_updated_at=bmua_agg)
+            self.lra_is_max = agg_func is Max
+        return qs.annotate(last_read_at=lra_agg)
 
     def _annotate_search_scores(self, qs, *, for_cover: bool = False):
         """Annotate Search Scores."""
@@ -515,7 +515,7 @@ class BrowserAnnotateOrderView(BrowserOrderByView, SharedAnnotationsMixin):
         Comic queries route their multi-sort tail through
         ``_add_comic_order_by`` (which returns field / alias names),
         not through ``_extra_order_value_expr``. So when an extra
-        references ``bookmark_updated_at`` or ``filename`` the
+        references ``last_read_at`` or ``filename`` the
         underlying alias has to exist on the queryset for
         ``ORDER BY`` to resolve. The primary's ``_annotate_*`` /
         ``_alias_*`` helpers gate on ``self.order_key`` and skip when
@@ -528,13 +528,11 @@ class BrowserAnnotateOrderView(BrowserOrderByView, SharedAnnotationsMixin):
             return qs
         extras = self.params.get("order_extra_keys") or ()
         keys = {entry.get("key") for entry in extras if entry.get("key")}
-        if "bookmark_updated_at" in keys and self.order_key != "bookmark_updated_at":
-            # Comic has at most one bookmark row per user, so the
+        if "last_read_at" in keys and self.order_key != "last_read_at":
+            # Comic has at most one read state row per user, so the
             # aggregate is direction-equivalent.
             qs = qs.annotate(
-                bookmark_updated_at=self.get_max_bookmark_updated_at_aggregate(
-                    Comic, agg_func=Max
-                )
+                last_read_at=self.get_max_last_read_at_aggregate(Comic, agg_func=Max)
             )
         if "filename" in keys and self.order_key != "filename":
             qs = qs.alias(filename=self.get_filename_func(Comic))
@@ -558,9 +556,9 @@ class BrowserAnnotateOrderView(BrowserOrderByView, SharedAnnotationsMixin):
                 if qs.model is Folder
                 else agg(self.get_filename_func(qs.model))
             )
-        if key == "bookmark_updated_at":
-            return self.get_max_bookmark_updated_at_aggregate(
-                qs.model, agg_func=agg, bm_rel=self.collection_bm_rel(qs.model)
+        if key == "last_read_at":
+            return self.get_max_last_read_at_aggregate(
+                qs.model, agg_func=agg, rs_rel=self.collection_rs_rel(qs.model)
             )
         if key == "age_rating":
             # Match the primary's severity-sort behavior — aggregate
@@ -633,7 +631,7 @@ class BrowserAnnotateOrderView(BrowserOrderByView, SharedAnnotationsMixin):
         Comic queries don't go through this path — their multi-sort
         tail references direct Comic fields, M2M aliases annotated
         by ``_add_table_view_sort_annotations``, or
-        ``bookmark_updated_at`` / ``filename`` aliases annotated by
+        ``last_read_at`` / ``filename`` aliases annotated by
         ``annotate_comic_extra_specials``. Collection querysets need a
         parallel ``_table_extra_value_<idx>`` annotation per extra
         so the ORDER BY tail can reference an aggregated child-comic
@@ -652,17 +650,17 @@ class BrowserAnnotateOrderView(BrowserOrderByView, SharedAnnotationsMixin):
             return qs.annotate(**annotations)
         return qs.alias(**annotations)
 
-    def collection_bm_rel(self, model) -> str:
-        """Return the bookmark relation to aggregate over for ``model``."""
-        return "" if model is Comic else MY_BOOKMARK_ALIAS
+    def collection_rs_rel(self, model) -> str:
+        """Return the read state relation to aggregate over for ``model``."""
+        return "" if model is Comic else MY_READ_STATE_ALIAS
 
     def annotate_order_aggregates(self, qs: QuerySet, *, for_cover: bool = False):
         """Annotate common aggregates between browser and metadata."""
-        # Bind the bookmark join to my own bookmark row before anything
-        # aggregates over the comic join -- a bare ``comic__bookmark`` join
+        # Bind the read state join to my own read state row before anything
+        # aggregates over the comic join -- a bare ``comic__readstate`` join
         # would multiply every ``Sum`` by the number of users who have
-        # bookmarked the comic.
-        qs = self.alias_my_bookmark(qs)
+        # a read state on the comic.
+        qs = self.alias_my_read_state(qs)
         # ``for_cover`` is a pipeline-trim. The cover path needs ORDER BY to
         # pick the "first" comic, but it never reads ``ids`` or ``page_count``
         # — dropping those removes a JsonGroupArray aggregate and a Sum per
@@ -676,7 +674,7 @@ class BrowserAnnotateOrderView(BrowserOrderByView, SharedAnnotationsMixin):
         qs = self._alias_story_arc_number(qs)
         if not for_cover:
             qs = self._annotate_page_count(qs)
-        qs = self._annotate_bookmark_updated_at(qs)
+        qs = self._annotate_last_read_at(qs)
         qs = self._annotate_order_child_count(qs)
         if qs.model is not Comic:
             # comic orders on indexed fields when it can

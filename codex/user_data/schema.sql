@@ -57,7 +57,9 @@ CREATE TABLE IF NOT EXISTS library_groups (
     PRIMARY KEY (library_path, group_name)
 );
 
-CREATE TABLE IF NOT EXISTS bookmarks (
+-- ``ReadState``: a user's reading position in a comic. A backup written
+-- at sidecar schema 8 or earlier calls it ``bookmarks``; a restore reads both.
+CREATE TABLE IF NOT EXISTS read_states (
     username TEXT NOT NULL,
     comic_path TEXT NOT NULL,
     page INTEGER,
@@ -188,7 +190,7 @@ CREATE TABLE IF NOT EXISTS settings_filters (
     username TEXT NOT NULL,
     client TEXT NOT NULL,
     name TEXT NOT NULL DEFAULT '',
-    bookmark TEXT NOT NULL DEFAULT '',
+    read_state TEXT NOT NULL DEFAULT '',
     reading_list_kind TEXT NOT NULL DEFAULT '[]',
     match_all TEXT NOT NULL DEFAULT '[]',
     shelves TEXT NOT NULL DEFAULT '[]',
@@ -300,7 +302,7 @@ CREATE TABLE IF NOT EXISTS settings_defaults (
     view_mode TEXT NOT NULL DEFAULT 'cover',
     twenty_four_hour_time INTEGER NOT NULL DEFAULT 0,
     always_show_filename INTEGER NOT NULL DEFAULT 0,
-    bookmark TEXT NOT NULL DEFAULT '',
+    read_state TEXT NOT NULL DEFAULT '',
     table_columns TEXT NOT NULL DEFAULT '{}',
     fit_to TEXT NOT NULL DEFAULT 'W',
     reading_direction TEXT NOT NULL DEFAULT 'ltr',

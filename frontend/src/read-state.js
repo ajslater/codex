@@ -42,7 +42,7 @@ const readingPercent = (progress) =>
  * ``finished`` is consulted before ``progress``, always.
  *
  * "Mark Read" from the card menu and from select-many send ``{finished}``
- * alone, so the bookmark page stays 0 and ``progress`` stays 0. Reading
+ * alone, so the read page stays 0 and ``progress`` stays 0. Reading
  * ``progress`` first is the literal mechanism of issue 856 — it makes a comic
  * that was marked read indistinguishable from one never opened.
  *
@@ -64,9 +64,9 @@ export const getReadState = (item) => {
 /*
  * The bar's fill, as a percentage.
  *
- * A comic's ``progress`` is its own bookmark page. A collection's is pages
+ * A comic's ``progress`` is its own read page. A collection's is pages
  * read over total pages, where a finished child contributes its whole page
- * count even if its own bookmark stopped short.
+ * count even if its own read state stopped short.
  *
  * No floor on the finished state: a comic marked read but never opened is
  * genuinely at 0, and a bare track with its cap is how the card says so.

@@ -279,7 +279,7 @@ _BROWSER_DEFAULTS_KEYS: tuple[str, ...] = (
     "view_mode",
     "twenty_four_hour_time",
     "always_show_filename",
-    "bookmark",
+    "read_state",
     "table_columns",
 )
 
@@ -288,7 +288,7 @@ def get_browser_defaults() -> dict[str, Any]:
     """
     Resolve the site default browser settings.
 
-    Returns the ``SettingsBrowser`` direct keys plus ``bookmark``,
+    Returns the ``SettingsBrowser`` direct keys plus ``read_state``,
     ``table_columns`` and a nested ``show`` dict. A missing row yields the
     factory values. ``top_collection`` is made coherent with ``show`` and the
     Folder View flag, so a seeded row never lands on a hidden collection.

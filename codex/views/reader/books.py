@@ -9,10 +9,9 @@ from rest_framework.exceptions import NotFound
 
 from codex.collection import READER_REPRINT_COLLECTION, Collection
 from codex.models import Comic
-from codex.models.bookmark import Bookmark
+from codex.models.read_state import ReadState
 from codex.models.settings import SettingsReader
 from codex.serializers.redirect import ReaderRedirectSerializer
-from codex.views.bookmark import BookmarkAuthMixin
 from codex.views.browser.filters.field import ComicFieldFilterView
 from codex.views.browser.filters.reading_lists import filters_within_a_list
 from codex.views.const import (
@@ -22,6 +21,7 @@ from codex.views.const import (
     STORY_ARC_COLLECTION,
 )
 from codex.views.mixins import SharedAnnotationsMixin
+from codex.views.read_state import OwnerFilterMixin
 from codex.views.reader.arcs import ReaderArcsView
 
 _COMIC_FIELDS = (
@@ -41,20 +41,20 @@ _ISSUE_ORDERING = (
 )
 
 
-class ReaderBooksView(ReaderArcsView, SharedAnnotationsMixin, BookmarkAuthMixin):
+class ReaderBooksView(ReaderArcsView, SharedAnnotationsMixin, OwnerFilterMixin):
     """Get Books methods."""
 
     def _get_reader_settings_auth_filter(self) -> dict:
         """Get the auth filter for SettingsReader queries."""
-        auth_filter = self.get_bookmark_auth_filter()
+        auth_filter = self.get_owner_filter()
         # Add client type for SettingsReader.
         return {**auth_filter, "client": "api"}
 
-    def _batch_settings_and_bookmarks(
+    def _batch_settings_and_read_states(
         self, book_pks
-    ) -> tuple[dict[int, SettingsReader], dict[int, Bookmark]]:
+    ) -> tuple[dict[int, SettingsReader], dict[int, ReadState]]:
         """
-        Per-pk SettingsReader + Bookmark lookups in two queries.
+        Per-pk SettingsReader + ReadState lookups in two queries.
 
         Replaces the prior per-book ``filter().first()`` round-trips
         (2 queries times up to 3 books) with two ``filter(comic_id__in=...)``
@@ -73,15 +73,15 @@ class ReaderBooksView(ReaderArcsView, SharedAnnotationsMixin, BookmarkAuthMixin)
             for s in settings_qs
             if (comic_id := s.comic_id) is not None  # pyright: ignore[reportAttributeAccessIssue]
         }
-        bookmark_auth = self.get_bookmark_auth_filter()
-        bookmark_qs = Bookmark.objects.filter(
-            **bookmark_auth, comic_id__in=book_pks
+        read_state_auth = self.get_owner_filter()
+        read_state_qs = ReadState.objects.filter(
+            **read_state_auth, comic_id__in=book_pks
         ).only("page", "finished", "comic_id")
-        bookmarks_by_pk: dict[int, Bookmark] = {
+        read_states_by_pk: dict[int, ReadState] = {
             b.comic_id: b  # pyright: ignore[reportAttributeAccessIssue]
-            for b in bookmark_qs
+            for b in read_state_qs
         }
-        return settings_by_pk, bookmarks_by_pk
+        return settings_by_pk, read_states_by_pk
 
     def _raise_not_found(self) -> None:
         """Raise not found exception."""
@@ -240,7 +240,7 @@ class ReaderBooksView(ReaderArcsView, SharedAnnotationsMixin, BookmarkAuthMixin)
         materialization (cheap — int columns only), one full
         ``filter(pk__in=window_pks)`` re-fetch for the 1-3 rows we
         actually want, and two batched lookups for SettingsReader /
-        Bookmark (sub-plan 01 #1, #3).
+        ReadState (sub-plan 01 #1, #3).
 
         The prior implementation iterated the entire ordered queryset
         in Python to find prev/curr/next, materializing every row's
@@ -270,11 +270,13 @@ class ReaderBooksView(ReaderArcsView, SharedAnnotationsMixin, BookmarkAuthMixin)
 
         # Re-fetch the 1-3 actual rows with the full annotation pyramid.
         rows_by_pk = {row.pk: row for row in comics.filter(pk__in=window_pks)}
-        settings_by_pk, bookmarks_by_pk = self._batch_settings_and_bookmarks(window_pks)
+        settings_by_pk, read_states_by_pk = self._batch_settings_and_read_states(
+            window_pks
+        )
 
         def _attach(book):
             book.settings = settings_by_pk.get(book.pk)
-            book.bookmark = bookmarks_by_pk.get(book.pk)
+            book.read_state = read_states_by_pk.get(book.pk)
             return book
 
         books = self._get_book_collection_books(

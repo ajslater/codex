@@ -14,7 +14,7 @@ from codex.views.const import (
 )
 
 _COLLECTION_REL_TARGETS: Final = frozenset(
-    {"cover", "choices", "bookmark", "force_update"}
+    {"cover", "choices", "read_state", "force_update"}
 )
 _PK_REL_TARGETS: Final = frozenset({"metadata", "mtime"})
 

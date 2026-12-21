@@ -4,7 +4,7 @@ Recognize a library root that isn't really there.
 A dropped network share, an ejected volume, or a docker bind mount that
 didn't come up presents as an empty (or missing) directory rather than an
 error. Every comic in the library then looks deleted at once, and acting
-on that removes the rows and cascades their bookmarks away — for files
+on that removes the rows and cascades their read states away — for files
 that are perfectly fine and will be back as soon as the mount is.
 
 The delete-phase existence check only half helps here. It fails closed on

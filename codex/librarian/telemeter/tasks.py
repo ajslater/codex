@@ -2,9 +2,9 @@
 
 from dataclasses import dataclass
 
-from codex.librarian.bookmark.tasks import BookmarkTask
+from codex.librarian.clerk.tasks import ClerkTask
 
 
 @dataclass
-class TelemeterTask(BookmarkTask):
+class TelemeterTask(ClerkTask):
     """Send telemetry."""

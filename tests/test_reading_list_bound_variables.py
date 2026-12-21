@@ -23,10 +23,10 @@ from codex.librarian.scribe.readinglists.matcher import _series_and_pending
 from codex.librarian.scribe.readinglists.references import PK_BATCH
 from codex.librarian.scribe.readinglists.write import ArcWrite
 from codex.migrations._0061_shelves_to_lists import _ShelfList
-from codex.models import Bookmark, Genre, ReadingList
+from codex.models import Genre, ReadingList, ReadState
 from codex.views.admin.reading_lists.table import _write
 from codex.views.browser.download import CollectionDownloadView
-from codex.views.readinglists.details import _bookmarks, _readable
+from codex.views.readinglists.details import _read_states, _readable
 from tests.test_reading_lists import ReadingListFixture
 
 # One batch and the query's own few values fit; twice the limit does not.
@@ -50,13 +50,13 @@ def _variable_limit(limit: int) -> Generator[None]:
 class BoundVariableTests(ReadingListFixture):
     """More comics than the variable limit, at every read that took one each."""
 
-    def test_list_details_bookmarks(self) -> None:
+    def test_list_details_read_states(self) -> None:
         user = User.objects.create_user(username="u", password="x")  # noqa: S106
         comic = self.comics[0]
-        Bookmark.objects.create(user=user, comic=comic, page=3)
+        ReadState.objects.create(user=user, comic=comic, page=3)
         request = SimpleNamespace(user=user)
         with _variable_limit(_LIMIT):
-            rows = _bookmarks(request, [comic.pk, *_MANY])
+            rows = _read_states(request, [comic.pk, *_MANY])
         assert rows[comic.pk] == (3, False)
 
     def test_continues_filtered_comics(self) -> None:

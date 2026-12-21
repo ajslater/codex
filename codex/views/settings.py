@@ -53,7 +53,7 @@ _SEEDED_BROWSER_KEYS = (
 
 
 # Filters that hold one value, not a list of pks.
-_SCALAR_FILTER_KEYS = frozenset({"bookmark"})
+_SCALAR_FILTER_KEYS = frozenset({"read_state"})
 
 
 def _stored_filter_value(value):
@@ -180,7 +180,7 @@ class SettingsBaseView(AuthFilterGenericAPIView, ABC):
     @classmethod
     def _browser_seed(cls, client, create_args) -> tuple[dict, dict, str, dict]:
         """
-        Return the create kwargs, show flags, bookmark and last route to seed.
+        Return the create kwargs, show flags, read state and last route to seed.
 
         API rows take every site default except ``table_columns``. OPDS rows
         stay on the factory defaults except ``top_collection``, made coherent
@@ -199,7 +199,7 @@ class SettingsBaseView(AuthFilterGenericAPIView, ABC):
             create_kwargs.setdefault(key, defaults[key])
         route = admin_default_route_for(create_kwargs["top_collection"])
         route["pks"] = list(route["pks"])
-        return create_kwargs, defaults["show"], defaults["bookmark"], route
+        return create_kwargs, defaults["show"], defaults["read_state"], route
 
     @classmethod
     def _create_browser_settings(cls, user, session_key, client, create_args):
@@ -215,7 +215,7 @@ class SettingsBaseView(AuthFilterGenericAPIView, ABC):
         a browser row without its filters or last route, and an insert that
         loses a create race (``IntegrityError``) leaves nothing behind.
         """
-        create_kwargs, show_flags, bookmark, route = cls._browser_seed(
+        create_kwargs, show_flags, read_state, route = cls._browser_seed(
             client, create_args
         )
         show, _ = SettingsBrowserShow.objects.get_or_create(**show_flags)
@@ -227,7 +227,9 @@ class SettingsBaseView(AuthFilterGenericAPIView, ABC):
                 show=show,
                 **create_kwargs,
             )
-            SettingsBrowserFilters.objects.create(browser=instance, bookmark=bookmark)
+            SettingsBrowserFilters.objects.create(
+                browser=instance, read_state=read_state
+            )
             SettingsBrowserLastRoute.objects.create(browser=instance, **route)
         # Re-fetch with select_related so the reverse OneToOne accessors work.
         return SettingsBrowser.objects.select_related(
@@ -479,12 +481,12 @@ class SettingsBaseView(AuthFilterGenericAPIView, ABC):
         """
         factory = cls.get_browser_factory_params()
         defaults = get_browser_defaults()
-        bookmark = defaults.pop("bookmark")
+        read_state = defaults.pop("read_state")
         defaults.pop("table_columns")
         return {
             **factory,
             **defaults,
-            "filters": {**factory["filters"], "bookmark": bookmark},
+            "filters": {**factory["filters"], "read_state": read_state},
             "last_route": admin_default_route_for(defaults["top_collection"]),
         }
 

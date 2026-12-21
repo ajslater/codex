@@ -5,7 +5,7 @@ Keep Reading used to be the UNREAD filter ordered by last-read time, so
 its five-slot preview was padded with issues the reader had never
 opened, and every one of those answered "no position" on the
 Progression endpoint. It is now the IN_PROGRESS filter: every entry has
-a bookmark row for the requesting identity. The unread groups still
+a read state row for the requesting identity. The unread groups still
 list never-opened issues; their position is the empty 200.
 """
 
@@ -23,12 +23,12 @@ from django.test import Client, TestCase
 from django.utils import timezone
 
 from codex.models import (
-    Bookmark,
     Comic,
     Imprint,
     Library,
     Publisher,
     ReadingList,
+    ReadState,
     Series,
     Volume,
 )
@@ -155,22 +155,22 @@ class KeepReadingSeedTestCase(TestCase):
         shutil.rmtree(_TMP_DIR, ignore_errors=True)
 
     @staticmethod
-    def _bookmark(user, comic, page, *, finished=False, age_s=0) -> None:
-        bookmark = Bookmark.objects.create(
+    def _read_state(user, comic, page, *, finished=False, age_s=0) -> None:
+        read_state = ReadState.objects.create(
             user=user, comic=comic, page=page, finished=finished
         )
-        Bookmark.objects.filter(pk=bookmark.pk).update(
+        ReadState.objects.filter(pk=read_state.pk).update(
             updated_at=timezone.now() - timedelta(seconds=age_s)
         )
 
     def _seed_reading(self) -> None:
         """c3 page 5 newest, c1 page 2, c5 page 0, c2 finished, other on c7."""
         c = self.comics
-        self._bookmark(self.user, c[2], 5, age_s=10)
-        self._bookmark(self.user, c[0], 2, age_s=20)
-        self._bookmark(self.user, c[4], 0, age_s=30)
-        self._bookmark(self.user, c[1], _PAGE_COUNT - 1, finished=True, age_s=5)
-        self._bookmark(self.other, c[6], 4, age_s=1)
+        self._read_state(self.user, c[2], 5, age_s=10)
+        self._read_state(self.user, c[0], 2, age_s=20)
+        self._read_state(self.user, c[4], 0, age_s=30)
+        self._read_state(self.user, c[1], _PAGE_COUNT - 1, finished=True, age_s=5)
+        self._read_state(self.other, c[6], 4, age_s=1)
 
     def _feed(self, client: Client, url: str = _V2_START) -> dict:
         # Feeds are cached per identity; seeding happens between GETs.
@@ -200,7 +200,7 @@ class OPDSKeepReadingTestCase(KeepReadingSeedTestCase):
             next(link["href"] for link in group["links"] if link["rel"] == "self")
         )
         assert "IN_PROGRESS" in self_href, self_href
-        assert "orderBy=bookmark_updated_at" in self_href, self_href
+        assert "orderBy=last_read_at" in self_href, self_href
         assert group["metadata"]["subtitle"] == _KEEP_READING_SUBTITLE
         assert group["metadata"]["numberOfItems"] == len(_pks(group))
 
@@ -235,10 +235,10 @@ class OPDSKeepReadingTestCase(KeepReadingSeedTestCase):
         self.client.force_login(self.user)
         group = _group(self._feed(self.client), _LATEST_UNREAD)
         assert group
-        bookmarked = set(
-            Bookmark.objects.filter(user=self.user).values_list("comic_id", flat=True)
+        opened = set(
+            ReadState.objects.filter(user=self.user).values_list("comic_id", flat=True)
         )
-        never_opened = [pk for pk in _pks(group) if pk not in bookmarked]
+        never_opened = [pk for pk in _pks(group) if pk not in opened]
         assert never_opened
         for pk in never_opened:
             response = self._position(self.client, pk)
@@ -283,8 +283,8 @@ class OPDSKeepReadingTestCase(KeepReadingSeedTestCase):
         self,
     ) -> None:
         c1 = self.comics[0]
-        self._bookmark(self.user, c1, 5)
-        self._bookmark(self.other, c1, _PAGE_COUNT - 1, finished=True)
+        self._read_state(self.user, c1, 5)
+        self._read_state(self.other, c1, _PAGE_COUNT - 1, finished=True)
         self.client.force_login(self.user)
         feed = self._feed(self.client)
         group = _group(feed, _KEEP_READING)
@@ -314,7 +314,7 @@ class OPDSV1StartLinksTestCase(KeepReadingSeedTestCase):
         self.client.force_login(self.user)
         href = self._v1_href(self.client, _LATEST_UNREAD)
         params = parse_qs(urlsplit(href).query)
-        assert json.loads(params["filters"][0]) == {"bookmark": "UNREAD"}, href
+        assert json.loads(params["filters"][0]) == {"read_state": "UNREAD"}, href
         assert params["orderBy"] == ["created_at"], href
         assert params["orderReverse"] == ["true"], href
 
@@ -327,10 +327,10 @@ class OPDSV1StartLinksTestCase(KeepReadingSeedTestCase):
         pks = _v1_comic_pks(self._v1(self.client, latest_unread))
         c = self.comics
         assert c[1].pk not in pks, pks  # finished
-        bookmarked = set(
-            Bookmark.objects.filter(user=self.user).values_list("comic_id", flat=True)
+        opened = set(
+            ReadState.objects.filter(user=self.user).values_list("comic_id", flat=True)
         )
-        never_opened = {comic.pk for comic in c if comic.pk not in bookmarked}
+        never_opened = {comic.pk for comic in c if comic.pk not in opened}
         assert never_opened <= set(pks), pks
 
     def test_oldest_unread_is_ascending_after_latest_unread(self) -> None:

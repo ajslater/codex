@@ -21,10 +21,10 @@ class SessionDefaultsTestCase(SettingsDefaultsCase):
     """/session carries the defaults only to callers who may browse."""
 
     def test_authenticated_session_carries_defaults(self) -> None:
-        set_defaults(bookmark="UNREAD", table_columns={"folders": FOLDER_COLUMNS})
+        set_defaults(read_state="UNREAD", table_columns={"folders": FOLDER_COLUMNS})
         data = data_of(self.client.get(SESSION_URL))
         browser = data["defaults"]["browser"]
-        assert browser["bookmark"] == "UNREAD"
+        assert browser["readState"] == "UNREAD"
         assert browser["tableColumns"] == {"folders": FOLDER_COLUMNS}
         assert browser["show"] == {
             "publishers": True,

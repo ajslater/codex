@@ -1,12 +1,12 @@
 """
-The nightly sweep removes bookmarks that belong to nobody.
+The nightly sweep removes read states that belong to nobody.
 
-A bookmark belongs to a user or to a session. One with neither is
+A read state belongs to a user or to a session. One with neither is
 invisible to every reader and returned by no query, so nothing but a
 sweep will ever collect it.
 
 The sweep existed but could not work: its filter also required
-``comic`` to be NULL, and ``Bookmark.comic`` is a non-nullable foreign
+``comic`` to be NULL, and ``ReadState.comic`` is a non-nullable foreign
 key, so the query matched nothing for its whole life. These pin the
 corrected filter, and — just as importantly — that it does not touch the
 rows that *do* have an owner.
@@ -28,17 +28,17 @@ from loguru import logger
 from codex.librarian.mp_queue import LIBRARIAN_QUEUE
 from codex.librarian.scribe.janitor.janitor import Janitor
 from codex.models import (
-    Bookmark,
     Comic,
     Imprint,
     Library,
     Publisher,
+    ReadState,
     Series,
     Volume,
 )
 from tests.tmp_dirs import tmp_dir
 
-_LIBRARY_DIR: Final = tmp_dir("codex.tests.janitor.bookmarks")
+_LIBRARY_DIR: Final = tmp_dir("codex.tests.janitor.read_states")
 _LIBRARY_PATH: Final = str(_LIBRARY_DIR)
 _SESSION_KEY: Final = "sessionkeyforthetest"
 
@@ -47,7 +47,7 @@ def _make_janitor() -> Janitor:
     return Janitor(logger, LIBRARIAN_QUEUE, Lock(), Event())
 
 
-class CleanupOrphanBookmarksTests(TestCase):
+class CleanupOrphanReadStatesTests(TestCase):
     """Only the ownerless rows go."""
 
     @override
@@ -81,24 +81,26 @@ class CleanupOrphanBookmarksTests(TestCase):
             expire_date=timezone.now() + timedelta(days=1),
         )
 
-    def _seed(self) -> tuple[Bookmark, Bookmark, Bookmark]:
+    def _seed(self) -> tuple[ReadState, ReadState, ReadState]:
         """One user-owned row, one session-owned row, one orphan."""
-        owned = Bookmark.objects.create(user=self.user, comic=self.comic, finished=True)
-        anonymous = Bookmark.objects.create(
+        owned = ReadState.objects.create(
+            user=self.user, comic=self.comic, finished=True
+        )
+        anonymous = ReadState.objects.create(
             session=self.session, comic=self.comic, page=3
         )
-        orphan = Bookmark.objects.create(comic=self.comic, page=7)
+        orphan = ReadState.objects.create(comic=self.comic, page=7)
         return owned, anonymous, orphan
 
     def test_only_the_ownerless_row_is_deleted(self) -> None:
         """The sweep must not reach a reader's own progress."""
         owned, anonymous, orphan = self._seed()
 
-        _make_janitor().cleanup_orphan_bookmarks()
+        _make_janitor().cleanup_orphan_read_states()
 
-        assert Bookmark.objects.filter(pk=owned.pk).exists()
-        assert Bookmark.objects.filter(pk=anonymous.pk).exists()
-        assert not Bookmark.objects.filter(pk=orphan.pk).exists()
+        assert ReadState.objects.filter(pk=owned.pk).exists()
+        assert ReadState.objects.filter(pk=anonymous.pk).exists()
+        assert not ReadState.objects.filter(pk=orphan.pk).exists()
 
     def test_the_deleted_pks_are_named(self) -> None:
         """
@@ -112,7 +114,7 @@ class CleanupOrphanBookmarksTests(TestCase):
         mock_log = MagicMock()
         janitor.log = mock_log
 
-        janitor.cleanup_orphan_bookmarks()
+        janitor.cleanup_orphan_read_states()
 
         messages = [call.args[-1] for call in mock_log.info.call_args_list]
         messages += [call.args[-1] for call in mock_log.log.call_args_list if call.args]
@@ -120,22 +122,26 @@ class CleanupOrphanBookmarksTests(TestCase):
 
     def test_a_clean_database_is_a_no_op(self) -> None:
         """Nothing to collect, nothing touched."""
-        owned = Bookmark.objects.create(user=self.user, comic=self.comic, finished=True)
+        owned = ReadState.objects.create(
+            user=self.user, comic=self.comic, finished=True
+        )
 
-        _make_janitor().cleanup_orphan_bookmarks()
+        _make_janitor().cleanup_orphan_read_states()
 
-        assert Bookmark.objects.filter(pk=owned.pk).exists()
-        assert Bookmark.objects.count() == 1
+        assert ReadState.objects.filter(pk=owned.pk).exists()
+        assert ReadState.objects.count() == 1
 
-    def test_a_deleted_comic_cannot_orphan_a_bookmark(self) -> None:
+    def test_a_deleted_comic_cannot_orphan_a_read_state(self) -> None:
         """
         ``comic`` is not in the filter, and does not need to be.
 
-        The FK cascades, so a deleted comic takes its bookmarks with it.
+        The FK cascades, so a deleted comic takes its read states with it.
         Requiring ``comic`` to be NULL is what made the sweep dead.
         """
-        owned = Bookmark.objects.create(user=self.user, comic=self.comic, finished=True)
+        owned = ReadState.objects.create(
+            user=self.user, comic=self.comic, finished=True
+        )
 
         self.comic.delete()
 
-        assert not Bookmark.objects.filter(pk=owned.pk).exists()
+        assert not ReadState.objects.filter(pk=owned.pk).exists()

@@ -1,5 +1,5 @@
 /*
- * What ``_setBookmarkPage`` puts on the wire.
+ * What ``_writeReadPage`` puts on the wire.
  *
  * ``finished`` means "was finished at least once". The reader sets it on
  * the last page and never clears it: paging back through a book already
@@ -18,10 +18,10 @@ import { useReaderStore } from "@/stores/reader";
 
 const MAX_PAGE = 10;
 
-const mountStore = (bookmark) => {
+const mountStore = (readState) => {
   const store = useReaderStore();
   store.books = {
-    current: { pk: 3, maxPage: MAX_PAGE, settings: {}, bookmark },
+    current: { pk: 3, maxPage: MAX_PAGE, settings: {}, readState },
     prev: false,
     next: false,
   };
@@ -30,20 +30,18 @@ const mountStore = (bookmark) => {
 
 const lastUpdates = (spy) => spy.mock.calls.at(-1)[2];
 
-describe("reader store _setBookmarkPage", () => {
+describe("reader store _writeReadPage", () => {
   let spy;
 
   beforeEach(() => {
     setActivePinia(createPinia());
-    spy = vi
-      .spyOn(BROWSER_API, "updateCollectionBookmarks")
-      .mockResolvedValue({});
+    spy = vi.spyOn(BROWSER_API, "updateReadState").mockResolvedValue({});
   });
 
   it("sends the page alone in the middle of an unfinished book", async () => {
     const store = mountStore({ page: 0, finished: false });
 
-    await store._setBookmarkPage(4);
+    await store._writeReadPage(4);
 
     expect(lastUpdates(spy)).toEqual({ page: 4 });
   });
@@ -51,7 +49,7 @@ describe("reader store _setBookmarkPage", () => {
   it("finishes the book on its last page", async () => {
     const store = mountStore({ page: 4, finished: false });
 
-    await store._setBookmarkPage(MAX_PAGE);
+    await store._writeReadPage(MAX_PAGE);
 
     expect(lastUpdates(spy)).toEqual({ page: MAX_PAGE, finished: true });
   });
@@ -59,17 +57,17 @@ describe("reader store _setBookmarkPage", () => {
   it("leaves a finished book finished when paged backwards", async () => {
     const store = mountStore({ page: MAX_PAGE, finished: true });
 
-    await store._setBookmarkPage(5);
+    await store._writeReadPage(5);
 
     expect(lastUpdates(spy)).toEqual({ page: 5 });
   });
 
   it("leaves a marked-read comic finished when it is opened", async () => {
-    // "Mark Read" from the card menu leaves the bookmark at page 0, so the
+    // "Mark Read" from the card menu leaves the read page at 0, so the
     // reader opens the comic on page 0 and writes that position right away.
     const store = mountStore({ page: 0, finished: true });
 
-    await store._setBookmarkPage(0);
+    await store._writeReadPage(0);
 
     expect(lastUpdates(spy)).toEqual({ page: 0 });
   });
@@ -77,9 +75,9 @@ describe("reader store _setBookmarkPage", () => {
   it("never sends a false finished flag", async () => {
     const store = mountStore({ page: MAX_PAGE, finished: true });
 
-    await store._setBookmarkPage(5);
-    await store._setBookmarkPage(2);
-    await store._setBookmarkPage(0);
+    await store._writeReadPage(5);
+    await store._writeReadPage(2);
+    await store._writeReadPage(0);
 
     for (const call of spy.mock.calls) {
       expect(call[2].finished).not.toBe(false);
@@ -89,13 +87,13 @@ describe("reader store _setBookmarkPage", () => {
   it("clamps the page into the book", async () => {
     const store = mountStore({ page: 0, finished: false });
 
-    await store._setBookmarkPage(-3);
+    await store._writeReadPage(-3);
 
     expect(lastUpdates(spy)).toEqual({ page: 0 });
   });
 });
 
-describe("reader store debounced bookmark writes", () => {
+describe("reader store debounced read state writes", () => {
   /*
    * The debounce used to read ``books.current`` when its timer fired, and
    * a new write replaced a pending one. Paging to a book's last page and
@@ -115,9 +113,7 @@ describe("reader store debounced bookmark writes", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     setActivePinia(createPinia());
-    spy = vi
-      .spyOn(BROWSER_API, "updateCollectionBookmarks")
-      .mockResolvedValue({});
+    spy = vi.spyOn(BROWSER_API, "updateReadState").mockResolvedValue({});
   });
 
   afterEach(async () => {
@@ -130,9 +126,9 @@ describe("reader store debounced bookmark writes", () => {
     const store = useReaderStore();
     store.books = { current: BOOK_A, prev: false, next: false };
 
-    store._scheduleBookmarkWrite(1);
-    store._scheduleBookmarkWrite(2);
-    store._scheduleBookmarkWrite(3);
+    store._scheduleReadStateWrite(1);
+    store._scheduleReadStateWrite(2);
+    store._scheduleReadStateWrite(3);
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(writes()).toStrictEqual([{ ids: [3], page: 3 }]);
@@ -142,7 +138,7 @@ describe("reader store debounced bookmark writes", () => {
     const store = useReaderStore();
     store.books = { current: BOOK_A, prev: false, next: false };
 
-    store._scheduleBookmarkWrite(MAX_PAGE);
+    store._scheduleReadStateWrite(MAX_PAGE);
     store.books = { current: BOOK_B, prev: BOOK_A, next: false };
     await vi.advanceTimersByTimeAsync(1000);
 
@@ -155,9 +151,9 @@ describe("reader store debounced bookmark writes", () => {
     const store = useReaderStore();
     store.books = { current: BOOK_A, prev: false, next: false };
 
-    store._scheduleBookmarkWrite(MAX_PAGE);
+    store._scheduleReadStateWrite(MAX_PAGE);
     store.books = { current: BOOK_B, prev: BOOK_A, next: false };
-    store._scheduleBookmarkWrite(0);
+    store._scheduleReadStateWrite(0);
 
     expect(writes()).toStrictEqual([
       { ids: [3], page: MAX_PAGE, finished: true },

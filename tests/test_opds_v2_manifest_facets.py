@@ -112,6 +112,6 @@ class OPDS2ManifestFacetTestCase(KeepReadingSeedTestCase):
         query = parse_qs(urlsplit(facet["href"]).query)
 
         filters = json.loads(query["filters"][0])
-        assert filters.get("bookmark") == "UNREAD", filters
+        assert filters.get("read_state") == "UNREAD", filters
         assert filters.get("reading_lists") == [list_pk], filters
         assert "title" not in query, query

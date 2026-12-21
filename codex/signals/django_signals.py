@@ -59,7 +59,7 @@ def _ensure_user_auth(sender, instance, created, **_kwargs) -> None:
     shell sessions. Previously only the admin UI created the row,
     leaving ``createsuperuser``-provisioned admins without one — and
     triggering "No UserAuth row for user pk=N" warnings from the
-    bookmark thread on every activity touch.
+    clerk thread on every activity touch.
 
     ``get_or_create`` keeps the handler idempotent: a duplicate
     ``post_save`` (e.g. fixture loaders that re-save) won't IntegrityError

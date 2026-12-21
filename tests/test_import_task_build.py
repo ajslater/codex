@@ -104,7 +104,7 @@ def test_delete_plus_add_of_one_path_is_a_modify():
     task = _build(_deleted(_OLD), _added(_OLD))
 
     assert task
-    # Letting the delete win would destroy the row — and its bookmarks —
+    # Letting the delete win would destroy the row — and its read states —
     # while a file sits at that path.
     assert task.files_deleted == set()
     assert task.files_created == set()

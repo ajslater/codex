@@ -23,7 +23,7 @@ from django.test import Client
 
 from codex.choices.admin import AdminFlagChoices
 from codex.choices.api_key import ApiKeyScope
-from codex.models import AgeRating, AgeRatingMetron, Bookmark
+from codex.models import AgeRating, AgeRatingMetron, ReadState
 from codex.models.api_key import UserApiKey
 from codex.models.auth import UserAuth
 from tests.api_key_fixtures import (
@@ -61,7 +61,7 @@ class ApiKeyOPDSTestCase(ApiKeyFixture):
 
     def _assert_reads_own_position(self, auth: str) -> None:
         """Assert the credential resolves this user, not just any user."""
-        Bookmark.objects.update_or_create(
+        ReadState.objects.update_or_create(
             user=self.user, comic=self.comic, defaults={"page": _MID_PAGE}
         )
         response = self._get(self._position_url(self.comic), auth)

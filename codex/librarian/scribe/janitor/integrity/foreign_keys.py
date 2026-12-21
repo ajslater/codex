@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 # how the scanner matched them on the way in (the importer stores the
 # path verbatim, so ``Foo.CBZ`` is a real, importable comic). A
 # case-sensitive test dropped those rows from ``needed`` and pruned the
-# folders they live in, cascading the comics and their bookmarks away.
+# folders they live in, cascading the comics and their read states away.
 
 
 def _is_comic_path(path: str) -> bool:
@@ -551,7 +551,7 @@ def _prune_stale_folders(
 ) -> int:
     """Delete folder rows no comic lives under (deepest-first, FK-safe)."""
     # A folder any comic still calls its parent is never stale, whatever
-    # ``needed`` says. This delete cascades comics and their bookmarks
+    # ``needed`` says. This delete cascades comics and their read states
     # away and has no existence probe of its own, so it does not get to
     # rely on the filter above being right: one mis-derived suffix rule
     # used to empty a whole library this way.

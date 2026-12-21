@@ -56,7 +56,7 @@ def _replaced_paths(kwargs: dict[str, Any], added_key: str, deleted_key: str) ->
     backend that reports an atomic replace as a delete plus an add, leaves
     both events in one batch. The recreated file carries a new inode, so
     move detection can never pair them — and letting the delete win would
-    destroy the row, and its bookmarks, while a file sits at that very
+    destroy the row, and its read states, while a file sits at that very
     path. It is the same path with new content: a modification.
     """
     replaced = kwargs[added_key] & kwargs[deleted_key]

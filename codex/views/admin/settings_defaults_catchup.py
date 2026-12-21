@@ -203,14 +203,14 @@ def _repair_last_route(moved: Sequence[int], old_top: str, new_top: str) -> int:
     return count
 
 
-def _apply_bookmark(old: Mapping, new: Mapping, counts) -> None:
-    """Move the default bookmark filter on anonymous live browser rows."""
-    if old["bookmark"] == new["bookmark"]:
+def _apply_read_state(old: Mapping, new: Mapping, counts) -> None:
+    """Move the default read state filter on anonymous live browser rows."""
+    if old["read_state"] == new["read_state"]:
         return
     browser_filter = {f"browser__{key}": value for key, value in _ANON_BROWSER.items()}
-    counts["bookmark"] = SettingsBrowserFilters.objects.filter(
-        bookmark=old["bookmark"], **browser_filter
-    ).update(bookmark=new["bookmark"], updated_at=Now())
+    counts["read_state"] = SettingsBrowserFilters.objects.filter(
+        read_state=old["read_state"], **browser_filter
+    ).update(read_state=new["read_state"], updated_at=Now())
 
 
 def _apply_reader(old: Mapping, new: Mapping, counts) -> None:
@@ -241,7 +241,7 @@ def apply_to_anonymous(
         moved, old_browser["top_collection"], new_browser["top_collection"]
     ):
         counts["last_route"] = repaired
-    _apply_bookmark(old_browser, new_browser, counts)
+    _apply_read_state(old_browser, new_browser, counts)
     _apply_reader(old_reader, new_reader, counts)
     return counts
 
@@ -263,8 +263,8 @@ def reach_counts(browser: Mapping, reader: Mapping) -> dict[str, int]:
         top_collection=browser["top_collection"]
     ).count()
     browser_filter = {f"browser__{key}": value for key, value in _ANON_BROWSER.items()}
-    counts["bookmark"] = SettingsBrowserFilters.objects.filter(
-        bookmark=browser["bookmark"], **browser_filter
+    counts["read_state"] = SettingsBrowserFilters.objects.filter(
+        read_state=browser["read_state"], **browser_filter
     ).count()
     counts.update(
         _counts_for(_anon_reader_globals(), _READER_BLANK, reader, _reader_match)

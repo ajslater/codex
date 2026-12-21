@@ -10,7 +10,7 @@ name cannot exist). Python raises those as ``FileNotFoundError`` and
 Every other ``OSError`` — ``EACCES``/``EPERM`` on a locked directory,
 ``EIO``/``ESTALE``/``ETIMEDOUT`` on a network share that dropped — means the
 answer is unknown. Treating unknown as gone deletes comic rows whose files
-are fine, and ``Bookmark.comic`` cascades the user's read progress away with
+are fine, and ``ReadState.comic`` cascades the user's read progress away with
 them. Anything that cannot prove absence must fail closed.
 
 ``Path.exists()`` cannot make this distinction: it swallows every

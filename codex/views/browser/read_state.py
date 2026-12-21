@@ -1,4 +1,4 @@
-"""Bookmark view."""
+"""ReadState view."""
 
 from functools import cached_property
 from types import MappingProxyType
@@ -9,25 +9,25 @@ from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
 from codex.collection import Collection
-from codex.librarian.bookmark.update import BookmarkUpdateMixin
+from codex.librarian.clerk.read_state import ReadStateUpdateMixin
 from codex.models.comic import Comic
-from codex.serializers.models.bookmark import (
-    BookmarkFinishedSerializer,
-    BookmarkSerializer,
+from codex.serializers.models.read_state import (
+    ReadStateFinishedSerializer,
+    ReadStateSerializer,
 )
-from codex.views.bookmark import BookmarkAuthMixin
 from codex.views.browser.filters.filter import BrowserFilterView
+from codex.views.read_state import OwnerFilterMixin
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
 
 
-class BookmarkView(BookmarkUpdateMixin, BookmarkAuthMixin, BrowserFilterView):
-    """User Bookmark View."""
+class ReadStateView(ReadStateUpdateMixin, OwnerFilterMixin, BrowserFilterView):
+    """User ReadState View."""
 
-    serializer_class: type[BaseSerializer] | None = BookmarkSerializer
+    serializer_class: type[BaseSerializer] | None = ReadStateSerializer
 
-    TARGET: str = "bookmark"
+    TARGET: str = "read_state"
 
     def __init__(self, *args, **kwargs) -> None:
         """Init acl properties."""
@@ -39,7 +39,7 @@ class BookmarkView(BookmarkUpdateMixin, BookmarkAuthMixin, BrowserFilterView):
         collection = self.kwargs.get("collection")
         # If the target is recursive, strip everything but finished state data.
         serializer_class = (
-            None if collection == Collection.COMIC else BookmarkFinishedSerializer
+            None if collection == Collection.COMIC else ReadStateFinishedSerializer
         )
 
         data = self.request.data
@@ -56,7 +56,7 @@ class BookmarkView(BookmarkUpdateMixin, BookmarkAuthMixin, BrowserFilterView):
 
         ``include_missing``: writes land, reads hide. Without it a
         position written while the comic's path is unreachable resolves
-        to an empty queryset, ``update_bookmarks`` normalizes nothing,
+        to an empty queryset, ``update_read_states`` normalizes nothing,
         and the view returns a bare 200 with the write silently dropped
         -- the reader would be back where it started once the stamp
         cleared, which is the outcome retention exists to prevent.
@@ -69,13 +69,13 @@ class BookmarkView(BookmarkUpdateMixin, BookmarkAuthMixin, BrowserFilterView):
 
     @extend_schema(request=serializer_class, responses=None)
     def patch(self, *_args, **_kwargs) -> Response:
-        """Update bookmarks recursively."""
+        """Update read states recursively."""
         updates = self._parse_params()
 
-        auth_filter = self.get_bookmark_auth_filter()
+        auth_filter = self.get_owner_filter()
         comic_qs = self._get_comic_query()
 
-        self.update_bookmarks(auth_filter, comic_qs, updates)
+        self.update_read_states(auth_filter, comic_qs, updates)
         return Response()
 
     @cached_property
@@ -85,18 +85,18 @@ class BookmarkView(BookmarkUpdateMixin, BookmarkAuthMixin, BrowserFilterView):
         return MappingProxyType(self.load_params_from_settings())
 
 
-class ComicBookmarkView(BookmarkView):
+class ComicReadStateView(ReadStateView):
     """
-    ``PATCH /api/v4/comics/{id}/bookmark`` — single-comic bookmark.
+    ``PATCH /api/v4/comics/{id}/read-state`` — single-comic read state.
 
     Synthesizes ``collection=Collection.COMIC`` and ``pks=(id,)`` so the
-    :class:`BookmarkView` body can run untouched. Body is
+    :class:`ReadStateView` body can run untouched. Body is
     ``{page, finished}``.
     """
 
     @override
     def initial(self, request: "Request", *args, **kwargs):
-        """Synthesize (collection, pks) kwargs before BookmarkView dispatch."""
+        """Synthesize (collection, pks) kwargs before ReadStateView dispatch."""
         pk = self.kwargs.pop("pk", None)
         self.kwargs["collection"] = Collection.COMIC
         self.kwargs["pks"] = (pk,) if pk is not None else ()

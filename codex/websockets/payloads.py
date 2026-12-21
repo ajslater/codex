@@ -18,7 +18,7 @@ from codex.choices.notifications import Notifications, WebsocketMessages
 # the frontend can log it without crashing.
 NOTIFICATION_TYPE_MAP: Mapping[str, WebsocketMessages] = {
     Notifications.ADMIN_FLAGS: WebsocketMessages.ADMIN_FLAGS_CHANGED,
-    Notifications.BOOKMARK: WebsocketMessages.BOOKMARK_CHANGED,
+    Notifications.READ_STATE: WebsocketMessages.READ_STATE_CHANGED,
     Notifications.COVERS: WebsocketMessages.COVERS_CHANGED,
     Notifications.FAILED_IMPORTS: WebsocketMessages.FAILED_IMPORTS_CHANGED,
     Notifications.GROUPS: WebsocketMessages.GROUPS_CHANGED,

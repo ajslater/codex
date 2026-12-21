@@ -39,7 +39,7 @@ make build-choices  # Generate choices JSON from Django enums
 Django app served by Granian (ASGI). Key subsystems:
 
 - **`models/`** — ORM models: Comic, Series, Publisher, Imprint, Library,
-  Bookmark, ReadingList, Identifier. SQLite with WAL mode.
+  ReadState, ReadingList, Identifier. SQLite with WAL mode.
 - **`views/`** — DRF ViewSets organized by feature: `browser/` (comic listings),
   `reader/` (page serving), `admin/` (CRUD), `opds/` (syndication).
 - **`urls/`** — API at `/api/v4/`. Sub-routers: `/admin/`, `/auth/`, `/browse/`,
@@ -51,7 +51,7 @@ Django app served by Granian (ASGI). Key subsystems:
     - `LibraryPollerThread` / `LibraryWatcherThread` — Filesystem monitoring
       (polling + inotify)
     - `CronThread` — Scheduled tasks (auto-import, cleanup)
-    - `BookmarkThread` — Persist user reading positions
+    - `ClerkThread` — Persist user reading positions
     - `NotifierThread` — Broadcast status via WebSockets
 - **`websockets/`** — Django Channels consumers. Groups: `ALL` (everyone),
   `ADMIN` (staff). Broadcasts librarian task progress.

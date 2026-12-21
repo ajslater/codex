@@ -15,7 +15,6 @@ from django.test import Client, TestCase
 from codex.choices.admin import AdminFlagChoices
 from codex.choices.api_key import ApiKeyScope
 from codex.models import (
-    Bookmark,
     Comic,
     Folder,
     Imprint,
@@ -24,6 +23,7 @@ from codex.models import (
     ReadingList,
     ReadingListEntry,
     ReadingListSource,
+    ReadState,
     Series,
     Volume,
 )
@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 
 _TMP_DIR: Final = tmp_dir("codex.tests.sidecar.restore")
 _TEST_PASSWORD: Final = "test-pw-hush-S106"  # noqa: S105
-_SEED_BOOKMARK_PAGE: Final = 7
+_SEED_READ_STATE_PAGE: Final = 7
 _SEED_SHELF_ITEMS_COUNT: Final = 2
 _SEED_SHELF_NAME: Final = "Want to Read"
 _OLD_SHELF_TABLES: Final = """
@@ -69,6 +69,21 @@ _INSERT_FAVORITE: Final = """
     VALUES ('alice', ?, ?)
 """
 _HTTP_OK: Final = 200
+# A backup written at sidecar schema 8, before bookmarks became read states.
+_SCHEMA_8_NAMES: Final = """
+    ALTER TABLE read_states RENAME TO bookmarks;
+    ALTER TABLE settings_filters RENAME COLUMN read_state TO bookmark;
+    ALTER TABLE settings_defaults RENAME COLUMN read_state TO bookmark;
+    UPDATE settings_browser SET
+        order_by = replace(order_by, 'last_read_at', 'bookmark_updated_at'),
+        order_extra_keys =
+            replace(order_extra_keys, 'last_read_at', 'bookmark_updated_at'),
+        table_columns = replace(table_columns, 'last_read_at', 'bookmark_updated_at');
+    UPDATE settings_defaults SET
+        order_by = replace(order_by, 'last_read_at', 'bookmark_updated_at');
+    DELETE FROM schema_version WHERE version > 8;
+"""
+_LAST_READ: Final = "last_read_at"
 
 
 class _SidecarRestoreCase(TestCase):
@@ -124,8 +139,8 @@ class _SidecarRestoreCase(TestCase):
             volume=volume,
             size=1,
         )
-        Bookmark.objects.create(
-            user=user, comic=comic, page=_SEED_BOOKMARK_PAGE, finished=True
+        ReadState.objects.create(
+            user=user, comic=comic, page=_SEED_READ_STATE_PAGE, finished=True
         )
         # update_or_create rather than create — other suites' setUpTestData
         # calls into codex_init() can leak seeded AdminFlag/Timestamp rows
@@ -180,17 +195,63 @@ class RestoreRoundTripTests(_SidecarRestoreCase):
         assert Group.objects.filter(name="editors").exists()
         assert user.groups.filter(name="editors").exists()
 
-    def test_round_trip_restores_bookmarks(self) -> None:
+    def test_round_trip_restores_read_states(self) -> None:
         seed = self._seed_main_db()
         snapshot = self._snapshot_sidecar()
-        Bookmark.objects.all().delete()
-        assert not Bookmark.objects.exists()
+        ReadState.objects.all().delete()
+        assert not ReadState.objects.exists()
 
         report = restore(sidecar_path=snapshot)
-        assert report.written.get("bookmarks", 0) >= 1
-        bm = Bookmark.objects.get(user=seed["user"], comic=seed["comic"])
-        assert bm.page == _SEED_BOOKMARK_PAGE
-        assert bm.finished is True
+        assert report.written.get("read_states", 0) >= 1
+        read_state = ReadState.objects.get(user=seed["user"], comic=seed["comic"])
+        assert read_state.page == _SEED_READ_STATE_PAGE
+        assert read_state.finished is True
+
+    def test_schema_8_backup_restores_read_states(self) -> None:
+        """
+        A backup from before read states restores them under their old names.
+
+        The snapshot is rewritten as schema 8 wrote it: a ``bookmarks``
+        table, a ``bookmark`` filter column on views and site defaults, and
+        ``bookmark_updated_at`` for the Last Read sort and column.
+        """
+        from codex.models.admin import SettingsDefaults
+        from codex.models.settings import (
+            SettingsBrowser,
+            SettingsBrowserFilters,
+            SettingsBrowserShow,
+        )
+
+        seed = self._seed_main_db()
+        show, _ = SettingsBrowserShow.objects.get_or_create()
+        sorts = {
+            "order_by": _LAST_READ,
+            "order_extra_keys": [{"key": _LAST_READ, "reverse": True}],
+            "table_columns": {"comics": ["sort_name", _LAST_READ]},
+        }
+        browser = SettingsBrowser.objects.create(user=seed["user"], show=show, **sorts)
+        SettingsBrowserFilters.objects.create(browser=browser, read_state="UNREAD")
+        SettingsDefaults.objects.update_or_create(
+            pk=1, defaults={"read_state": "IN_PROGRESS", "order_by": _LAST_READ}
+        )
+        snapshot = self._snapshot_sidecar()
+        with sqlite3.connect(snapshot) as conn:
+            conn.executescript(_SCHEMA_8_NAMES)
+        ReadState.objects.all().delete()
+        SettingsBrowser.objects.all().delete()
+        SettingsDefaults.objects.filter(pk=1).update(read_state="", order_by="")
+
+        report = restore(sidecar_path=snapshot)
+
+        assert report.written.get("read_states") == 1
+        read_state = ReadState.objects.get(user=seed["user"], comic=seed["comic"])
+        assert (read_state.page, read_state.finished) == (_SEED_READ_STATE_PAGE, True)
+        restored = SettingsBrowser.objects.get(user=seed["user"])
+        assert {key: getattr(restored, key) for key in sorts} == sorts
+        filters = SettingsBrowserFilters.objects.get(browser=restored)
+        assert filters.read_state == "UNREAD"
+        defaults = SettingsDefaults.objects.get(pk=1)
+        assert (defaults.read_state, defaults.order_by) == ("IN_PROGRESS", _LAST_READ)
 
     def _old_shelves(self, snapshot: Path, seed: dict, *, filtered: bool) -> None:
         """
@@ -333,14 +394,14 @@ class RestoreRoundTripTests(_SidecarRestoreCase):
     def test_restore_logs_unmatched_comic(self) -> None:
         seed = self._seed_main_db()
         snapshot = self._snapshot_sidecar()
-        # Snapshot captured the bookmark + its comic_path. Deleting the
+        # Snapshot captured the read state + its comic_path. Deleting the
         # comic from the main DB doesn't touch the snapshot file; on
-        # restore the comic_path won't resolve and the bookmark is
+        # restore the comic_path won't resolve and the read state is
         # logged as unmatched.
         seed["comic"].delete()
 
         report = restore(sidecar_path=snapshot)
-        assert report.skipped.get("bookmarks", 0) >= 1
+        assert report.skipped.get("read_states", 0) >= 1
         assert any("missing comic" in line for line in report.unmatched_log)
 
     def test_dry_run_writes_nothing(self) -> None:
@@ -661,7 +722,7 @@ class SettingsDefaultsRestoreTests(_SidecarRestoreCase):
             defaults={
                 "top_collection": "arcs",
                 "view_mode": "table",
-                "bookmark": "UNREAD",
+                "read_state": "UNREAD",
                 "table_columns": self._COLUMNS,
                 "fit_to": "H",
                 "page_transition": False,
@@ -676,7 +737,7 @@ class SettingsDefaultsRestoreTests(_SidecarRestoreCase):
         row = SettingsDefaults.objects.get(pk=1)
         assert row.top_collection == "arcs"
         assert row.view_mode == "table"
-        assert row.bookmark == "UNREAD"
+        assert row.read_state == "UNREAD"
         assert row.table_columns == self._COLUMNS
         assert row.fit_to == "H"
         assert row.page_transition is False
@@ -764,24 +825,24 @@ class OverlappingLibraryRestoreTests(_SidecarRestoreCase):
         ]
         return {"user": user, "comics": comics, "folders": folders}
 
-    def test_bookmark_restores_into_every_overlapping_library(self) -> None:
+    def test_read_state_restores_into_every_overlapping_library(self) -> None:
         seed = self._seed_overlapping_libraries()
-        Bookmark.objects.create(
+        ReadState.objects.create(
             user=seed["user"],
             comic=seed["comics"][0],
-            page=_SEED_BOOKMARK_PAGE,
+            page=_SEED_READ_STATE_PAGE,
             finished=True,
         )
         snapshot = self._snapshot_sidecar()
-        Bookmark.objects.all().delete()
+        ReadState.objects.all().delete()
 
         report = restore(sidecar_path=snapshot)
 
-        assert report.written.get("bookmarks", 0) >= 1
+        assert report.written.get("read_states", 0) >= 1
         for comic in seed["comics"]:
-            bookmark = Bookmark.objects.get(user=seed["user"], comic=comic)
-            assert bookmark.page == _SEED_BOOKMARK_PAGE
-            assert bookmark.finished is True
+            read_state = ReadState.objects.get(user=seed["user"], comic=comic)
+            assert read_state.page == _SEED_READ_STATE_PAGE
+            assert read_state.finished is True
 
     def test_shelved_folder_restores_as_one_item(self) -> None:
         """

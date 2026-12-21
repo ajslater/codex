@@ -30,12 +30,12 @@ class BrowserCollectionMtimeView(BrowserFilterView):
     def __init__(self, *args, **kwargs) -> None:
         """Initialize memoized values."""
         super().__init__(*args, **kwargs)
-        self._bmua_agg_cache: dict = {}
+        self._lra_agg_cache: dict = {}
 
     @cached_property
-    def is_bookmark_filtered(self) -> bool:
-        """Is bookmark filter in effect."""
-        return bool(self.params.get("filters", {}).get("bookmark"))
+    def is_read_state_filtered(self) -> bool:
+        """Is read state filter in effect."""
+        return bool(self.params.get("filters", {}).get("read_state"))
 
     def _handle_operational_error(self, err) -> None:
         msg = err.args[0] if err.args else ""
@@ -48,37 +48,37 @@ class BrowserCollectionMtimeView(BrowserFilterView):
         logger.log(level, f"Query Error: {msg}")
         # logger.exception(f"Query Error: {msg}") debug
 
-    def get_max_bookmark_updated_at_aggregate(
+    def get_max_last_read_at_aggregate(
         self,
         model,
         agg_func: type[Aggregate] = Max,
         default=NONE_DATETIMEFIELD,
-        bm_rel: str = "",
+        rs_rel: str = "",
     ) -> Aggregate:
         """
-        Get filtered maximum bookmark updated_at relation.
+        Get filtered maximum read state updated_at relation.
 
-        Passing ``bm_rel`` names an already-my-bookmark-scoped relation —
+        Passing ``rs_rel`` names an already-my-read-state-scoped relation —
         the ``FilteredRelation`` alias collection querysets carry (see
-        ``BrowserAnnotateOrderView.alias_my_bookmark``). Its join condition
+        ``BrowserAnnotateOrderView.alias_my_read_state``). Its join condition
         already restricts the rows, so no ``filter=`` is added and, more
-        importantly, the bare ``comic__bookmark`` relation never enters the
+        importantly, the bare ``comic__readstate`` relation never enters the
         query: that join carries no owner predicate, so referencing it here
         would re-introduce the row multiplication every other aggregate over
         the comic join has to survive.
         """
-        key = (model, agg_func, default, bm_rel)
-        cached = self._bmua_agg_cache.get(key)
+        key = (model, agg_func, default, rs_rel)
+        cached = self._lra_agg_cache.get(key)
         if cached is not None:
             return cached
 
         kwargs: dict[str, bool | str | Value | Q] = {"default": default}
-        if not bm_rel:
-            bm_rel = self.get_bm_rel(model)
-            kwargs["filter"] = self.get_my_bookmark_filter(bm_rel)
-        bmua_rel = f"{bm_rel}__updated_at"
-        aggregate = agg_func(bmua_rel, **kwargs)  # pyright: ignore[reportArgumentType], # ty: ignore[invalid-argument-type]
-        self._bmua_agg_cache[key] = aggregate
+        if not rs_rel:
+            rs_rel = self.get_rs_rel(model)
+            kwargs["filter"] = self.get_my_read_state_filter(rs_rel)
+        lra_rel = f"{rs_rel}__updated_at"
+        aggregate = agg_func(lra_rel, **kwargs)  # pyright: ignore[reportArgumentType], # ty: ignore[invalid-argument-type]
+        self._lra_agg_cache[key] = aggregate
         return aggregate
 
     def _page_mtime_cache_key(self, model) -> str:
@@ -89,7 +89,7 @@ class BrowserCollectionMtimeView(BrowserFilterView):
         probed value is the max mtime of the whole filtered collection,
         which neither affects. Keying on them fragmented the TTL cache
         so every page flip and order toggle re-paid the probe (~20% of
-        a bookmark-filtered page-flip request).
+        a read-state-filtered page-flip request).
         """
         user_id = self.request.user.pk if self.request.user.is_authenticated else 0
         collection = self.kwargs.get("collection", "r")
@@ -111,7 +111,7 @@ class BrowserCollectionMtimeView(BrowserFilterView):
 
         When ``page_mtime`` is true this is called from the browse page
         response — the query is a filtered Max aggregate that runs even on
-        cachalot misses (writes to Comic/Bookmark invalidate it). A short
+        cachalot misses (writes to Comic/ReadState invalidate it). A short
         TTL cache absorbs concurrent recomputes within that window; real
         staleness is bounded by TTL + cachalot's signal-driven invalidation.
         """
@@ -148,14 +148,14 @@ class BrowserCollectionMtimeView(BrowserFilterView):
             collection=collection,
             pks=pks,
             page_mtime=page_mtime,
-            bookmark_filter=self.is_bookmark_filtered,
+            read_state_filter=self.is_read_state_filtered,
         )
         # Read the collection's own ``updated_at`` (kept fresh by
         # ``TimestampUpdater`` when a child comic or custom cover changes)
         # rather than re-aggregating ``comic__updated_at`` — drops the comic
         # join and matches the per-card mtime and how OPDS/reader read it.
         mua = Max("updated_at", default=EPOCH_START_DATETIMEFIELD)
-        mbua = self.get_max_bookmark_updated_at_aggregate(
+        mlra = self.get_max_last_read_at_aggregate(
             model, default=EPOCH_START_DATETIMEFIELD
         )
         # Folding the linked ``CustomCover.updated_at`` into the
@@ -166,7 +166,7 @@ class BrowserCollectionMtimeView(BrowserFilterView):
         # ``model.custom_cover`` is the (inherited) FK on every
         # ``BrowserCollectionModel`` subclass; ``Comic`` is the only model
         # we route through this view that lacks it.
-        agg_terms = [mua, mbua]
+        agg_terms = [mua, mlra]
         if any(f.name == "custom_cover" for f in model._meta.get_fields()):
             agg_terms.append(
                 Max("custom_cover__updated_at", default=EPOCH_START_DATETIMEFIELD)

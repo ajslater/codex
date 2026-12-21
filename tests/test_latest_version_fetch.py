@@ -20,18 +20,18 @@ from django.test import TestCase
 from loguru import logger
 
 from codex.choices.admin import AdminFlagChoices
-from codex.librarian.bookmark.latest_version import (
+from codex.librarian.clerk.latest_version import (
     CodexLatestVersionUpdater,
     _FetchGate,
 )
-from codex.librarian.bookmark.tasks import CodexLatestVersionTask
+from codex.librarian.clerk.tasks import CodexLatestVersionTask
 from codex.librarian.scribe.janitor.janitor import _NIGHTLY_TASKS
 from codex.librarian.scribe.janitor.tasks import JanitorCodexUpdateTask
 from codex.models.admin import AdminFlag, Timestamp
 from codex.startup import init_admin_flags, init_timestamps
 from codex.util import log_docker_hub_deprecation
 
-_MODULE = "codex.librarian.bookmark.latest_version"
+_MODULE = "codex.librarian.clerk.latest_version"
 _LATEST = "9999.0.0"
 
 

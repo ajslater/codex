@@ -42,8 +42,8 @@ class ReaderScopedUpdateSerializer(ReaderSettingsSerializer):
     scope_pk = IntegerField(required=False, allow_null=True, default=None)
 
 
-class ReaderBookmarkSerializer(Serializer):
-    """Bookmark data for reader (page progress)."""
+class ReaderReadStateSerializer(Serializer):
+    """Read state for the reader (page progress)."""
 
     page = IntegerField(read_only=True, required=False)
     finished = BooleanField(read_only=True, required=False)
@@ -54,7 +54,9 @@ class ReaderComicSerializer(Serializer):
 
     pk = IntegerField(read_only=True)
     settings = ReaderSettingsSerializer(read_only=True)
-    bookmark = ReaderBookmarkSerializer(read_only=True, required=False, allow_null=True)
+    read_state = ReaderReadStateSerializer(
+        read_only=True, required=False, allow_null=True
+    )
     max_page = IntegerField(read_only=True)
     reading_direction = ReadingDirectionField(read_only=True)
     mtime = TimestampField(read_only=True)

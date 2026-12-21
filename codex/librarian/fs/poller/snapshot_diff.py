@@ -8,7 +8,7 @@ through to a signature of name, size and mtime, which only pairs when it
 is unique on both sides. Whatever stays unpaired becomes a delete plus an
 add. The poller soft-deletes, so that stamps the old row rather than
 destroying it -- but nothing revives a row whose file moved away, so the
-comic still loses its bookmarks when the reaper runs.
+comic still loses its read states when the reaper runs.
 
 Also supports optional device-ignoring for Docker/complex filesystems.
 """
@@ -201,7 +201,7 @@ class SnapshotDiff:
 
         Without it the row stays hidden until the reaper hard-deletes
         it, and the *next* poll sees the path as ``added`` and imports it
-        as a fresh comic with no bookmarks -- the original bug, delayed
+        as a fresh comic with no read states -- the original bug, delayed
         by a day and now silent.
         """
         revived = []
@@ -220,7 +220,7 @@ class SnapshotDiff:
         A path missing from a disk snapshot usually means the file is
         gone. Under an unreadable directory it means nothing at all —
         the walk never got to look. Deleting those rows cascades the
-        comics' bookmarks away and the next healthy poll re-imports the
+        comics' read states away and the next healthy poll re-imports the
         files as fresh, unread comics, which is unrecoverable.
 
         Both failure routes are covered. A directory whose ``scandir``
@@ -237,7 +237,7 @@ class SnapshotDiff:
         A withheld path can still be claimed as a *move* source by an
         added file carrying its inode — a comic carried out of the
         unreadable directory. That is deliberate: moving the row keeps
-        the bookmarks with the file, where refusing the pair would mint
+        the read states with the file, where refusing the pair would mint
         a second row and leave the first to be deleted once the
         directory reads again.
         """
@@ -316,7 +316,7 @@ class SnapshotDiff:
         rewrites the comic's ``path`` and ``stat`` to the directory
         target, leaving a phantom Comic-as-folder row behind and
         spawning a fresh Comic for the original file on the next
-        cycle (orphaning bookmarks).
+        cycle (orphaning read states).
 
         Two cheap sanity checks make the inode match load-bearing only
         when it's plausibly a rename:
@@ -407,7 +407,7 @@ class SnapshotDiff:
         ``mv``, or a remount that rotated the inode space all present as
         a delete plus an add. Left there, the add re-imports the same
         file as a fresh, unread comic and the delete stamps the old row,
-        whose bookmarks the reaper then cascades away a day later —
+        whose read states the reaper then cascades away a day later —
         neither the existence backstop nor revival can help, because the
         old path really is gone and is never coming back.
 
@@ -426,7 +426,7 @@ class SnapshotDiff:
         Files only: a directory's size is meaningless and its mtime
         moves with any child change. Children pair one at a time, the
         importer creates the destination folders, and the old folder row
-        deletes normally — folders hold no bookmarks.
+        deletes normally — folders hold no read states.
 
         mtime compares exactly, as ``_is_stats_equal`` does. A
         filesystem that truncates it across a copy (FAT, some SMB) will

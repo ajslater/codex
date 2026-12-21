@@ -81,7 +81,7 @@ const METADATA_LABELS = Object.freeze({
   comicMangaUnknownCount: "Manga Unknown",
 });
 const USAGE_LABELS = Object.freeze({
-  bookmarkCount: "Bookmarks",
+  readStateCount: "Read States",
   personalListCount: "Personal Reading Lists",
   personalListUserCount: "Users with Reading Lists",
   personalListEntryCount: "Issues on Personal Reading Lists",
@@ -114,7 +114,7 @@ const ADMIN_FLAG_LABELS = Object.freeze({
   apiKeySet: "Stats API Key",
   bannerTextSet: "Banner Text",
   browserDefaultCollection: "Default Top Collection",
-  browserDefaultBookmarkFilter: "Default Bookmark Filter",
+  browserDefaultReadStateFilter: "Default Read State Filter",
   settingsDefaultsCustomized: "Site Defaults Customized",
   browserMaxObjPerPage: "Browser Page Size",
   customCoverMaxUploadMb: "Custom Cover Max Upload (MB)",

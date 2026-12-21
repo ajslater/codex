@@ -33,7 +33,7 @@ class BrowserAggregateSerializerMixin(metaclass=SerializerMetaclass):
     child_count = IntegerField(read_only=True)
     mtime = SerializerMethodField(read_only=True)
 
-    # Bookmark annotations
+    # Read state annotations
     page = IntegerField(read_only=True)
     finished = BooleanField(read_only=True)
     progress = DecimalField(
@@ -41,21 +41,19 @@ class BrowserAggregateSerializerMixin(metaclass=SerializerMetaclass):
     )
 
     def get_mtime(self, obj) -> int:
-        """Compute the card mtime from the row's updated_at + bookmark."""
+        """Compute the card mtime from the row's updated_at + read state."""
         # ``updated_at_max`` is Max(updated_at) on the row's own column — the
         # collection's own timestamp (kept fresh by TimestampUpdater) or the
-        # comic's own — folded with the per-user bookmark updated_at so a read
-        # also bumps the card. When the primary sort is bookmark_updated_at
+        # comic's own — folded with the per-user read state updated_at so a read
+        # also bumps the card. When the primary sort is last_read_at
         # with Max, that order annotation is the same value; otherwise
-        # ``annotate_bookmarks`` provides the Max under its own alias.
+        # ``annotate_read_states`` provides the Max under its own alias.
         mtime: datetime | None = getattr(obj, "updated_at_max", None) or EPOCH_START
-        bmua_is_max = bool(getattr(self.context.get("view"), "bmua_is_max", False))  # pyright: ignore[reportAttributeAccessIssue] # ty: ignore[missing-attribute]
-        bookmark_updated_at = (
-            obj.bookmark_updated_at
-            if bmua_is_max
-            else getattr(obj, "bookmark_updated_at_max", None)
+        lra_is_max = bool(getattr(self.context.get("view"), "lra_is_max", False))  # pyright: ignore[reportAttributeAccessIssue] # ty: ignore[missing-attribute]
+        last_read_at = (
+            obj.last_read_at if lra_is_max else getattr(obj, "last_read_at_max", None)
         )
-        mtime = max_none(mtime, bookmark_updated_at, EPOCH_START)
+        mtime = max_none(mtime, last_read_at, EPOCH_START)
         if mtime is None:
             return 0
         return int(mtime.timestamp() * 1000)

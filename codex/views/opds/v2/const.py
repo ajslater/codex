@@ -7,7 +7,7 @@ from types import MappingProxyType
 
 from django.db.models.query import QuerySet
 
-from codex.views.opds.const import BookmarkFilters, Rel
+from codex.views.opds.const import ReadStateFilters, Rel
 from codex.views.opds.saved_views import OPDSSavedView
 
 
@@ -93,12 +93,12 @@ FACETS = (
     LinkGroup(
         "⏿ Read Filter",
         (
-            Link(Rel.FACET, "Unread", "", {"filters": BookmarkFilters.UNREAD}),
+            Link(Rel.FACET, "Unread", "", {"filters": ReadStateFilters.UNREAD}),
             Link(
-                Rel.FACET, "In Progress", "", {"filters": BookmarkFilters.IN_PROGRESS}
+                Rel.FACET, "In Progress", "", {"filters": ReadStateFilters.IN_PROGRESS}
             ),
-            Link(Rel.FACET, "Read", "", {"filters": BookmarkFilters.READ}),
-            Link(Rel.FACET, "All", "", {"filters": BookmarkFilters.NONE}),
+            Link(Rel.FACET, "Read", "", {"filters": ReadStateFilters.READ}),
+            Link(Rel.FACET, "All", "", {"filters": ReadStateFilters.NONE}),
         ),
     ),
     LinkGroup(
@@ -119,7 +119,7 @@ FACETS = (
 )
 _PREVIEW_GROUP_PARAMS = MappingProxyType(
     {
-        "filters": BookmarkFilters.UNREAD,
+        "filters": ReadStateFilters.UNREAD,
     }
 )
 PREVIEW_GROUPS = (
@@ -133,8 +133,8 @@ PREVIEW_GROUPS = (
                 MappingProxyType(
                     {
                         "topCollection": "comics",
-                        "filters": BookmarkFilters.IN_PROGRESS,
-                        "orderBy": "bookmark_updated_at",
+                        "filters": ReadStateFilters.IN_PROGRESS,
+                        "orderBy": "last_read_at",
                         "orderReverse": True,
                         "title": "Keep Reading",
                     }
@@ -193,7 +193,7 @@ def list_preview_link(list_pk: int, name: str) -> Link:
             {
                 "topCollection": "comics",
                 "filters": MappingProxyType(
-                    {"bookmark": "", "reading_lists": [list_pk]}
+                    {"read_state": "", "reading_lists": [list_pk]}
                 ),
                 "orderBy": "story_arc_number",
                 "orderReverse": False,
@@ -228,7 +228,7 @@ READING_LIST_CONTINUE = Link(
     MappingProxyType(
         {
             "topCollection": "arcs",
-            "filters": BookmarkFilters.UNREAD,
+            "filters": ReadStateFilters.UNREAD,
             "orderBy": "story_arc_number",
             "orderReverse": False,
         }

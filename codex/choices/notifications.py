@@ -7,7 +7,7 @@ class Notifications(StrEnum):
     """Websocket Notifications."""
 
     ADMIN_FLAGS = "ADMIN_FLAGS_CHANGED"
-    BOOKMARK = "BOOKMARK_CHANGED"
+    READ_STATE = "READ_STATE_CHANGED"
     COVERS = "COVERS_CHANGED"
     FAILED_IMPORTS = "FAILED_IMPORTS"
     GROUPS = "GROUPS_CHANGED"
@@ -33,7 +33,7 @@ class WebsocketMessages(StrEnum):
     """
 
     ADMIN_FLAGS_CHANGED = "admin.flags.changed"
-    BOOKMARK_CHANGED = "bookmark.changed"
+    READ_STATE_CHANGED = "read_state.changed"
     COVERS_CHANGED = "covers.changed"
     FAILED_IMPORTS_CHANGED = "failed-imports.changed"
     GROUPS_CHANGED = "groups.changed"

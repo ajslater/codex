@@ -433,7 +433,7 @@ def get_through_model(field: ManyToManyField) -> type[BaseModel]:
 #################
 _EXCLUDEBULK_UPDATE_COMIC_FIELDS = frozenset(
     {
-        "bookmark",
+        "readstate",
         "created_at",
         "id",
         "library",

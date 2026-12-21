@@ -9,8 +9,8 @@ from typing import Any, Final, NamedTuple, cast, override
 from caseconverter import snakecase
 from django.db import close_old_connections
 
-from codex.librarian.bookmark.bookmarkd import BookmarkThread  # typos:ignore
-from codex.librarian.bookmark.tasks import BookmarkTask
+from codex.librarian.clerk.clerkd import ClerkThread  # typos:ignore
+from codex.librarian.clerk.tasks import ClerkTask
 from codex.librarian.covers.coverd import (  # codespell:ignore coverd, typos:ignore
     CoverThread,
 )
@@ -38,7 +38,7 @@ from codex.librarian.threads import NamedThread
 from codex.settings import LIBRARIAN_CONN_MAX_AGE
 
 _THREAD_CLASSES: Final[tuple[type[NamedThread], ...]] = (
-    BookmarkThread,
+    ClerkThread,
     CoverThread,
     CronThread,
     LibraryWatcherThread,
@@ -54,7 +54,7 @@ LibrarianThreads = NamedTuple("LibrarianThreads", tuple(_THREAD_CLASS_MAP.items(
 _THREAD_QUEUE_TASK_MAP: Final[MappingProxyType[type, str]] = MappingProxyType(
     {
         CoverTask: "cover_thread",
-        BookmarkTask: "bookmark_thread",
+        ClerkTask: "clerk_thread",
         NotifierTask: "notifier_thread",
         OnlineTagTask: "online_tag_thread",
     }

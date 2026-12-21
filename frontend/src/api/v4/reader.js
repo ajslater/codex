@@ -47,6 +47,3 @@ export const getDownloadPageURL = ({ pk, page, mtime }) =>
 
 export const getPDFInBrowserURL = ({ pk, mtime }) =>
   `${V4_BASE}comics/${pk}/download/comic-${pk}.pdf?ts=${mtime}`;
-
-export const updateBookmark = (pk, body) =>
-  HTTP.patch(`/comics/${pk}/bookmark`, body);

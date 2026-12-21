@@ -37,7 +37,7 @@ import { useBrowserStore } from "@/stores/browser";
 
 // What the settings reset hands back: the site defaults.
 const RESET = Object.freeze({
-  filters: { bookmark: "" },
+  filters: { readState: "" },
   search: "",
   orderBy: "sort_name",
   orderReverse: false,
@@ -62,7 +62,7 @@ const mountEmpty = (search) => {
         page: { librariesExist: true },
         settings: {
           // A non-default filter is what shows the action button.
-          filters: { bookmark: "UNREAD" },
+          filters: { readState: "UNREAD" },
           orderBy: search ? "search_score" : "sort_name",
           search,
           // volumes hidden -> lowestShownCollection resolves to "series"
@@ -110,7 +110,7 @@ test("clearing a search from the series root it redirected into goes to the top"
   await clickClear(wrapper);
 
   expect(store.settings.search).toBe("");
-  expect(store.settings.filters.bookmark).toBe("");
+  expect(store.settings.filters.readState).toBe("");
   expect(router.push).toHaveBeenCalledExactlyOnceWith({
     name: "browser",
     params: { collection: "publishers" },

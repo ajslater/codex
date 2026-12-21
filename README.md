@@ -34,7 +34,7 @@ border-radius: 128px;
 - **Import reading lists** from ComicRack CBL files, URLs, the DieselTech
   catalog, Metron and Comic Vine, combine lists of one event, and make your own.
   A list shows its missing issues in place and continues where you left off.
-- **Full-text search** across comic metadata and bookmarks.
+- **Full-text search** across comic metadata.
 - **Filter and sort** on any metadata field, including per-user unread status.
 - A **multi-sortable metadata table** view for power browsing.
 - **Save and load** named views and searches.
@@ -55,8 +55,7 @@ border-radius: 128px;
 ### 📖 Read
 
 - Adapts to any screen with multiple **aspect ratios and reading directions**.
-- **Per-user bookmarks and reading settings**, preserved even without an
-  account.
+- **Per-user reading progress and settings**, preserved even without an account.
 
 ### 👥 Users & Access
 
@@ -253,9 +252,9 @@ docker run -e CODEX_RESET_ADMIN=1 -v host-parent-dir/config:/config ghcr.io/ajsl
 The Admin Panel's Defaults tab sets the browser and reader settings new sessions
 start with: the top collection and which collections to show, the sort order,
 cover or table view and the table columns for each collection, the time and
-filename display, the bookmark filter, and the reader's fit, reading direction,
-two pages, page turn animation and caching. It replaces the old Default View
-setting.
+filename display, the read state filter, and the reader's fit, reading
+direction, two pages, page turn animation and caching. It replaces the old
+Default View setting.
 
 - Defaults apply to new sessions and to browser and reader resets. A new user
   keeps the settings their anonymous session started with.
@@ -273,9 +272,9 @@ setting.
 
 Codex's main SQLite database (`codex.sqlite3`) holds two very different kinds of
 data: comic metadata, which can always be rebuilt by re-scanning your library,
-and _user_ data — accounts, bookmarks, reading lists, browser settings, library
-definitions, admin flags — which cannot. To make the second kind survive a
-database loss or rebuild, Codex snapshots every user-bound row into dated,
+and _user_ data — accounts, reading progress, reading lists, browser settings,
+library definitions, admin flags — which cannot. To make the second kind survive
+a database loss or rebuild, Codex snapshots every user-bound row into dated,
 compressed backups: the **user data sidecar**.
 
 #### Where it lives
@@ -292,10 +291,10 @@ restored until the next snapshot removes it.
 
 Users (with hashed passwords), API keys (hashed too, so a restored key still
 logs in, though a key revoked since the snapshot stays revoked), groups &
-permissions, group memberships, libraries and their access lists, bookmarks,
-reading lists you imported or made, per-user browser and reader settings, admin
-flags, timestamps, online-tagging defaults, and the default settings for new
-sessions.
+permissions, group memberships, libraries and their access lists, reading
+progress, reading lists you imported or made, per-user browser and reader
+settings, admin flags, timestamps, online-tagging defaults, and the default
+settings for new sessions.
 
 It deliberately does **not** mirror anything derivable from a filesystem
 re-scan: comics, publishers, series, volumes, folders, story arcs, tags,
@@ -351,9 +350,9 @@ skipped — the operation never aborts.
    `codex restore_user_data --from <that file>`, or put it in the new host's
    `backups` folder, pick it on the Restore tab and click _Restore Now_.
 
-Bookmarks reattach by comic path, reading list items by name-chain (e.g.
-publisher → imprint → series), and tag filters by tag name. As long as your
-library paths and tag names match, everything reattaches.
+Reading progress reattaches by comic path, reading list items by name-chain
+(e.g. publisher → imprint → series), and tag filters by tag name. As long as
+your library paths and tag names match, everything reattaches.
 
 #### Moving a library's folder
 
@@ -368,7 +367,7 @@ A library's folder can't be changed once the library exists. If the comics move:
 
 Don't delete the library and add it again. Deleting a library erases its reading
 progress for every user, and a user data backup can't restore it at the new
-folder, because bookmarks reattach by comic path.
+folder, because reading progress reattaches by comic path.
 
 ### Private Libraries
 
@@ -1060,9 +1059,9 @@ then restrict it for normal operation.
 ### 👤 Sessions & Accounts
 
 Once your administrator has added some comic libraries, you may browse and read
-comics. Codex will remember your preferences, bookmarks and progress in the
-browser session. A new session starts with the default settings your
-administrator chose. Codex destroys anonymous sessions and bookmarks after 60
+comics. Codex will remember your preferences and reading progress in the browser
+session. A new session starts with the default settings your administrator
+chose. Codex destroys anonymous sessions and their reading progress after 60
 days. To preserve these settings across browsers and after sessions expire, you
 may register an account with a username and password. You will have to contact
 your administrator to reset your password if you forget it.

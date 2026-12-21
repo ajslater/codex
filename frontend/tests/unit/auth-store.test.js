@@ -35,7 +35,7 @@ import { useReadingListsStore } from "@/stores/reading-lists";
 import { reloadOnDefaultsChange } from "@/stores/socket";
 
 const DEFAULTS = Object.freeze({
-  browser: { topCollection: "folders", bookmark: "UNREAD" },
+  browser: { topCollection: "folders", readState: "UNREAD" },
   reader: { fitTo: "H" },
 });
 

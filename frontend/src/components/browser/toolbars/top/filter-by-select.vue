@@ -4,14 +4,14 @@
     class="filterBySelect"
     :class="{ filterBySelectXSmall: padRight }"
     select-label="filter by"
-    :items="bookmarkChoices"
+    :items="readStateChoices"
     :menu-props="{
       contentClass: filterMenuClass,
       contentProps: { onKeydownCapture: onMenuKeydownCapture },
       maxHeight: undefined,
       closeOnContentClick: false,
     }"
-    :model-value="bookmarkFilter"
+    :model-value="readStateFilter"
     :max-select-len="filterByChoicesMaxLen - 1"
     @update:model-value="onUpdateModelValue"
     @update:menu="onMenu"
@@ -105,7 +105,7 @@ export default {
   },
   computed: {
     ...mapState(useAuthStore, {
-      siteBookmarkDefault: (state) => state.defaults?.browser?.bookmark ?? "",
+      siteReadStateDefault: (state) => state.defaults?.browser?.readState ?? "",
     }),
     ...mapState(useBrowserStore, [
       // eslint-disable-next-line no-secrets/no-secrets
@@ -114,13 +114,13 @@ export default {
       "isFiltersClearable",
     ]),
     ...mapState(useBrowserStore, {
-      bookmarkChoices: (state) => state.choices.static.bookmark,
-      bookmarkFilter: (state) =>
-        state.settings.filters.bookmark || state.choices.static.bookmark[0],
+      readStateChoices: (state) => state.choices.static.readState,
+      readStateFilter: (state) =>
+        state.settings.filters.readState || state.choices.static.readState[0],
       filters: (state) => state.settings.filters,
       isBaseMode: (state) => state.filterMode === "base",
       filterMenuClass: function (state) {
-        // Hides the bookmark rows while a sub-menu is open: global.scss.
+        // Hides the read state rows while a sub-menu is open: global.scss.
         let clsName = "filterMenu";
         if (state.filterMode !== "base") {
           clsName += "Hidden";
@@ -141,7 +141,7 @@ export default {
         if (this.filters && Object.keys(this.filters).length) {
           for (const [filterKey, filterValue] of Object.entries(this.filters)) {
             if (
-              filterKey !== "bookmark" &&
+              filterKey !== "readState" &&
               filterKey !== MATCH_ALL_FILTER &&
               filterValue?.length &&
               !names.includes(filterKey)
@@ -171,7 +171,7 @@ export default {
       },
     }),
     padRight() {
-      return this.$vuetify.display.xs && !this.bookmarkFilter;
+      return this.$vuetify.display.xs && !this.readStateFilter;
     },
   },
   watch: {
@@ -198,10 +198,10 @@ export default {
       "setSettings",
       "tickFilters",
     ]),
-    onUpdateModelValue(bookmark) {
-      // A bookmark pick applies and closes the menu; closing resets it.
+    onUpdateModelValue(readState) {
+      // A read state pick applies and closes the menu; closing resets it.
       this.menu = false;
-      this.setSettings({ filters: { bookmark } });
+      this.setSettings({ filters: { readState } });
     },
     onSubMenuSelected({ filters }) {
       // A tick: the menu stays open on its sub-menu, the page reloads behind.
@@ -214,23 +214,23 @@ export default {
          * Belt-and-suspenders. ``clearFilters`` patches state with
          * whatever ``API.resetSettings`` returns, but the server's
          * reset has been observed to leave some keys populated —
-         * sometimes the Age Rating pair, sometimes the bookmark.
+         * sometimes the Age Rating pair, sometimes the read state.
          * As long as ``isFiltersClearable`` returns true, the
          * "Clear All Filters" row stays rendered (its ``v-if``),
          * making it look like the click did nothing. Force a fully
-         * cleared state here: zero every non-bookmark filter, set
-         * bookmark to the site default (what a reset restores), and
+         * cleared state here: zero every other filter, set
+         * the read state to the site default (what a reset restores), and
          * explicitly seed the Age Rating pair from the dual-panel UI
          * in case the current group's filter state doesn't expose them.
          */
         if (this.isFiltersClearable) {
           const emptyDynamic = Object.fromEntries(
             Object.keys(this.filters || {})
-              .filter((key) => key !== "bookmark")
+              .filter((key) => key !== "readState")
               .map((key) => [key, []]),
           );
           const clearedFilters = {
-            bookmark: this.siteBookmarkDefault,
+            readState: this.siteReadStateDefault,
             ...emptyDynamic,
             ageRatingMetron: [],
             ageRatingTagged: [],
@@ -249,13 +249,13 @@ export default {
     },
     /*
      * Vuetify 4.2 moved select keyboard navigation into ``useScrolling``,
-     * which wraps from the last bookmark row straight back to the first and
+     * which wraps from the last read state row straight back to the first and
      * calls ``stopImmediatePropagation()``. That preempts VList's own focus
      * walk, which is what used to carry the user into the rows this menu
      * adds through the prepend/append slots ("Clear All Filters" and the
      * filter sub-menus), leaving them mouse-only.
      * A capture listener on the overlay content runs before the list's, so
-     * stepping off either end of the bookmark rows lands on the adjacent
+     * stepping off either end of the read state rows lands on the adjacent
      * slot row instead of wrapping. Everywhere else the event is left alone
      * and Vuetify still owns the navigation.
      */
@@ -266,7 +266,7 @@ export default {
       if (!step || !row || !content.contains(row)) {
         return;
       }
-      // Only the true ends of the bookmark list wrap; mid-list rows are fine.
+      // Only the true ends of the read state list wrap; mid-list rows are fine.
       const end = step > 0 ? Number(row.getAttribute("aria-setsize")) : 1;
       if (Number(row.getAttribute("aria-posinset")) !== end) {
         return;

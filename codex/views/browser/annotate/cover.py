@@ -41,8 +41,8 @@ class BrowserAnnotateCoverView(BrowserAnnotateCardView):
         q = self.get_acl_filter(Comic, self.request.user)
         q &= self._cover_collection_q(collection_model)
         q &= self.get_comic_field_filter(Comic)
-        if self.is_bookmark_filtered:
-            q &= self.get_bookmark_filter(Comic)
+        if self.is_read_state_filtered:
+            q &= self.get_read_state_filter(Comic)
         q &= self.get_retired_filter()
         include_q, exclude_q, fts_q = self.get_search_filters(Comic)
         q &= include_q & ~exclude_q

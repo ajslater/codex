@@ -6,7 +6,7 @@ set to Filename matching, the MD5 of its base name. Either matches, a base
 name only when one visible comic has it.
 
 For comics and PDFs KOReader's ``progress`` is the 1-based page number as a
-string and ``percentage`` is ``page / page_count``. Codex bookmarks store a
+string and ``percentage`` is ``page / page_count``. Codex read states store a
 0-based page.
 
 A device queues any failed push that isn't a 401 and retries it for weeks,
@@ -25,8 +25,8 @@ from typing import Final
 from django.db.models import Q
 from rest_framework.response import Response
 
-from codex.librarian.bookmark.update import BookmarkUpdateMixin
-from codex.models import Bookmark, Comic, ComicKoreaderHash
+from codex.librarian.clerk.read_state import ReadStateUpdateMixin
+from codex.models import Comic, ComicKoreaderHash, ReadState
 from codex.views.auth import GroupACLMixin
 from codex.views.koreader.base import (
     ERROR_DOCUMENT_FIELD_MISSING,
@@ -125,7 +125,7 @@ def map_push(progress, percentage, page_count: int) -> tuple[int, bool] | None:
 
 
 def pull_document(document: str, page: int, page_count: int, updated_at) -> dict:
-    """Build the kosync progress document for a stored bookmark."""
+    """Build the kosync progress document for a stored read state."""
     device_page = page + 1
     percentage = (
         math.floor(device_page / page_count * 10**_PERCENT_DIGITS) / 10**_PERCENT_DIGITS
@@ -199,12 +199,12 @@ class KOSyncProgressPutView(KOSyncProgressMixin, KOSyncAPIView):
             updates: dict = {"page": page}
             if finished:
                 updates["finished"] = True
-            BookmarkUpdateMixin.update_bookmarks(auth_filter, (pk,), updates)
+            ReadStateUpdateMixin.update_read_states(auth_filter, (pk,), updates)
             stored_pks.append(pk)
         if not stored_pks:
             return None
         updated_at = (
-            Bookmark.objects.filter(**auth_filter, comic_id__in=stored_pks)
+            ReadState.objects.filter(**auth_filter, comic_id__in=stored_pks)
             .order_by("-updated_at")
             .values_list("updated_at", flat=True)
             .first()
@@ -269,7 +269,7 @@ class KOSyncProgressGetView(KOSyncProgressMixin, KOSyncAPIView):
         self.init_group_acl()
 
     def get(self, *_args, **_kwargs) -> Response:
-        """Return the most recently updated matching bookmark."""
+        """Return the most recently updated matching read state."""
         raw_document = self.kwargs.get("document", "")
         document = normalize_document(raw_document)
         if not document:
@@ -277,15 +277,15 @@ class KOSyncProgressGetView(KOSyncProgressMixin, KOSyncAPIView):
         comics = dict(self.get_matching_comics(document, include_missing=False))
         if not comics:
             return Response({})
-        bookmark = (
-            Bookmark.objects.filter(user_id=self.request.user.pk, comic_id__in=comics)
+        read_state = (
+            ReadState.objects.filter(user_id=self.request.user.pk, comic_id__in=comics)
             .order_by("-updated_at")
             .values_list("comic_id", "page", "finished", "updated_at")
             .first()
         )
-        if not bookmark:
+        if not read_state:
             return Response({})
-        comic_pk, page, finished, updated_at = bookmark
+        comic_pk, page, finished, updated_at = read_state
         page_count = comics[comic_pk] or 0
         if page_count <= 0:
             # Codex hasn't counted the pages: no position it can report.
@@ -294,6 +294,6 @@ class KOSyncProgressGetView(KOSyncProgressMixin, KOSyncAPIView):
             # Marked read without opening: report the last page.
             page = max(page_count - 1, 0)
         elif not page:
-            # page 0 and unfinished reads the same as no bookmark in Codex.
+            # page 0 and unfinished reads the same as no read state in Codex.
             return Response({})
         return Response(pull_document(raw_document, page, page_count, updated_at))

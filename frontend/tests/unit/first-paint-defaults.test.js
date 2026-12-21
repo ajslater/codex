@@ -33,7 +33,7 @@ const DEFAULTS = Object.freeze({
     viewMode: "table",
     twentyFourHourTime: true,
     alwaysShowFilename: false,
-    bookmark: "UNREAD",
+    readState: "UNREAD",
     tableColumns: { folders: ["cover", "name"] },
   },
   reader: {
@@ -78,7 +78,7 @@ describe("browser first paint", () => {
     });
     expect(store.settings.viewMode).toBe("table");
     expect(store.settings.show.imprints).toBe(true);
-    expect(store.settings.filters.bookmark).toBe("UNREAD");
+    expect(store.settings.filters.readState).toBe("UNREAD");
     expect(store.settings.orderBy).toBe("sort_name");
     expect(store._resolveTableColumns()).toEqual(["cover", "name"]);
   });
@@ -107,7 +107,7 @@ describe("reader first paint", () => {
   test("seeds the global settings until they load", async () => {
     const auth = mountView(MainReader, [
       "loadGlobalSettings",
-      "flushBookmarkWrite",
+      "flushReadStateWrite",
     ]);
     const store = useReaderStore();
     expect(store.globalSettings.fitTo).toBe("W");

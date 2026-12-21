@@ -63,7 +63,7 @@
             variant="text"
             @click="markFinished(true)"
           >
-            <v-icon :icon="mdiBookmarkCheckOutline" />
+            <v-icon :icon="mdiBookCheckOutline" />
             <span class="actionLabel">Read</span>
           </v-btn>
           <v-btn
@@ -74,7 +74,7 @@
             variant="text"
             @click="markFinished(false)"
           >
-            <v-icon :icon="mdiBookmarkMinusOutline" />
+            <v-icon :icon="mdiBookMinusOutline" />
             <span class="actionLabel">Unread</span>
           </v-btn>
           <v-btn
@@ -131,8 +131,8 @@
 <script>
 import {
   mdiAutorenew,
-  mdiBookmarkCheckOutline,
-  mdiBookmarkMinusOutline,
+  mdiBookCheckOutline,
+  mdiBookMinusOutline,
   mdiClose,
   mdiDownload,
   mdiPlaylistPlus,
@@ -162,8 +162,8 @@ export default {
   data() {
     return {
       mdiAutorenew,
-      mdiBookmarkCheckOutline,
-      mdiBookmarkMinusOutline,
+      mdiBookCheckOutline,
+      mdiBookMinusOutline,
       mdiClose,
       mdiDownload,
       mdiPlaylistPlus,

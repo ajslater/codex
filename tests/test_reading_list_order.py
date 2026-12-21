@@ -14,7 +14,7 @@ from typing import Final, override
 from django.contrib.auth.models import User
 from django.test import Client
 
-from codex.models import Bookmark, ReadingList, ReadingListEntry
+from codex.models import ReadingList, ReadingListEntry, ReadState
 from codex.models.readinglist import ReadingListMatchTier
 from tests.test_reading_lists import ReadingListFixture
 
@@ -87,7 +87,7 @@ class SharedComicTests(ReadingOrderFixture):
         c1, c2, c3, _ = self.comics
         first = self.make_list("First", [c1, c2])
         second = self.make_list("Second", [c2, c3])
-        Bookmark.objects.create(user=self.user, comic=c1, page=9)
+        ReadState.objects.create(user=self.user, comic=c1, page=9)
         data = self.browse(
             "publishers", {"filters": {"readingLists": [first.pk, second.pk]}}
         )

@@ -5,7 +5,7 @@ Nested library roots must not resolve each other's rows.
 library at ``/media`` and another at ``/media/comics`` legitimately hold
 the same absolute path twice. Every bare ``path=``/``path__in=`` lookup
 in the importer therefore picked an arbitrary library's row: the outer
-library's comics were relinked and its bookmarks destroyed as a side
+library's comics were relinked and its read states destroyed as a side
 effect of scanning the inner one, and ``_get_parent_folder``'s
 ``Folder.objects.get(path=...)`` raised an uncaught
 ``MultipleObjectsReturned`` outright.
@@ -23,12 +23,12 @@ from codex.librarian.scribe.importer.importer import ComicImporter
 from codex.librarian.scribe.importer.statii.create import ImporterCreateTagsStatus
 from codex.librarian.scribe.importer.tasks import ImportTask
 from codex.models import (
-    Bookmark,
     Comic,
     Folder,
     Imprint,
     Library,
     Publisher,
+    ReadState,
     Series,
     Volume,
 )
@@ -37,7 +37,7 @@ from tests.importer.test_basic import COMIC_PATH, TMP_DIR, BaseTestImporter
 # A second library root nested inside the one BaseTestImporter creates.
 _INNER_DIR = TMP_DIR / "inner"
 _INNER_PATH = str(_INNER_DIR / "test.cbz")
-_BOOKMARK_PAGE = 42
+_READ_STATE_PAGE = 42
 _EXPECTED_ROWS_PER_PATH = 2
 
 
@@ -89,8 +89,8 @@ class TestCrossLibraryPathCollision(BaseTestImporter):
         )
         self.outer_comic.folders.add(self.outer_folder)
         user = User.objects.create_user(username="collision", password="pw-S106-x")  # noqa: S106
-        self.outer_bookmark = Bookmark.objects.create(
-            user=user, comic=self.outer_comic, page=_BOOKMARK_PAGE
+        self.outer_read_state = ReadState.objects.create(
+            user=user, comic=self.outer_comic, page=_READ_STATE_PAGE
         )
 
     def _import(self) -> None:
@@ -113,7 +113,7 @@ class TestCrossLibraryPathCollision(BaseTestImporter):
         assert comic.pk != self.outer_comic.pk
 
     def test_import_leaves_the_outer_library_intact(self) -> None:
-        """The outer library keeps its comic, its links and its bookmarks."""
+        """The outer library keeps its comic, its links and its read states."""
         self._import()
 
         outer = Comic.objects.get(pk=self.outer_comic.pk)
@@ -121,8 +121,8 @@ class TestCrossLibraryPathCollision(BaseTestImporter):
         assert outer.name == "outer"
         assert outer.parent_folder == self.outer_folder
         assert set(outer.folders.values_list("pk", flat=True)) == {self.outer_folder.pk}
-        bookmark = Bookmark.objects.get(pk=self.outer_bookmark.pk)
-        assert bookmark.page == _BOOKMARK_PAGE
+        read_state = ReadState.objects.get(pk=self.outer_read_state.pk)
+        assert read_state.page == _READ_STATE_PAGE
 
     def test_imported_comic_links_its_own_folder(self) -> None:
         """Folder links resolve inside the importing library, not the outer one."""

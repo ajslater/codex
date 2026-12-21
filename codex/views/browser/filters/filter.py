@@ -8,7 +8,7 @@ from django.db.models.query import QuerySet
 from django.db.models.query_utils import Q
 
 from codex.models import Comic, ReadingList
-from codex.views.browser.filters.bookmark import BrowserFilterBookmarkView
+from codex.views.browser.filters.read_state import BrowserFilterReadStateView
 from codex.views.browser.filters.reading_lists import (
     READING_LIST_KIND_FILTER,
     RETIRED_SHELVES_FILTER,
@@ -20,11 +20,11 @@ from codex.views.readinglists.access import list_kind_q
 # ``comic__folders`` (download) rather than ``parent_folder`` (FK).
 # Mirrors the branches in :meth:`CollectionFilterView._get_rel_for_pks`.
 _M2M_FOLDER_GROUP_TARGETS: Final[frozenset[str]] = frozenset(
-    {"cover", "choices", "bookmark", "download", "force_update"}
+    {"cover", "choices", "read_state", "download", "force_update"}
 )
 
 
-class BrowserFilterView(BrowserFilterBookmarkView):
+class BrowserFilterView(BrowserFilterReadStateView):
     """Browser Filters."""
 
     def force_inner_joins(self, qs):
@@ -102,7 +102,7 @@ class BrowserFilterView(BrowserFilterBookmarkView):
         self,
         model,
         page_mtime,
-        bookmark_filter,
+        read_state_filter,
         collection=None,
         pks=None,
         *,
@@ -121,8 +121,8 @@ class BrowserFilterView(BrowserFilterBookmarkView):
         big_include_filter &= self.get_comic_field_filter(
             model, collection, pks, omit=omit
         )
-        if bookmark_filter:
-            big_include_filter &= self.get_bookmark_filter(model)
+        if read_state_filter:
+            big_include_filter &= self.get_read_state_filter(model)
         big_include_filter &= self.get_retired_filter()
         if READING_LIST_KIND_FILTER not in omit:
             big_include_filter &= self.get_reading_list_kind_filter(
@@ -143,7 +143,7 @@ class BrowserFilterView(BrowserFilterBookmarkView):
         pks=None,
         *,
         page_mtime=False,
-        bookmark_filter=True,
+        read_state_filter=True,
         include_missing=False,
         omit: Collection[str] = (),
     ) -> QuerySet:
@@ -157,7 +157,7 @@ class BrowserFilterView(BrowserFilterBookmarkView):
         query_filters = self._get_query_filters(
             model,
             page_mtime=page_mtime,
-            bookmark_filter=bookmark_filter,
+            read_state_filter=read_state_filter,
             collection=collection,
             pks=pks,
             include_missing=include_missing,
@@ -167,7 +167,7 @@ class BrowserFilterView(BrowserFilterBookmarkView):
         # Non-Comic queries traverse ``comic__`` for ACL/group/field filters,
         # which is one-to-many and produces row duplicates that ``.distinct()``
         # must collapse. Comic queries only duplicate when a real m2m relation
-        # joins in (story_arc browse, folder browse on cover/choices/bookmark/
+        # joins in (story_arc browse, folder browse on cover/choices/read_state/
         # download targets, or any m2m field filter).
         if model is not Comic or self.comic_filter_uses_m2m:
             qs = qs.distinct()

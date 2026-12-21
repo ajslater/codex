@@ -3,7 +3,7 @@ Cron scheduling invariants.
 
 :class:`CronThread` queues due jobs and *then* recomputes the schedule.
 For the telemeter that schedule lives in the database and is written by
-the send itself, which ``BookmarkThread`` runs on a daemon thread nobody
+the send itself, which ``ClerkThread`` runs on a daemon thread nobody
 joins — so the recompute has to see a slot the scheduler spent, not one
 the send has not gotten around to writing yet.
 

@@ -41,11 +41,13 @@ if TYPE_CHECKING:
 # settings_filters.match_all is a JSON list of filter names.
 # 7: settings_browser.opds_start.
 # 8: settings_reader.
+# 9: bookmarks → read_states; settings_filters.bookmark and
+# settings_defaults.bookmark → read_state.
 #
 # A record only: each layout a sidecar is written with stamps a row, and
 # nothing reads them. A restore decides what a backup holds from its own
 # tables and columns, so a backup of any version restores what it has.
-SCHEMA_VERSION: Final[int] = 8
+SCHEMA_VERSION: Final[int] = 9
 _SCHEMA_PATH: Final[Path] = Path(__file__).with_name("schema.sql")
 
 # Matches main DB pragmas. ``foreign_keys=OFF`` is deliberate: the

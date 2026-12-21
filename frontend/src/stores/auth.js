@@ -34,7 +34,7 @@ export const useAuthStore = defineStore("auth", {
     /*
      * The admin site defaults, ``{browser, reader}``, and their revision.
      * ``/session`` sends them only to a caller who may browse. They seed a
-     * view's first paint and feed the runtime table-column, bookmark and
+     * view's first paint and feed the runtime table-column, read state and
      * reader-scope fallbacks; ``defaultsRev`` changing is what reloads an
      * open view's settings after the admin saves.
      */

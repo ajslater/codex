@@ -26,7 +26,6 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from codex.models import (
-    Bookmark,
     Character,
     Comic,
     Credit,
@@ -37,6 +36,7 @@ from codex.models import (
     IdentifierSource,
     Language,
     Location,
+    ReadState,
     SeriesGroup,
     StoryArc,
     StoryArcNumber,
@@ -83,9 +83,9 @@ def _format(violations: dict[str, list[str]]) -> str:
 class _SchemaWalkMixin(_OPDSFixtureMixin):
     """Fixture enriched with metadata, plus a feed-walking helper."""
 
-    # pk of the one comic given a bookmark (so the progression endpoint has a
+    # pk of the one comic given a read state (so the progression endpoint has a
     # position to report); set in ``_enrich_comics``.
-    bookmarked_pk: int = 0
+    read_pk: int = 0
 
     @override
     def setUp(self) -> None:
@@ -105,7 +105,7 @@ class _SchemaWalkMixin(_OPDSFixtureMixin):
         Shared metadata objects are attached to every comic (M2M) to avoid
         unique-constraint churn; reading directions are varied to exercise both
         branches of the layout/progression mapping. One comic also gets a
-        bookmark so the progression endpoint returns a document to validate.
+        read state so the progression endpoint returns a document to validate.
         """
         writer = Credit.objects.create(
             person=CreditPerson.objects.create(name="Jane Writer"),
@@ -147,11 +147,11 @@ class _SchemaWalkMixin(_OPDSFixtureMixin):
             comic.reading_direction = directions[idx % len(directions)]
             comic.save()
 
-        # One bookmark so the progression endpoint has a position to report.
+        # One read state so the progression endpoint has a position to report.
         first = Comic.objects.order_by("pk").first()
         if first:
-            self.bookmarked_pk = first.pk
-            Bookmark.objects.create(user=self.user, comic=first, page=0)
+            self.read_pk = first.pk
+            ReadState.objects.create(user=self.user, comic=first, page=0)
 
         # Browser feeds go through cachalot; clear so the enriched rows surface.
         cache.clear()
@@ -206,7 +206,7 @@ class OPDSv2SchemaTestCase(_SchemaWalkMixin, TestCase):
 
     def test_manifest_schema_compliant(self) -> None:
         """The manifest validates against webpub-manifest + the DiViNa profile."""
-        pk = self.bookmarked_pk or Comic.objects.values_list("pk", flat=True).first()
+        pk = self.read_pk or Comic.objects.values_list("pk", flat=True).first()
         url = f"{_V2_START}c/{pk}/1"
         response = self.client.get(url)
         assert response.status_code == _HTTP_OK, response.content
@@ -216,7 +216,7 @@ class OPDSv2SchemaTestCase(_SchemaWalkMixin, TestCase):
 
     def test_progression_document_compliant(self) -> None:
         """The progression endpoint returns a valid OPDS Progression 1.0 doc."""
-        url = f"{_V2_START}comics/{self.bookmarked_pk}/position"
+        url = f"{_V2_START}comics/{self.read_pk}/position"
         response = self.client.get(url)
         assert response.status_code == _HTTP_OK, response.content
         errors = validate_opds_progression(response.json())
@@ -301,41 +301,41 @@ class OPDSv1SchemaTestCase(_SchemaWalkMixin, TestCase):
 
     def test_pse_last_read_is_one_indexed(self) -> None:
         """
-        PSE ``lastRead`` is 1-indexed where Codex's bookmark page is 0-indexed.
+        PSE ``lastRead`` is 1-indexed where Codex's read state page is 0-indexed.
 
-        A 0-indexed page-N bookmark surfaces as ``pse:lastRead="N+1"``; an
-        unbookmarked comic emits none. The fixture bookmarks
-        ``self.bookmarked_pk`` on page 0 — the boundary that emitted nothing
-        pre-fix (0 is falsy in the template). A second bookmark on a non-zero
+        A 0-indexed page-N read state surfaces as ``pse:lastRead="N+1"``; an
+        unread comic emits none. The fixture gives
+        ``self.read_pk`` a read state on page 0 — the boundary that emitted nothing
+        pre-fix (0 is falsy in the template). A second read state on a non-zero
         page pins the general N -> N+1 mapping. Schema validation alone can't
         catch the off-by-one (any positive integer passes), so this asserts the
-        exact emitted values. Unbookmarked comics (``page`` annotated 0 via
-        ``Sum(default=0)``, no bookmark) must stay silent — guarding on ``page``
+        exact emitted values. Unread comics (``page`` annotated 0 via
+        ``Sum(default=0)``, no read state) must stay silent — guarding on ``page``
         alone would wrongly tag every unread comic ``lastRead="1"``.
         """
-        # Second bookmark on a non-zero page; bump page_count so the page is in
+        # Second read state on a non-zero page; bump page_count so the page is in
         # range and lazy_metadata stays short-circuited (page_count+file_type).
-        other = Comic.objects.exclude(pk=self.bookmarked_pk).order_by("pk").first()
+        other = Comic.objects.exclude(pk=self.read_pk).order_by("pk").first()
         assert other is not None
         Comic.objects.filter(pk=other.pk).update(page_count=10)
-        Bookmark.objects.create(user=self.user, comic=other, page=2)
+        ReadState.objects.create(user=self.user, comic=other, page=2)
         cache.clear()  # browser feeds are cachalot-cached
 
         last_read_by_pk = self._stream_last_read_by_pk()
 
         assert last_read_by_pk, "walk surfaced no PSE stream links"
         # 0-indexed page 0 -> 1-indexed "1" (absent pre-fix); page 2 -> "3".
-        assert last_read_by_pk.get(self.bookmarked_pk) == "1"
+        assert last_read_by_pk.get(self.read_pk) == "1"
         assert last_read_by_pk.get(other.pk) == "3"
-        # Unbookmarked comics omit lastRead entirely.
+        # Unread comics omit lastRead entirely.
         unread = {
             pk: lr
             for pk, lr in last_read_by_pk.items()
-            if pk not in {self.bookmarked_pk, other.pk}
+            if pk not in {self.read_pk, other.pk}
         }
-        assert unread, "walk surfaced no unbookmarked comic stream links"
+        assert unread, "walk surfaced no unread comic stream links"
         assert all(lr is None for lr in unread.values()), (
-            f"unbookmarked comics must omit pse:lastRead, got {unread}"
+            f"unread comics must omit pse:lastRead, got {unread}"
         )
 
     def test_opensearch_document_compliant(self) -> None:

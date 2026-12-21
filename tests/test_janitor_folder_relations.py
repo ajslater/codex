@@ -3,7 +3,7 @@ Unit tests for fix_folder_relations (comic↔folder relation repair).
 
 The repair derives every relation from ``Comic.path``, and its prune step
 deletes any folder it decides no comic lives under — a delete that
-cascades comics and their bookmarks away with no existence probe. So the
+cascades comics and their read states away with no existence probe. So the
 rule for "is this path a comic" has to match the scanner's, which is
 case-insensitive, and the prune has to refuse a folder a comic still
 points at whatever that rule decides.
@@ -23,12 +23,12 @@ from codex.librarian.scribe.janitor.integrity.foreign_keys import (
     fix_folder_relations,
 )
 from codex.models import (
-    Bookmark,
     Comic,
     Folder,
     Imprint,
     Library,
     Publisher,
+    ReadState,
     Series,
     Volume,
 )
@@ -258,19 +258,19 @@ class ComicSuffixTests(TestCase):
 
 
 class PrunePreservesLiveFoldersTests(FixFolderRelationsTests):
-    """The prune deletes rows that cascade bookmarks; it gets two guards."""
+    """The prune deletes rows that cascade read states; it gets two guards."""
 
     def test_uppercase_extension_folder_survives_prune(self) -> None:
         """The bug: a whole publisher pruned for having uppercase suffixes."""
         t = self._build_correct_tree()
         user = User.objects.create_user(username="reader", password="x")  # noqa: S106
-        bookmark = Bookmark.objects.create(user=user, comic=t["c_u"], finished=True)
+        read_state = ReadState.objects.create(user=user, comic=t["c_u"], finished=True)
 
         result = fix_folder_relations(logger)
 
         assert Folder.objects.filter(pk=t["s_u"].pk).exists()
         assert Comic.objects.filter(pk=t["c_u"].pk).exists()
-        assert Bookmark.objects.filter(pk=bookmark.pk).exists()
+        assert ReadState.objects.filter(pk=read_state.pk).exists()
         # Only the genuinely empty folder goes.
         assert result["pruned"] == 1
         self._assert_consistent(t["c_u"])

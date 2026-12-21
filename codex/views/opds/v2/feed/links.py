@@ -10,13 +10,13 @@ from urllib.parse import parse_qsl, urlparse
 from django.db.models import QuerySet
 
 from codex.settings import FALSY
-from codex.views.opds.const import BookmarkFilters, MimeType, Rel, UserAgentNames
+from codex.views.opds.const import MimeType, ReadStateFilters, Rel, UserAgentNames
 from codex.views.opds.feed import OPDSBrowserView
 from codex.views.opds.v2.const import HrefData, LinkData
 from codex.views.opds.v2.href import OPDS2HrefMixin
 from codex.views.opds.v2.renderers import OPDS2FeedRenderer
 
-_BOOKMARK_FILTERS_NONE_STR = json.dumps(dict(BookmarkFilters.NONE))
+_READ_STATE_FILTERS_NONE_STR = json.dumps(dict(ReadStateFilters.NONE))
 
 
 class OPDS2LinksView(OPDS2HrefMixin, OPDSBrowserView):
@@ -89,7 +89,7 @@ class OPDS2LinksView(OPDS2HrefMixin, OPDSBrowserView):
             qps_dict.pop("orderBy", None)
         if qps_dict.get("orderReverse", "").lower() in FALSY:
             qps_dict.pop("orderReverse", None)
-        if qps_dict.get("filters", {}) == _BOOKMARK_FILTERS_NONE_STR:
+        if qps_dict.get("filters", {}) == _READ_STATE_FILTERS_NONE_STR:
             qps_dict.pop("filters")
         return frozenset(qps_dict.items())
 

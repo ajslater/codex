@@ -1,4 +1,4 @@
-"""Bookmark Tasks."""
+"""Clerk thread tasks."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -7,13 +7,13 @@ from typing import Any
 from codex.librarian.tasks import LibrarianTask
 
 
-class BookmarkTask(LibrarianTask):
-    """Bookmark Base Class."""
+class ClerkTask(LibrarianTask):
+    """Clerk thread base task."""
 
 
 @dataclass
-class BookmarkUpdateTask(BookmarkTask):
-    """Bookmark a page."""
+class ReadStateUpdateTask(ClerkTask):
+    """Record a reading position."""
 
     auth_filter: Mapping[str, int | str | None]
     comic_pks: tuple[int, ...]
@@ -21,7 +21,7 @@ class BookmarkUpdateTask(BookmarkTask):
 
 
 @dataclass
-class LastRouteUpdateTask(BookmarkTask):
+class LastRouteUpdateTask(ClerkTask):
     """
     Persist a browser's last route off the request thread.
 
@@ -38,18 +38,18 @@ class LastRouteUpdateTask(BookmarkTask):
 
 
 @dataclass
-class UserActiveTask(BookmarkTask):
+class UserActiveTask(ClerkTask):
     """Update the user's last active status."""
 
     pk: int
 
 
-class ClearLibrarianStatusTask(BookmarkTask):
+class ClearLibrarianStatusTask(ClerkTask):
     """Clear all librarian statuses."""
 
 
 @dataclass
-class CodexLatestVersionTask(BookmarkTask):
+class CodexLatestVersionTask(ClerkTask):
     """
     Get the latest version.
 

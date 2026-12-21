@@ -51,10 +51,10 @@ from codex.librarian.scribe.importer.delete.collect import (
     populate_comic_collection_map,
 )
 from codex.librarian.scribe.importer.read import ReadMetadataImporter
-from codex.models import Bookmark, Comic, ReadingListEntry, SettingsReader
+from codex.models import Comic, ReadingListEntry, ReadState, SettingsReader
 from codex.settings import IMPORTER_LINK_FK_BATCH_SIZE
 
-_BOOKMARK_FIELDS = ("pk", "user_id", "session_id", "updated_at", "finished")
+_READ_STATE_FIELDS = ("pk", "user_id", "session_id", "updated_at", "finished")
 
 
 @dataclass
@@ -137,30 +137,30 @@ class SpellingImporter(ReadMetadataImporter):
         self.task.files_modified = self.task.files_modified | destinations
 
     @staticmethod
-    def _carry_bookmarks(stale_pk: int, kept_pk: int) -> None:
+    def _carry_read_states(stale_pk: int, kept_pk: int) -> None:
         """
-        Keep each owner's most recently updated bookmark on the kept comic.
+        Keep each owner's most recently updated read state on the kept comic.
 
         Finished on either comic stays finished. Queryset updates leave
-        ``updated_at`` alone, so the kept bookmark keeps its own time.
+        ``updated_at`` alone, so the kept read state keeps its own time.
         """
-        owned = Bookmark.objects.filter(comic_id=stale_pk).exclude(
+        owned = ReadState.objects.filter(comic_id=stale_pk).exclude(
             user__isnull=True, session__isnull=True
         )
-        for mark in owned.values_list(*_BOOKMARK_FIELDS, named=True):
+        for mark in owned.values_list(*_READ_STATE_FIELDS, named=True):
             owner = Q()
             if mark.user_id is not None:
                 owner |= Q(user_id=mark.user_id)
             if mark.session_id is not None:
                 owner |= Q(session_id=mark.session_id)
-            rivals = Bookmark.objects.filter(owner, comic_id=kept_pk)
-            # Rivals first: a tie keeps the bookmark already on the kept comic.
-            rows = [*rivals.values_list(*_BOOKMARK_FIELDS, named=True), mark]
+            rivals = ReadState.objects.filter(owner, comic_id=kept_pk)
+            # Rivals first: a tie keeps the read state already on the kept comic.
+            rows = [*rivals.values_list(*_READ_STATE_FIELDS, named=True), mark]
             winner = max(rows, key=attrgetter("updated_at"))
             finished = any(row.finished for row in rows)
             losers = [row.pk for row in rows if row.pk != winner.pk]
-            Bookmark.objects.filter(pk__in=losers).delete()
-            Bookmark.objects.filter(pk=winner.pk).update(
+            ReadState.objects.filter(pk__in=losers).delete()
+            ReadState.objects.filter(pk=winner.pk).update(
                 comic_id=kept_pk, finished=finished
             )
 
@@ -180,7 +180,7 @@ class SpellingImporter(ReadMetadataImporter):
     def _merge_twin(cls, stale_pk: int, kept_pk: int) -> None:
         """Carry one stale row's state onto its twin and delete it."""
         with transaction.atomic():
-            cls._carry_bookmarks(stale_pk, kept_pk)
+            cls._carry_read_states(stale_pk, kept_pk)
             cls._carry_reader_settings(stale_pk, kept_pk)
             ReadingListEntry.objects.filter(comic_id=stale_pk).update(comic_id=kept_pk)
             ReadingListEntry.objects.filter(suggested_comic_id=stale_pk).update(

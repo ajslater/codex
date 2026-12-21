@@ -370,7 +370,7 @@ class TestWithholdUnreadable:
         assert "/comics/Pub" in diff.withheld_deleted
 
     def test_a_lone_unreadable_file_is_withheld(self) -> None:
-        """One comic that would not stat must not lose its bookmarks."""
+        """One comic that would not stat must not lose its read states."""
         db = _snapshot({"/comics/x.cbz": _stat(mode=_FILE_MODE, ino=9, size=1)})
         disk = _snapshot({}, unreadable={"/comics/x.cbz"})
 
@@ -409,7 +409,7 @@ class TestWithholdUnreadable:
 
         A file carried out of the unreadable directory turns up at a new
         path with its inode intact. Pairing it moves the row, which is
-        what keeps the bookmarks; refusing the pair would mint a second
+        what keeps the read states; refusing the pair would mint a second
         row and leave the first to be deleted once the directory reads
         again — the very loss this withholding exists to prevent.
         """
@@ -578,7 +578,7 @@ class TestForcePoll:
         Force zeroed every stored mtime to provoke modified events, and
         the move detector reads that same snapshot, so no signature
         could ever match disk. The delete stamped the row and the
-        comic's bookmarks died at the reaper a day later.
+        comic's read states died at the reaper a day later.
         """
         db = _snapshot({self._OLD: _stat(mode=_FILE_MODE, ino=1, size=100)})
         disk = _snapshot({self._NEW: _stat(mode=_FILE_MODE, ino=2, size=100)})

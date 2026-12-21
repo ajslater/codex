@@ -17,7 +17,7 @@ from codex.serializers.reader import (
     ReaderSettingsSerializer,
 )
 from codex.settings.db import get_reader_defaults
-from codex.views.bookmark import BookmarkAuthMixin
+from codex.views.read_state import OwnerFilterMixin
 from codex.views.readinglists.access import to_pk
 from codex.views.settings import NULL_VALUES, SettingsBaseView
 
@@ -58,7 +58,7 @@ _COMIC_FK_TO_RELATED: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
 )
 
 
-class ReaderSettingsBaseView(BookmarkAuthMixin, SettingsBaseView):
+class ReaderSettingsBaseView(OwnerFilterMixin, SettingsBaseView):
     """Reader settings — model config, defaults, reset, and scope lookups."""
 
     MODEL = SettingsReader
@@ -87,15 +87,15 @@ class ReaderSettingsBaseView(BookmarkAuthMixin, SettingsBaseView):
         return defaults
 
     # ── Auth + scope lookups ────────────────────────────────────────
-    # (inlined from the former _ReaderSettingsAuthMixin / BookmarkAuthMixin)
+    # (inlined from the former _ReaderSettingsAuthMixin / OwnerFilterMixin)
 
     def _get_settings_lookup(self, **extra):
         """Build the base lookup for a SettingsReader query."""
-        # ``get_bookmark_auth_filter`` from BookmarkAuthMixin returns the
+        # ``get_owner_filter`` from OwnerFilterMixin returns the
         # same {"user_id"|"session_id": ...} shape; consolidating here
         # closes the duplicated copy that used to live on this class
         # (sub-plan 02 #5 / Tier 4 #12).
-        auth_filter = self.get_bookmark_auth_filter()
+        auth_filter = self.get_owner_filter()
         return {"client": ClientChoices.API, **auth_filter, **extra}
 
     @staticmethod

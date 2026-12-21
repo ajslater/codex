@@ -31,14 +31,14 @@ const PREFETCH_LINK = Object.freeze({ rel: "prefetch", as: "image" });
  */
 const PREFETCH_WINDOW = 50;
 /*
- * Debounce window for bookmark writes. Vertical scrolling fires
+ * Debounce window for read state writes. Vertical scrolling fires
  * page-change events as the user passes through pages; the
  * server only needs the final position. Coalescing wrap-up
  * within this window means a 20-page rapid scroll fires a
  * single PATCH instead of 20.
  */
-const BOOKMARK_DEBOUNCE_MS = 1000;
-const _bookmarkDebounce = {
+const READ_STATE_DEBOUNCE_MS = 1000;
+const _readStateDebounce = {
   timer: 0,
   store: undefined,
   // The book the page belongs to, captured when the write is scheduled.
@@ -46,22 +46,22 @@ const _bookmarkDebounce = {
   page: undefined,
 };
 
-async function _runPendingBookmark() {
-  _bookmarkDebounce.timer = 0;
-  const { store, book, page } = _bookmarkDebounce;
-  _bookmarkDebounce.store = undefined;
-  _bookmarkDebounce.book = undefined;
-  _bookmarkDebounce.page = undefined;
+async function _runPendingReadState() {
+  _readStateDebounce.timer = 0;
+  const { store, book, page } = _readStateDebounce;
+  _readStateDebounce.store = undefined;
+  _readStateDebounce.book = undefined;
+  _readStateDebounce.page = undefined;
   if (!store || page === undefined) return;
   try {
-    await store._setBookmarkPage(page, book);
+    await store._writeReadPage(page, book);
   } catch (error) {
     /*
      * Don't revert local page state — the user is reading
-     * forward; the bookmark catches up on the next call. Log
+     * forward; the read state catches up on the next call. Log
      * so a network blip doesn't silently lose the write.
      */
-    console.warn("Bookmark write failed:", error);
+    console.warn("Read state write failed:", error);
   }
 }
 export const VERTICAL_READING_DIRECTIONS = Object.freeze(
@@ -448,23 +448,23 @@ export const useReaderStore = defineStore("reader", {
         next: this._getBookRoute(nextBook, false),
       };
     },
-    setRoutesAndBookmarkPage(page) {
+    setRoutesAndReadPage(page) {
       const book = this.books.current;
       this.$patch((state) => {
         state.routes.prev = this._getRouteParams(book, page, "prev");
         state.routes.next = this._getRouteParams(book, page, "next");
       });
       this.bookChange = undefined;
-      this._scheduleBookmarkWrite(page);
+      this._scheduleReadStateWrite(page);
     },
-    _scheduleBookmarkWrite(page) {
+    _scheduleReadStateWrite(page) {
       /*
-       * Coalesce rapid page changes into a single bookmark
+       * Coalesce rapid page changes into a single read state
        * write. Vertical scrolling fires intersect-observer
        * events as the user passes through pages; the server
        * only needs the final position. The debounce timer
        * resets on every call, so the write fires
-       * ``BOOKMARK_DEBOUNCE_MS`` after the user stops
+       * ``READ_STATE_DEBOUNCE_MS`` after the user stops
        * advancing.
        *
        * The write belongs to the book being read now, not whichever book is
@@ -473,31 +473,34 @@ export const useReaderStore = defineStore("reader", {
        * last page and ``finished`` flag aren't lost.
        */
       const book = this.books.current;
-      if (_bookmarkDebounce.timer && _bookmarkDebounce.book?.pk !== book?.pk) {
-        this.flushBookmarkWrite();
+      if (
+        _readStateDebounce.timer &&
+        _readStateDebounce.book?.pk !== book?.pk
+      ) {
+        this.flushReadStateWrite();
       }
-      _bookmarkDebounce.store = this;
-      _bookmarkDebounce.book = book;
-      _bookmarkDebounce.page = page;
-      if (_bookmarkDebounce.timer) clearTimeout(_bookmarkDebounce.timer);
-      _bookmarkDebounce.timer = setTimeout(
-        _runPendingBookmark,
-        BOOKMARK_DEBOUNCE_MS,
+      _readStateDebounce.store = this;
+      _readStateDebounce.book = book;
+      _readStateDebounce.page = page;
+      if (_readStateDebounce.timer) clearTimeout(_readStateDebounce.timer);
+      _readStateDebounce.timer = setTimeout(
+        _runPendingReadState,
+        READ_STATE_DEBOUNCE_MS,
       );
     },
-    flushBookmarkWrite() {
+    flushReadStateWrite() {
       /*
-       * Force any pending bookmark write to fire immediately.
+       * Force any pending read state write to fire immediately.
        * Call from book-close / reader-unmount paths so the
        * server lands the user's final position without waiting
        * out the debounce window.
        */
-      if (!_bookmarkDebounce.timer) {
+      if (!_readStateDebounce.timer) {
         return;
       }
 
-      clearTimeout(_bookmarkDebounce.timer);
-      _runPendingBookmark();
+      clearTimeout(_readStateDebounce.timer);
+      _runPendingReadState();
     },
     setActivePage(page, shouldReactWithScroll = true) {
       if (page < 0) {
@@ -512,7 +515,7 @@ export const useReaderStore = defineStore("reader", {
       }
       this.reactWithScroll = Boolean(shouldReactWithScroll);
       this.page = +page;
-      this.setRoutesAndBookmarkPage(page);
+      this.setRoutesAndReadPage(page);
       if (this.isPagesNotRoutes) {
         /*
          * ``cacheBook`` mode keeps every page mounted in the same
@@ -695,7 +698,7 @@ export const useReaderStore = defineStore("reader", {
         console.error(error);
       }
     },
-    async _setBookmarkPage(page, book = this.books.current) {
+    async _writeReadPage(page, book = this.books.current) {
       const collectionParams = {
         collection: "comics",
         ids: [+book.pk],
@@ -715,11 +718,7 @@ export const useReaderStore = defineStore("reader", {
        * boolean and the short fill carries the real position (see
        * ``read-state.js``) -- and re-reading is not "in progress".
        */
-      await BROWSER_API.updateCollectionBookmarks(
-        collectionParams,
-        {},
-        updates,
-      );
+      await BROWSER_API.updateReadState(collectionParams, {}, updates);
     },
     async updateComicSettings(updates) {
       const newBookSettings = {
