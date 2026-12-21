@@ -1,11 +1,13 @@
 # Managed by devenv (copy/ci). Edit it there, not in a child repo.
 #
 # Gate, one CI image build, a fail-fast lint/test/build matrix that pulls that
-# image, and the required-check aggregator. With container: false the matrix
-# runs natively on inputs.runner instead (for macOS-only projects), no image
-# is built and the lint combo installs the lint tools with brew. Call it from
-# a job in ci.yml; later jobs read its outputs instead of repeating any
-# trigger logic:
+# image, and the required-check aggregator. The gate reads the project's
+# settings from [tool.devenv.ci] in pyproject.toml (bin/ci_config.py): the CI
+# stage, the check combos and the runner. With container = false the matrix
+# runs natively on that runner instead (for macOS-only projects), no image is
+# built and the lint combo installs the lint tools with brew. Call it from a
+# job in ci.yml; later jobs read its outputs instead of repeating any trigger
+# logic:
 #
 #   ci:
 #     uses: ./.github/workflows/devenv-check.yml
@@ -18,35 +20,6 @@ name: devenv check
 on:
   workflow_call:
     inputs:
-      matrix:
-        description: >-
-          JSON list of check combos, one parallel job each. Keys: name (the
-          job name), make (make targets run in the CI container), and the
-          booleans junit (publish test-results/pytest) and dist (upload dist/
-          as python-dist).
-        type: string
-        default: >-
-          [{"name": "Lint", "make": "lint"},
-          {"name": "Test", "make": "test", "junit": true},
-          {"name": "Build Dist", "make": "build", "dist": true}]
-      ci-target:
-        description: Dockerfile target for the CI image. Empty builds the last stage.
-        type: string
-        default: ""
-      container:
-        description: >-
-          true runs every combo in the CI image built from the Dockerfile.
-          false runs it natively on the runner after setup-uv, setup-bun and
-          make install, for projects that cannot run in a Linux container; a
-          combo that runs lint installs the lint tools with brew first.
-        type: boolean
-        default: true
-      runner:
-        description: >-
-          Runner for the check matrix, e.g. macos-latest with container false.
-          The gate, image and result jobs stay on ubuntu-latest.
-        type: string
-        default: ubuntu-latest
       release-preflight:
         description: >-
           Run bin/release-tag.sh preflight in the gate on main pushes and pull
@@ -70,6 +43,9 @@ on:
       final:
         description: '"true" when the version is a final X.Y.Z release.'
         value: ${{ jobs.gate.outputs.final }}
+      docker:
+        description: '"true" when [tool.devenv.ci] has docker-release = true.'
+        value: ${{ jobs.gate.outputs.docker }}
       dist_found:
         description: '"true" when the gate reused python-dist from an earlier run.'
         value: ${{ jobs.gate.outputs.dist_found }}
@@ -120,6 +96,12 @@ jobs:
       version: ${{ steps.info.outputs.version }}
       final: ${{ steps.info.outputs.final }}
       tree: ${{ steps.info.outputs.tree }}
+      # From [tool.devenv.ci]; "true" or "false" for the booleans.
+      ci-target: ${{ steps.info.outputs.ci-target }}
+      container: ${{ steps.info.outputs.container }}
+      runner: ${{ steps.info.outputs.runner }}
+      docker: ${{ steps.info.outputs.docker }}
+      matrix: ${{ steps.info.outputs.matrix }}
       # Always "true" or "false".
       dist_found: ${{ steps.reuse.outputs.dist_found == 'true' }}
       source_run_id: ${{ steps.reuse.outputs.source_run_id }}
@@ -139,7 +121,8 @@ jobs:
           RELEASE_SHA: ${{ github.sha }}
         run: bin/release-tag.sh preflight
 
-      - name: Tree and version
+      # An invalid [tool.devenv.ci] fails the gate, and so the required check.
+      - name: Tree, version and CI settings
         id: info
         run: |
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >>"$GITHUB_OUTPUT"
@@ -147,6 +130,8 @@ jobs:
             python3 bin/release_info.py version --pyproject pyproject.toml \
               --github-output "$GITHUB_OUTPUT"
           fi
+          python3 bin/ci_config.py --pyproject pyproject.toml \
+            --github-output "$GITHUB_OUTPUT"
 
       # Main pushes only: a pull request always runs the full check.
       - name: Reuse a dist that passed on this tree
@@ -180,7 +165,7 @@ jobs:
   image:
     name: CI Image
     needs: gate
-    if: inputs.container && needs.gate.outputs.dist_found != 'true'
+    if: needs.gate.outputs.container == 'true' && needs.gate.outputs.dist_found != 'true'
     runs-on: ubuntu-latest
     # The slowest job: a cold build without the registry cache.
     timeout-minutes: 45
@@ -212,7 +197,7 @@ jobs:
         with:
           context: .
           # An empty target builds the Dockerfile's last stage.
-          target: ${{ inputs.ci-target }}
+          target: ${{ needs.gate.outputs.ci-target }}
           # Untagged, by digest: every check job pulls exactly this image.
           outputs: type=image,name=${{ env.CI_IMAGE }},push-by-digest=true,name-canonical=true,push=true
           # One manifest per run, so pruning never splits an image index.
@@ -265,8 +250,8 @@ jobs:
       !cancelled() && needs.gate.result == 'success'
       && needs.gate.outputs.dist_found != 'true'
       && (needs.image.result == 'success'
-      || (!inputs.container && needs.image.result == 'skipped'))
-    runs-on: ${{ inputs.runner }}
+      || (needs.gate.outputs.container != 'true' && needs.image.result == 'skipped'))
+    runs-on: ${{ needs.gate.outputs.runner }}
     timeout-minutes: 30
     # Job permissions cannot vary per combo; this is the union.
     permissions:
@@ -276,36 +261,36 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        include: ${{ fromJSON(inputs.matrix) }}
+        include: ${{ fromJSON(needs.gate.outputs.matrix) }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Start CI container
-        if: inputs.container
+        if: needs.gate.outputs.container == 'true'
         uses: ./.github/actions/devenv-ci-container
         with:
           image: ${{ needs.image.outputs.image }}
 
       # Native mode: install the project on the runner instead.
       - name: Set up uv
-        if: ${{ !inputs.container }}
+        if: needs.gate.outputs.container != 'true'
         uses: astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57 # v8.0.0
         with:
           enable-cache: true
 
       - name: Set up bun
-        if: ${{ !inputs.container }}
+        if: needs.gate.outputs.container != 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       # Only the combo that lints pays for the install. In container mode the
       # CI stage of the project's Dockerfile has the tools.
       - name: Install lint tools
-        if: ${{ !inputs.container && contains(matrix.make, 'lint') }}
+        if: needs.gate.outputs.container != 'true' && contains(matrix.make, 'lint')
         uses: ./.github/actions/devenv-lint-tools
 
       - name: Install
-        if: ${{ !inputs.container }}
+        if: needs.gate.outputs.container != 'true'
         run: |
           uv python install
           mkdir -p dist test-results
@@ -315,7 +300,7 @@ jobs:
         id: work
         env:
           MAKE_TARGETS: ${{ matrix.make }}
-          IN_CONTAINER: ${{ inputs.container }}
+          IN_CONTAINER: ${{ needs.gate.outputs.container }}
         run: |
           read -ra targets <<<"$MAKE_TARGETS"
           if [[ $IN_CONTAINER == true ]]; then
