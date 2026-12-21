@@ -1,7 +1,7 @@
 import { Unhead } from "@unhead/vue/vite";
 import vue from "@vitejs/plugin-vue";
 import fs from "node:fs";
-import { hostname } from "node:os";
+import { hostname, networkInterfaces } from "node:os";
 import path from "node:path";
 import { visualizer } from "rollup-plugin-visualizer";
 import toml from "toml";
@@ -96,13 +96,12 @@ const config = defineConfig(({ mode }) => {
   const IS_ANALYZE = mode === "analyze";
   /*
    * https://github.com/vitejs/vite/issues/19242
-   * Match the host django-vite renders into <script src=...>.
-   * FQDNs (e.g. box.example.com) get mangled down to the mDNS form
-   * (box.local) because the FQDN resolves via WAN DNS and most
-   * consumer routers don't NAT-loopback that back to the LAN. The
-   * raw hostname is kept too in case it's already a single label or
-   * ends in .local. Loopback names included so curl / tooling that
-   * hits 127.0.0.1 or localhost:9810 don't get blocked.
+   * Django's dev page loads its scripts from this server at the host
+   * the browser used for the page (``vite_dev_server`` in
+   * codex/views/frontend.py), so every name this machine answers to
+   * has to pass the host check: localhost, the hostname, and the mDNS
+   * form (box.local) of an FQDN hostname (box.example.com), which is
+   * the one that stays on the LAN.
    */
   const rawHost = hostname().toLowerCase();
   const mDNSHost =
@@ -110,19 +109,24 @@ const config = defineConfig(({ mode }) => {
       ? `${rawHost.split(".", 1)[0]}.local`
       : rawHost;
   /*
-   * Mirror Django's ``_vite_dev_server_host``: explicit
-   * ``VITE_HOST`` override, otherwise the mDNS-mangled hostname.
-   * This is the name baked into the @vite/client's ``serverHost``
-   * and ``directSocketHost`` strings, so it must be resolvable
-   * from *every* browser that loads the page — not just the host.
-   * Without setting ``server.hmr.host`` Vite falls back to
-   * ``localhost`` whenever ``server.host`` is ``true``, which makes
-   * LAN browsers connect to their own loopback and get
-   * ERR_CONNECTION_REFUSED for HMR + module fetches.
+   * Mirror Django's ``VITE_HOST``: one host for every browser, in
+   * place of the host each browser used for the page. Unset,
+   * ``server.hmr.host`` stays unset as well, and the @vite/client
+   * opens its websocket at the host its own script came from.
    */
-  const HMR_HOST = process.env.VITE_HOST?.toLowerCase() || mDNSHost;
+  const VITE_HOST = process.env.VITE_HOST?.trim().toLowerCase();
   /*
-   * Mirror Django's ``VITE_PORT``, the port django-vite renders into
+   * This machine's addresses, as a URL writes them. A device that
+   * can't look up the mDNS name opens the page by address. The host
+   * check passes every IP address, so these are for CORS alone.
+   */
+  const OWN_ADDRESSES = Object.values(networkInterfaces())
+    .flat()
+    .map(({ address, family }) =>
+      family === "IPv6" ? `[${address}]` : address,
+    );
+  /*
+   * Mirror Django's ``VITE_PORT``, the port its dev page names in
    * every <script src=...> and the CSP. ``bin/dev.sh`` exports the
    * value Django parsed. A second dev stack on another port gets its
    * own deps cache: worktrees share node_modules through a symlink,
@@ -137,12 +141,10 @@ const config = defineConfig(({ mode }) => {
   const ALLOWED_HOSTS = IS_DEV
     ? [
         ...new Set([
-          "127.0.0.1",
-          "[::1]",
-          HMR_HOST,
           "localhost",
           mDNSHost,
           rawHost,
+          ...(VITE_HOST ? [VITE_HOST] : []),
         ]),
       ]
     : [];
@@ -155,16 +157,16 @@ const config = defineConfig(({ mode }) => {
    * That origin doesn't match Vite's default regex, so the dev
    * server replies with ``Vary: Origin`` but no
    * ``Access-Control-Allow-Origin`` and the script load is blocked.
-   * Mirror ``allowedHosts`` into a CORS regex that accepts any
-   * port so browser-side fetches from Django (or anything else on
-   * the same hostname) work.
+   * Accept an origin at any port on one of this machine's names or
+   * addresses, which is every origin Django's dev page can have.
    */
+  const CORS_HOSTS = [...new Set([...ALLOWED_HOSTS, ...OWN_ADDRESSES])];
   const reEscape = (s) =>
     s.replaceAll(/[$\(\)*+.?\[\\\]^\{\|\}]/gv, String.raw`\$&`);
   const CORS_ORIGIN = IS_DEV
     ? // eslint-disable-next-line security/detect-non-literal-regexp
       new RegExp(
-        String.raw`^https?://(${ALLOWED_HOSTS.map((host) => reEscape(host)).join("|")})(?::\d+)?$`,
+        String.raw`^https?://(${CORS_HOSTS.map((host) => reEscape(host)).join("|")})(?::\d+)?$`,
       )
     : undefined;
   /*
@@ -294,7 +296,7 @@ const config = defineConfig(({ mode }) => {
       host: true,
       allowedHosts: ALLOWED_HOSTS,
       cors: { origin: CORS_ORIGIN },
-      hmr: { host: HMR_HOST },
+      hmr: VITE_HOST ? { host: VITE_HOST } : {},
       port: VITE_PORT,
       // A taken port stays an error: the page looks for scripts on VITE_PORT.
       strictPort: true,
