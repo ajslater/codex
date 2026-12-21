@@ -75,6 +75,26 @@ const ATTRS = Object.freeze([
   "cacheBook",
 ]);
 
+// Each settings panel's values and the action that writes them, most
+// specific first: a shortcut writes to the first open one.
+const PANEL_SCOPES = Object.freeze([
+  Object.freeze({
+    panel: "comic",
+    settings: "comicSettings",
+    update: "updateComicSettings",
+  }),
+  Object.freeze({
+    panel: "intermediate",
+    settings: "intermediateSettingsData",
+    update: "updateIntermediateSettings",
+  }),
+  Object.freeze({
+    panel: "global",
+    settings: "globalSettings",
+    update: "updateGlobalSettings",
+  }),
+]);
+
 const SCOPE_TYPE_TITLES = Object.freeze({
   series: "Series Settings",
   folders: "Folder Settings",
@@ -121,6 +141,7 @@ export default {
       comicSettings(state) {
         return state.books?.current?.settings || {};
       },
+      activeSettings: (state) => state.activeSettings,
       validBook: (state) => Boolean(state.books?.current),
       isClearDisabled(state) {
         const settings = state.books?.current?.settings;
@@ -192,18 +213,21 @@ export default {
       "updateComicSettings",
       "updateIntermediateSettings",
     ]),
+    _openPanelScope() {
+      // The most specific open panel; with none open, the comic.
+      return (
+        PANEL_SCOPES.find(({ panel }) => this.openPanels.includes(panel)) ||
+        PANEL_SCOPES[0]
+      );
+    },
+    _toggledTwoPages() {
+      // Flip the open scope's own value, or what the reader shows when that
+      // scope inherits it.
+      const own = this[this._openPanelScope().settings]?.twoPages;
+      return !(own ?? this.activeSettings?.twoPages);
+    },
     _updateOpenPanelSettings(updates) {
-      // Dispatch to the most specific open expansion panel.
-      if (this.openPanels.includes("comic")) {
-        this.updateComicSettings(updates);
-      } else if (this.openPanels.includes("intermediate")) {
-        this.updateIntermediateSettings(updates);
-      } else if (this.openPanels.includes("global")) {
-        this.updateGlobalSettings(updates);
-      } else {
-        // No panel open — default to comic.
-        this.updateComicSettings(updates);
-      }
+      this[this._openPanelScope().update](updates);
     },
     _keyUpListener(event) {
       event.stopPropagation();
@@ -222,9 +246,7 @@ export default {
           updates = { fitTo: "O" };
           break;
         case "2":
-          updates = {
-            twoPages: !this.comicSettings?.twoPages,
-          };
+          updates = { twoPages: this._toggledTwoPages() };
           break;
         case "l":
           updates = {
