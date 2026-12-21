@@ -275,16 +275,18 @@ Codex's main SQLite database (`codex.sqlite3`) holds two very different kinds of
 data: comic metadata, which can always be rebuilt by re-scanning your library,
 and _user_ data — accounts, bookmarks, reading lists, browser settings, library
 definitions, admin flags — which cannot. To make the second kind survive a
-database loss or rebuild, Codex snapshots every user-bound row into a separate
-SQLite file: the **user data sidecar**.
+database loss or rebuild, Codex snapshots every user-bound row into dated,
+compressed backups: the **user data sidecar**.
 
 #### Where it lives
 
 ```text
-<CODEX_CONFIG_DIR>/user_data.sqlite
+<CODEX_CONFIG_DIR>/backups/user_data.<date>.sql.xz
 ```
 
-— right next to `codex.toml`.
+— xz-compressed SQL dumps beside the database backups. The newest 7 are kept. A
+`user_data.sqlite` left in the config directory by an older Codex can still be
+restored until the next snapshot removes it.
 
 #### What it contains
 
@@ -309,31 +311,28 @@ The sidecar is **not** continuously updated. A snapshot is taken:
 - on demand, whenever you click **Snapshot Now** on the Admin Panel's
   **Restore** tab, or run `Snapshot User Data Sidecar` from the Jobs tab.
 
-Each snapshot **replaces** the previous contents — the file is always a true
-point-in-time mirror of the main DB, never a partial log.
+Each snapshot is a complete point-in-time copy of the user data, never a partial
+log. A second snapshot on the same day replaces that day's file.
 
 #### Backing it up offsite
 
-Copy `user_data.sqlite` somewhere safe. The file is a single self-contained
-SQLite database; no companion files are required to restore from it (the
-`-wal`/`-shm` siblings, if present, can be left behind).
-
-You can copy it while Codex is running, but for the cleanest backup, take a
-fresh snapshot first (Restore tab → Snapshot Now) and then copy the file.
+Copy the newest `user_data.<date>.sql.xz` somewhere safe. Each file is
+self-contained: nothing else is needed to restore from it. For the latest data,
+take a fresh snapshot first (Restore tab → Snapshot Now) and copy that file.
 
 #### Restoring
 
 Two equivalent paths:
 
-**From the Admin Panel:** open the **Restore** tab and click _Restore Now_. A
-dry-run option reports what _would_ happen without writing.
+**From the Admin Panel:** open the **Restore** tab, pick a backup and click
+_Restore Now_. A dry-run option reports what _would_ happen without writing.
 
 **From the command line:**
 
 ```sh
-codex restore_user_data            # default sidecar in CODEX_CONFIG_DIR
+codex restore_user_data            # the newest backup in CODEX_CONFIG_DIR/backups
 codex restore_user_data --dry-run  # report only
-codex restore_user_data --from /path/to/another/user_data.sqlite
+codex restore_user_data --from /path/to/user_data.2026-12-20.sql.xz
 ```
 
 Both paths are idempotent: re-running a restore on top of an already-restored
@@ -345,11 +344,12 @@ skipped — the operation never aborts.
 
 1. On the old host, take a fresh snapshot (Restore tab → Snapshot Now).
 2. Stop the old Codex.
-3. Copy `user_data.sqlite` to the new host's config directory.
+3. Copy the snapshot's `user_data.<date>.sql.xz` to the new host.
 4. Start Codex on the new host with your comics mounted at the same library
    paths.
 5. Let the librarian finish its initial filesystem scan, then run
-   `codex restore_user_data` (or click _Restore Now_ in the admin panel).
+   `codex restore_user_data --from <that file>`, or put it in the new host's
+   `backups` folder, pick it on the Restore tab and click _Restore Now_.
 
 Bookmarks reattach by comic path, reading list items by name-chain (e.g.
 publisher → imprint → series), and tag filters by tag name. As long as your

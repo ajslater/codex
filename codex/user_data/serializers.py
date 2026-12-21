@@ -7,13 +7,12 @@ Each ``serialize_*`` callable takes a main-DB model instance and returns
 identifiers (usernames, comic paths, collection name-chains, tag names) so
 the sidecar survives a main-DB rebuild.
 
-These functions assume the instance is fully populated (saved) and that
-related FKs are loaded. Signal handlers (the only callers) get this
-for free from ``post_save``.
+These functions assume the instance is saved and its related FKs are
+loaded: the dump (:mod:`codex.user_data.dump`), their only caller,
+selects them with each queryset.
 
-Failures are caller's problem: serializers may raise on missing FKs or
-unexpected shapes. Signal handlers wrap calls and log without
-re-raising.
+Failures are the caller's problem: serializers may raise on missing FKs
+or unexpected shapes. The dump logs the failure and skips the row.
 """
 
 import json
@@ -88,7 +87,7 @@ def serialize_group(group) -> tuple[str, tuple[str, ...], dict[str, Any]]:
 
 
 def serialize_library(library) -> tuple[str, tuple[str, ...], dict[str, Any]]:
-    """Library scalar columns; M2M ``groups`` is handled by a separate signal."""
+    """Library scalar columns; the dump writes the M2M ``groups`` separately."""
     # ``poll_every`` is a DurationField (timedelta). ``str(timedelta)``
     # produces ``"1 day, 0:00:00"`` style output that DurationField can't
     # round-trip on read. Store total seconds and reconstruct on restore.
