@@ -116,12 +116,10 @@ def serialize_read_state(
     read_state,
 ) -> tuple[str, tuple[str, ...], dict[str, Any]] | None:
     """
-    ReadState row keyed by ``(username, comic_path)``.
+    Read state row keyed by ``(username, comic_path)``.
 
-    Anonymous (``user IS NULL``) read states are ephemeral by design —
-    they get a synthetic session id from Django, not a persistent
-    user. Returning ``None`` tells the signal handler to skip the
-    sidecar write.
+    Skip anonymous-session rows (no username): they belong to a session,
+    which a restore cannot bring back.
     """
     if read_state.user_id is None:
         return None
