@@ -100,10 +100,17 @@ describe("BookmarkMenu menu", () => {
   test("ticks one row per page on screen, then lists the bookmarks", async () => {
     const { wrapper } = mountWith(BookmarkButton, { page: 2, pages: [2, 3] });
     const menu = await openMenu(wrapper);
+    expect(menu.querySelector(".bookmarkMenuHeader").textContent.trim()).toBe(
+      "Bookmarks",
+    );
     expect(pageRows(menu).map((row) => row.textContent.trim())).toEqual([
-      "Bookmark page 2",
-      "Bookmark page 3",
+      "Page 2",
+      "Page 3",
     ]);
+    // Read aloud, a row still says what ticking it does.
+    expect(pageRows(menu).map((row) => row.getAttribute("aria-label"))).toEqual(
+      ["Bookmark page 2", "Bookmark page 3"],
+    );
     expect(
       pageRows(menu).map((row) => row.getAttribute("aria-checked")),
     ).toEqual(["false", "true"]);

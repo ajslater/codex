@@ -1,6 +1,7 @@
 <template>
   <v-sheet class="bookmarkMenu">
     <v-list class="bookmarkPages" density="compact">
+      <v-list-subheader class="bookmarkMenuHeader">Bookmarks</v-list-subheader>
       <v-list-item
         v-for="page of visiblePages"
         :key="page"
@@ -8,7 +9,8 @@
         density="compact"
         role="menuitemcheckbox"
         :aria-checked="String(markedPages.has(page))"
-        :title="`Bookmark page ${page}`"
+        :aria-label="`Bookmark page ${page}`"
+        :title="`Page ${page}`"
         @click="$emit('toggle', page)"
       >
         <template #prepend>
@@ -50,10 +52,10 @@ import NameListEditor from "@/components/name-list-editor.vue";
 import { useReaderBookmarksStore } from "@/stores/reader-bookmarks";
 
 /*
- * The bookmark menu's content: a "Bookmark page N" row per page on screen,
- * then the comic's bookmarks. Ticking emits toggle, so the opener can ask
- * before removing a named bookmark; going to a bookmark emits select, so it
- * can close. Rename and Delete are the list's own.
+ * The bookmark menu's content: under a Bookmarks header, a "Page N" row per
+ * page on screen, then the comic's bookmarks. Ticking emits toggle, so the
+ * opener can ask before removing a named bookmark; going to a bookmark emits
+ * select, so it can close. Rename and Delete are the list's own.
  */
 export default {
   name: "BookmarkMenu",
@@ -104,6 +106,13 @@ export default {
 
   .bookmarkPages {
     padding-bottom: 0;
+  }
+
+  /* As the filter menu's header. */
+  .bookmarkMenuHeader {
+    font-variant: small-caps;
+    font-weight: bold;
+    color: rgb(var(--v-theme-text-disabled));
   }
 
   .bookmarkPageRow :deep(.v-list-item__prepend > .v-list-item__spacer) {
