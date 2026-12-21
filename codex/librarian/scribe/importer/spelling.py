@@ -172,12 +172,10 @@ class SpellingImporter(ReadMetadataImporter):
 
     @staticmethod
     def _carry_bookmarks(stale_pk: int, kept_pk: int) -> None:
-        """Move page bookmarks; a page its owner marked on the kept comic keeps it."""
+        """Move page bookmarks; a page its user marked on the kept comic keeps it."""
         stale = Bookmark.objects.filter(comic_id=stale_pk)
         kept = Bookmark.objects.filter(
-            Q(user_id=OuterRef("user_id")) | Q(session_id=OuterRef("session_id")),
-            comic_id=kept_pk,
-            page=OuterRef("page"),
+            user_id=OuterRef("user_id"), comic_id=kept_pk, page=OuterRef("page")
         )
         stale.filter(Exists(kept)).delete()
         stale.update(comic_id=kept_pk)

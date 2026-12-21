@@ -47,7 +47,10 @@
               />
             </template>
           </ReadingListMenu>
-          <BookmarkButton v-if="currentBookPk" class="readerBookmarkButton" />
+          <BookmarkButton
+            v-if="currentBookPk && isLoggedIn"
+            class="readerBookmarkButton"
+          />
           <MetadataDialog
             ref="metadataDialog"
             :book="metadataBook"
@@ -86,6 +89,7 @@ import BookmarkButton from "@/components/reader/bookmarks/bookmark-button.vue";
 import ReaderArcSelect from "@/components/reader/toolbars/top/reader-arc-select.vue";
 import { useReaderKeyUp } from "@/components/reader/use-reader-keyup";
 import SettingsDrawerButton from "@/components/settings/button.vue";
+import { useAuthStore } from "@/stores/auth";
 import { useCommonStore } from "@/stores/common";
 import { useReaderStore } from "@/stores/reader";
 
@@ -121,6 +125,9 @@ export default {
     };
   },
   computed: {
+    ...mapState(useAuthStore, {
+      isLoggedIn: (state) => Boolean(state.user),
+    }),
     ...mapState(useReaderStore, ["activeTitle", "closeBookRoute"]),
     ...mapState(useReaderStore, {
       showToolbars: (state) => state.showToolbars,

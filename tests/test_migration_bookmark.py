@@ -20,9 +20,16 @@ _START: Final = [("codex", "0065_settingsbrowser_opds_start")]
 _AFTER: Final = [("codex", "0068_bookmark")]
 _SESSION_KEY: Final = "bookmarkmigrationsessionkey"
 _READ_STATE_FIELDS: Final = ("user_id", "session_id", "comic_id", "page", "finished")
-_BOOKMARK_CONSTRAINTS: Final = frozenset(
-    {"unique_bookmark_user_comic_page", "unique_bookmark_session_comic_page"}
-)
+# Each column of the new table, and whether it may be null.
+_BOOKMARK_COLUMNS: Final = {
+    "id": False,
+    "created_at": False,
+    "updated_at": False,
+    "page": False,
+    "name": False,
+    "comic_id": False,
+    "user_id": False,
+}
 
 
 def _latest() -> list[tuple[str, str]]:
@@ -40,19 +47,22 @@ def _objects(apps, name: str, app_label: str = "codex") -> Any:
     return apps.get_model(app_label, name).objects
 
 
-def _index_names(table: str) -> frozenset[str]:
+def _unique_together(table: str) -> dict[str, list[str]]:
+    """Return the columns of each unique constraint over several columns."""
     with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = %s",
-            [table],
-        )
-        return frozenset(row[0] for row in cursor.fetchall())
+        constraints = connection.introspection.get_constraints(cursor, table) or {}
+    return {
+        name: constraint["columns"]
+        for name, constraint in constraints.items()
+        if constraint["unique"] and len(constraint["columns"]) > 1
+    }
 
 
-def _columns(table: str) -> frozenset[str]:
+def _columns(table: str) -> dict[str, bool]:
+    """Return each column and whether it may be null."""
     with connection.cursor() as cursor:
-        cursor.execute("SELECT name FROM pragma_table_info(%s)", [table])
-        return frozenset(row[0] for row in cursor.fetchall())
+        cursor.execute('SELECT name, "notnull" FROM pragma_table_info(%s)', [table])
+        return {name: not not_null for name, not_null in cursor.fetchall()}
 
 
 class BookmarkMigrationTests(TransactionTestCase):
@@ -105,9 +115,10 @@ class BookmarkMigrationTests(TransactionTestCase):
         apps = _migrate(_AFTER)
 
         assert self._read_state_rows(apps, "ReadState") == self.read_states
-        assert _columns("codex_bookmark") >= {"page", "name", "user_id", "session_id"}
-        assert "finished" not in _columns("codex_bookmark")
-        assert _index_names("codex_bookmark") >= _BOOKMARK_CONSTRAINTS
+        assert _columns("codex_bookmark") == _BOOKMARK_COLUMNS
+        assert _unique_together("codex_bookmark") == {
+            "unique_bookmark_user_comic_page": ["user_id", "comic_id", "page"]
+        }
         bookmarks = _objects(apps, "Bookmark")
         bookmarks.create(user_id=self.user.pk, comic_id=self.comic.pk, page=4)
         bookmarks.create(

@@ -233,17 +233,14 @@ def _get_saved_view_stats() -> dict[str, int]:
 
 def _get_page_bookmark_stats() -> dict[str, int]:
     """
-    Count page bookmarks, and the registered users who have one.
+    Count page bookmarks, and the users who have one.
 
-    A bookmark's name is text its owner typed: rows are counted, never
+    A bookmark's name is text its user typed: rows are counted, never
     selected, so no name is ever read here.
     """
     return {
         "page_bookmark_count": Bookmark.objects.count(),
-        "page_bookmark_user_count": Bookmark.objects.filter(user__isnull=False)
-        .values("user")
-        .distinct()
-        .count(),
+        "page_bookmark_user_count": Bookmark.objects.values("user").distinct().count(),
     }
 
 

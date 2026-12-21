@@ -42,7 +42,8 @@ import { useReaderBookmarksStore } from "@/stores/reader-bookmarks";
  * The top toolbar's bookmark button: outlined, or filled when a page on
  * screen is marked. It opens the bookmark menu and owns the keys, which work
  * with the menu closed, and the question asked before removing a bookmark
- * that has a name.
+ * that has a name. The toolbar mounts it for a logged-in user only, so a
+ * visitor has neither the button nor the keys.
  */
 export default {
   name: "BookmarkButton",

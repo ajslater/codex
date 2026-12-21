@@ -5,11 +5,13 @@
  * ``browser.js``. Every write answers with the comic's whole list, so the
  * list here is always the server's, in page order. Going to a bookmark is
  * ordinary navigation: the reading position follows and nothing else about
- * read state changes.
+ * read state changes. Bookmarks belong to a logged-in user: for a visitor the
+ * server is not asked and the list stays empty.
  */
 import { defineStore } from "pinia";
 
 import * as READER_API from "@/api/v4/reader";
+import { useAuthStore } from "@/stores/auth";
 import { useCommonStore } from "@/stores/common";
 import { useReaderStore } from "@/stores/reader";
 
@@ -56,6 +58,10 @@ export const useReaderBookmarksStore = defineStore("readerBookmarks", {
   },
   actions: {
     async load(pk) {
+      if (!useAuthStore().user) {
+        this.clear();
+        return;
+      }
       if (pk !== this.pk) {
         this.$patch({ pk, bookmarks: [] });
       }
@@ -63,7 +69,7 @@ export const useReaderBookmarksStore = defineStore("readerBookmarks", {
         const response = await READER_API.getBookmarks(pk);
         this._apply(pk, response);
       } catch (error) {
-        // A comic the server will not list for this owner has none to show.
+        // A comic the server will not list for this user has none to show.
         console.debug(error);
       }
     },

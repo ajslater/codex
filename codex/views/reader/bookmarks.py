@@ -1,15 +1,16 @@
 """
 Page bookmarks in the reader.
 
-``GET /api/v4/comics/<pk>/bookmarks`` lists the owner's bookmarks in a comic
+``GET /api/v4/comics/<pk>/bookmarks`` lists the user's bookmarks in a comic
 in page order. ``PUT`` and ``DELETE /api/v4/comics/<pk>/bookmarks/<page>``
-add or rename and remove one, and answer with the list. The owner is the
-request's user, else its session, as for read states. Writes are
-synchronous.
+add or rename and remove one, and answer with the list. Bookmarks belong to
+registered users, so every method refuses a caller who is not logged in, even
+where visitors may read. Writes are synchronous.
 """
 
 from drf_spectacular.utils import extend_schema
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from codex.models.bookmark import Bookmark
@@ -19,11 +20,12 @@ from codex.serializers.models.bookmark import (
     BookmarkSerializer,
 )
 from codex.views.auth import AuthFilterAPIView
-from codex.views.read_state import OwnerFilterMixin
 
 
-class BookmarksView(OwnerFilterMixin, AuthFilterAPIView):
-    """List the owner's page bookmarks in a comic."""
+class BookmarksView(AuthFilterAPIView):
+    """List the user's page bookmarks in a comic."""
+
+    permission_classes = (IsAuthenticated,)
 
     def _get_comic(self) -> Comic:
         """Find the comic the user may see, or 404."""
@@ -36,44 +38,28 @@ class BookmarksView(OwnerFilterMixin, AuthFilterAPIView):
             raise NotFound(detail=reason)
         return comic
 
-    def _get_read_owner(self) -> dict[str, int | str] | None:
+    def _list(self, comic: Comic) -> Response:
         """
-        Return the owner as filter kwargs, or None for a visitor with no session.
-
-        Never ``session_id=None``: a user's rows have no session, so that
-        filter would match every user's bookmarks. A read mints no session.
-        """
-        user = self.request.user
-        if user.is_authenticated:
-            return {"user_id": user.pk}
-        if session_key := self.request.session.session_key:
-            return {"session_id": session_key}
-        return None
-
-    @staticmethod
-    def _list(comic: Comic, owner: dict | None) -> Response:
-        """
-        Answer with the owner's bookmarks in the comic, in page order.
+        Answer with the user's bookmarks in the comic, in page order.
 
         A bookmark past the end of a comic whose page count shrank is kept,
         not listed.
         """
-        rows = ()
-        if owner is not None:
-            rows = Bookmark.objects.filter(
-                **owner, comic_id=comic.pk, page__lt=comic.page_count
-            ).order_by("page")
+        rows = Bookmark.objects.filter(
+            user_id=self.request.user.pk,
+            comic_id=comic.pk,
+            page__lt=comic.page_count,
+        ).order_by("page")
         return Response(BookmarkSerializer(rows, many=True).data)
 
     @extend_schema(responses=BookmarkSerializer(many=True))
     def get(self, *_args, **_kwargs) -> Response:
-        """List the owner's bookmarks in the comic."""
-        comic = self._get_comic()
-        return self._list(comic, self._get_read_owner())
+        """List the user's bookmarks in the comic."""
+        return self._list(self._get_comic())
 
 
 class BookmarkView(BookmarksView):
-    """Add, rename or remove the owner's bookmark on one page."""
+    """Add, rename or remove the user's bookmark on one page."""
 
     def _get_page_comic(self) -> tuple[Comic, int]:
         """Find the comic and check the page is one of its pages."""
@@ -92,24 +78,19 @@ class BookmarkView(BookmarksView):
         comic, page = self._get_page_comic()
         serializer = BookmarkNameSerializer(data=self.request.data)
         serializer.is_valid(raise_exception=True)
-        owner = self.get_owner_filter()
-        if None in owner.values():
-            # A NULL owner would match every other owner's row on this page.
-            reason = "no session to own the bookmark"
-            raise PermissionDenied(detail=reason)
         Bookmark.objects.update_or_create(
-            **owner,
+            user_id=self.request.user.pk,
             comic_id=comic.pk,
             page=page,
             defaults={"name": serializer.validated_data["name"]},
         )
-        return self._list(comic, owner)
+        return self._list(comic)
 
     @extend_schema(request=None, responses=BookmarkSerializer(many=True))
     def delete(self, *_args, **_kwargs) -> Response:
-        """Remove the page's bookmark, if the owner has one."""
+        """Remove the page's bookmark, if the user has one."""
         comic, page = self._get_page_comic()
-        owner = self._get_read_owner()
-        if owner is not None:
-            Bookmark.objects.filter(**owner, comic_id=comic.pk, page=page).delete()
-        return self._list(comic, owner)
+        Bookmark.objects.filter(
+            user_id=self.request.user.pk, comic_id=comic.pk, page=page
+        ).delete()
+        return self._list(comic)

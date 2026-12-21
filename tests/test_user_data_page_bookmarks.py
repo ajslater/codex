@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Final
 
 from django.contrib.auth.models import User
-from django.contrib.sessions.models import Session
-from django.utils import timezone
 
 from codex.models import Bookmark, Comic, Imprint, Library, Publisher, Series, Volume
 from codex.user_data.dump import dump_user_data
@@ -23,11 +21,9 @@ _SCHEMA_WITH_PAGE_BOOKMARKS: Final = 10
 _MADE: Final = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
 
-def _user_marks() -> set[tuple]:
+def _marks() -> set[tuple]:
     return set(
-        Bookmark.objects.filter(user__isnull=False).values_list(
-            "user__username", "comic__path", "page", "name"
-        )
+        Bookmark.objects.values_list("user__username", "comic__path", "page", "name")
     )
 
 
@@ -60,12 +56,6 @@ class PageBookmarksBackupTests(_SidecarRestoreCase):
         named = Bookmark.objects.create(user=user, comic=comic, page=3, name="Map")
         Bookmark.objects.filter(pk=named.pk).update(created_at=_MADE)
         Bookmark.objects.create(user=user, comic=comic, page=12)
-        session = Session.objects.create(
-            session_key="anonymous-bookmarker",
-            session_data="",
-            expire_date=timezone.now() + timedelta(days=1),
-        )
-        Bookmark.objects.create(session=session, comic=comic, page=5, name="Visitor")
         return comic
 
     def _restore(self, snapshot: Path):
@@ -76,7 +66,7 @@ class PageBookmarksBackupTests(_SidecarRestoreCase):
     def test_schema_version(self) -> None:
         assert SCHEMA_VERSION == _SCHEMA_WITH_PAGE_BOOKMARKS
 
-    def test_dump_keeps_registered_users_bookmarks_only(self) -> None:
+    def test_dump_keeps_bookmarks_and_their_names(self) -> None:
         comic = self._seed()
 
         counts = dump_user_data()
@@ -101,26 +91,25 @@ class PageBookmarksBackupTests(_SidecarRestoreCase):
 
     def test_round_trip(self) -> None:
         self._seed()
-        before = _user_marks()
+        before = _marks()
         snapshot = self._snapshot_sidecar()
         Bookmark.objects.all().delete()
 
         report = self._restore(snapshot)
 
         assert report.written[PAGE_BOOKMARKS_TABLE] == 2  # noqa: PLR2004
-        assert _user_marks() == before
+        assert _marks() == before
         assert Bookmark.objects.get(page=3).created_at == _MADE
-        assert not Bookmark.objects.filter(session__isnull=False).exists()
 
     def test_restore_renames_back_and_skips_a_missing_comic(self) -> None:
         comic = self._seed()
-        before = _user_marks()
+        before = _marks()
         snapshot = self._snapshot_sidecar()
         Bookmark.objects.filter(page=3).update(name="Changed")
 
         self._restore(snapshot)
 
-        assert _user_marks() == before
+        assert _marks() == before
         Comic.objects.filter(pk=comic.pk).delete()
         report = restore(sidecar_path=snapshot)
         assert report.skipped[PAGE_BOOKMARKS_TABLE] == 2  # noqa: PLR2004

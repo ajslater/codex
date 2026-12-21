@@ -69,7 +69,7 @@ export default {
     },
     user() {
       this.loadGlobalSettings();
-      // Logging in adopts the visitor's bookmarks; logging out leaves none.
+      // Logging in shows the user's bookmarks; logging out leaves none.
       if (this.bookPk) {
         this.loadBookmarks(this.bookPk);
       }

@@ -4,7 +4,8 @@
  * The list is the server's answer to the last call; what is on screen
  * follows ``horizontal-pages.vue``'s two-page rule; and the jumps to the
  * previous and next bookmark step past the pages on screen, in the reader's
- * own direction.
+ * own direction. Bookmarks belong to a logged-in user: with none, the server
+ * is not asked and there is no list.
  */
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +22,7 @@ vi.mock("@/api/v4/reader", async (importOriginal) => ({
 }));
 
 import * as READER_API from "@/api/v4/reader";
+import { useAuthStore } from "@/stores/auth";
 import { useCommonStore } from "@/stores/common";
 import { useReaderStore } from "@/stores/reader";
 import { useReaderBookmarksStore } from "@/stores/reader-bookmarks";
@@ -51,6 +53,7 @@ function openBook({ page = 3, settings = {} } = {}) {
 describe("reader bookmarks store", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    useAuthStore().user = { id: 1 };
     vi.clearAllMocks();
   });
 
@@ -90,6 +93,16 @@ describe("reader bookmarks store", () => {
       READER_API.getBookmarks.mockRejectedValueOnce(new Error("404"));
       const store = useReaderBookmarksStore();
       await store.load(PK);
+      expect(store.bookmarks).toStrictEqual([]);
+    });
+
+    it("asks nothing and keeps no list with no one logged in", async () => {
+      const store = await loaded([{ page: 2, name: "Splash" }]);
+      READER_API.getBookmarks.mockClear();
+      useAuthStore().user = undefined;
+      await store.load(PK);
+      expect(READER_API.getBookmarks).not.toHaveBeenCalled();
+      expect(store.pk).toBeUndefined();
       expect(store.bookmarks).toStrictEqual([]);
     });
   });

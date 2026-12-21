@@ -10,7 +10,8 @@ border-radius: 128px;
 
 ### ✨ Added
 
-- Bookmark pages in the reader, with optional names, and jump between them.
+- Logged-in users can bookmark pages in the reader, name the bookmarks and jump
+  between them.
 
 ### ♻️ Changed
 

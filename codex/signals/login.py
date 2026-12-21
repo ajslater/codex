@@ -1,5 +1,5 @@
 """
-Adopt a visitor's settings, read states and bookmarks into the user on login.
+Adopt a visitor's settings and read states into the user on login.
 
 :class:`codex.sessions.SessionStore` keeps the anonymous rows alive
 across ``cycle_key()`` by re-pointing them to the new session key. This
@@ -70,18 +70,7 @@ def _adopt_read_states(user, session_key: str) -> None:
     _adopt_rows(anonymous, owned, {"user_id": user.pk, "session_id": None})
 
 
-def _adopt_bookmarks(user, session_key: str) -> None:
-    """Adopt page bookmarks; a page the user already marked keeps theirs."""
-    from codex.models.bookmark import Bookmark
-
-    anonymous = Bookmark.objects.filter(session_id=session_key, user__isnull=True)
-    owned = Bookmark.objects.filter(
-        user=user, comic_id=OuterRef("comic_id"), page=OuterRef("page")
-    )
-    _adopt_rows(anonymous, owned, {"user_id": user.pk, "session_id": None})
-
-
-_ADOPTERS = (_adopt_browser, _adopt_reader, _adopt_read_states, _adopt_bookmarks)
+_ADOPTERS = (_adopt_browser, _adopt_reader, _adopt_read_states)
 
 
 def adopt_session_rows(sender, request, user, **_kwargs) -> None:

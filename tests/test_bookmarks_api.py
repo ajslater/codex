@@ -1,11 +1,12 @@
 """
 Page bookmarks over ``/api/v4/comics/<pk>/bookmarks``.
 
-A bookmark belongs to its owner, a user or a session, and only to them. The
-list is in page order and every write answers with it. A page outside the
-comic is refused, a comic the reader cannot see is not there, and a visitor
-with no session reads an empty list without being given a session. An open
-book stays readable on a stamped (missing) comic, and so do its bookmarks.
+A bookmark belongs to a registered user, and only to them. The list is in page
+order and every write answers with it. A page outside the comic is refused, a
+comic the reader cannot see is not there, and a caller who is not logged in is
+refused as the reading lists refuse them, even where visitors may read. An
+open book stays readable on a stamped (missing) comic, and so do its
+bookmarks.
 """
 
 from typing import Final, override
@@ -15,13 +16,15 @@ from django.contrib.sessions.models import Session
 from django.test import Client
 from django.utils import timezone
 
-from codex.models import Bookmark
+from codex.choices.admin import AdminFlagChoices
+from codex.models import AdminFlag, Bookmark
 from tests.reader_fixtures import PASSWORD, ReaderFixture
 from tests.tmp_dirs import tmp_dir
 
 _PAGE_COUNT: Final = 20
 _HTTP_OK: Final = 200
 _HTTP_BAD_REQUEST: Final = 400
+_HTTP_FORBIDDEN: Final = 403
 _HTTP_NOT_FOUND: Final = 404
 _JSON: Final = "application/json"
 
@@ -114,31 +117,36 @@ class BookmarksApiTests(ReaderFixture):
         other_client.delete(self._url(1))
         assert _data(self.client.get(self._url())) == [{"page": 1, "name": "Mine"}]
 
-    def test_two_sessions_see_only_their_own(self) -> None:
-        self._put(6, "User")
-        one, two = Client(), Client()
-        self._put(1, "One", client=one)
-        assert _data(two.get(self._url())) == []
-        self._put(1, "Two", client=two)
-        assert _data(one.get(self._url())) == [{"page": 1, "name": "One"}]
-        assert _data(two.get(self._url())) == [{"page": 1, "name": "Two"}]
-        assert Bookmark.objects.filter(session__isnull=False).count() == 2  # noqa: PLR2004
-
-    def test_visitor_without_a_session_reads_nothing(self) -> None:
-        # Another owner's rows have no session: a NULL session filter would
-        # match them.
-        self._put(3, "User")
-        visitor = Client()
+    def _assert_refused(self, visitor: Client) -> None:
+        """Refuse every method, as the reading lists do, and change nothing."""
         sessions = Session.objects.count()
-        response = visitor.get(self._url())
-        assert response.status_code == _HTTP_OK
-        assert _data(response) == []
+        reading_lists = visitor.get("/api/v4/reading-lists/")
+        for response in (
+            visitor.get(self._url()),
+            self._put(1, "Visitor", client=visitor),
+            self._put(3, "Visitor", client=visitor),
+            visitor.delete(self._url(3)),
+        ):
+            assert response.status_code == _HTTP_FORBIDDEN, response.content
+            assert response.json() == reading_lists.json()
+        rows = Bookmark.objects.values_list("user_id", "page", "name")
+        assert list(rows) == [(self.user.pk, 3, "Mine")]
         assert Session.objects.count() == sessions
-        assert "sessionid" not in response.cookies
-        # A delete without a session removes nothing and makes no session.
-        assert _data(visitor.delete(self._url(3))) == []
-        assert Session.objects.count() == sessions
-        assert Bookmark.objects.filter(user=self.user).count() == 1
+
+    def test_a_visitor_is_refused(self) -> None:
+        self._put(3, "Mine")
+        with_session = Client()
+        with_session.session.save()
+        for visitors_may_read in (True, False):
+            AdminFlag.objects.filter(key=AdminFlagChoices.NON_USERS.value).update(
+                on=visitors_may_read
+            )
+            for visitor in (Client(), with_session):
+                with self.subTest(
+                    visitors_may_read=visitors_may_read,
+                    session=visitor is with_session,
+                ):
+                    self._assert_refused(visitor)
 
     def _stamp(self, comic) -> None:
         comic.__class__.objects.filter(pk=comic.pk).update(missing_since=timezone.now())

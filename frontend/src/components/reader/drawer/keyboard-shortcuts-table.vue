@@ -38,23 +38,25 @@
       </tr>
     </tbody>
   </v-table>
-  <div class="settingsSubHeader">Bookmarks</div>
-  <v-table class="shortcutsTable" striped="odd">
-    <tbody>
-      <tr>
-        <td><v-hotkey keys="a" /></td>
-        <td>Add or remove a bookmark on this page</td>
-      </tr>
-      <tr>
-        <td><v-hotkey keys="[" /></td>
-        <td>Previous bookmark</td>
-      </tr>
-      <tr>
-        <td><v-hotkey keys="]" /></td>
-        <td>Next bookmark</td>
-      </tr>
-    </tbody>
-  </v-table>
+  <template v-if="isLoggedIn">
+    <div class="settingsSubHeader">Bookmarks</div>
+    <v-table class="shortcutsTable" striped="odd">
+      <tbody>
+        <tr>
+          <td><v-hotkey keys="a" /></td>
+          <td>Add or remove a bookmark on this page</td>
+        </tr>
+        <tr>
+          <td><v-hotkey keys="[" /></td>
+          <td>Previous bookmark</td>
+        </tr>
+        <tr>
+          <td><v-hotkey keys="]" /></td>
+          <td>Next bookmark</td>
+        </tr>
+      </tbody>
+    </v-table>
+  </template>
   <div class="settingsSubHeader">Fit Page To</div>
   <v-table class="shortcutsTable" striped="odd">
     <tbody>
@@ -113,8 +115,17 @@
   </v-table>
 </template>
 <script>
+import { mapState } from "pinia";
+
+import { useAuthStore } from "@/stores/auth";
+
 export default {
   name: "KeyboardShortcutsTable",
+  computed: {
+    ...mapState(useAuthStore, {
+      isLoggedIn: (state) => Boolean(state.user),
+    }),
+  },
 };
 </script>
 
