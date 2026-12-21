@@ -11,6 +11,7 @@ from codex.librarian.scribe.importer.statii.moved import ImporterMoveFoldersStat
 from codex.librarian.scribe.janitor.koreader import JanitorKoreaderHash
 from codex.librarian.scribe.janitor.status import (
     JanitorAdoptOrphanFoldersStatus,
+    JanitorCleanupBookmarksStatus,
     JanitorCleanupCoversStatus,
     JanitorCleanupReadStatesStatus,
     JanitorCleanupSessionsStatus,
@@ -32,6 +33,7 @@ from codex.librarian.scribe.janitor.tasks import (
     JanitorAdoptOrphanFoldersTask,
     JanitorBackupTask,
     JanitorCleanCoversTask,
+    JanitorCleanupBookmarksTask,
     JanitorCleanFKsTask,
     JanitorCleanupReadStatesTask,
     JanitorCleanupSessionsTask,
@@ -87,6 +89,7 @@ _JANITOR_STATII: Final = (
     JanitorCleanupCoversStatus,
     JanitorCleanupSessionsStatus,
     JanitorCleanupReadStatesStatus,
+    JanitorCleanupBookmarksStatus,
     JanitorCleanupSettingsStatus,
     JanitorCleanupTaggingStateStatus,
     JanitorKoreaderHashStatus,
@@ -130,6 +133,7 @@ _NIGHTLY_TASKS: Final[tuple[LibrarianTask, ...]] = (
     JanitorCleanCoversTask(),
     JanitorCleanupSessionsTask(),
     JanitorCleanupReadStatesTask(),
+    JanitorCleanupBookmarksTask(),
     JanitorCleanupSettingsTask(),
     JanitorCleanupTaggingStateTask(),
     # Does nothing while the KOReader Sync flag is off.
@@ -152,6 +156,7 @@ _JANITOR_METHOD_MAP: Final[MappingProxyType[type, str]] = MappingProxyType(
         JanitorCleanCoversTask: "cleanup_custom_covers",
         JanitorCleanupSessionsTask: "cleanup_sessions",
         JanitorCleanupReadStatesTask: "cleanup_orphan_read_states",
+        JanitorCleanupBookmarksTask: "cleanup_orphan_bookmarks",
         JanitorCleanupSettingsTask: "cleanup_orphan_settings",
         JanitorCleanupTaggingStateTask: "cleanup_tagging_state",
         JanitorImportForceAllFailedTask: "force_update_all_failed_imports",

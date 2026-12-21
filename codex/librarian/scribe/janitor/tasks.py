@@ -60,6 +60,10 @@ class JanitorCleanupReadStatesTask(JanitorTask):
     """Clean unused read states."""
 
 
+class JanitorCleanupBookmarksTask(JanitorTask):
+    """Clean page bookmarks no one owns."""
+
+
 class JanitorCleanupSettingsTask(JanitorTask):
     """Clean orphan settings rows."""
 

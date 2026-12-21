@@ -2,10 +2,10 @@
 Session store that carries a visitor's data across login.
 
 Django's ``login()`` calls ``request.session.cycle_key()``, which creates
-a new session row and deletes the old one through the ORM. The settings
-and read state tables hang off ``Session`` with ``cascade_if_user_null``,
-so every anonymous row owned by the old key used to be deleted before
-``user_logged_in`` fired, and nothing was left to adopt.
+a new session row and deletes the old one through the ORM. The settings,
+read state and bookmark tables hang off ``Session`` with
+``cascade_if_user_null``, so every anonymous row owned by the old key used
+to be deleted before ``user_logged_in`` fired, and nothing was left to adopt.
 
 :class:`SessionStore` re-points those rows to the new key between the
 ``create()`` and the ``delete()``. The ``user_logged_in`` receiver in
@@ -39,6 +39,7 @@ def repoint_session_rows(old_key: str, new_key: str) -> None:
     """
     # Lazy imports: the session engine module is imported by Django's
     # session machinery, which must not drag the codex models in early.
+    from codex.models.bookmark import Bookmark
     from codex.models.read_state import ReadState
     from codex.models.settings import SettingsBrowser, SettingsReader
 
@@ -49,8 +50,11 @@ def repoint_session_rows(old_key: str, new_key: str) -> None:
             )
             SettingsReader.objects.filter(session_id=old_key).update(session_id=new_key)
             ReadState.objects.filter(session_id=old_key).update(session_id=new_key)
+            Bookmark.objects.filter(session_id=old_key).update(session_id=new_key)
     except DatabaseError:
-        logger.exception("Could not move session settings and read states to new key")
+        logger.exception(
+            "Could not move session settings, read states and bookmarks to new key"
+        )
 
 
 class SessionStore(CachedDBSessionStore):

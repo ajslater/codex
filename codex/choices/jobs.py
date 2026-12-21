@@ -56,6 +56,7 @@ _JANITOR_NIGHTLY_STATUSES = (
     "JRV",
     "JRS",
     "JRB",
+    "JPB",
     "JAS",
     "JTG",
     "JKH",
@@ -403,6 +404,12 @@ ADMIN_JOBS: MappingProxyType[str, tuple[dict, ...]] = MappingProxyType(
                         "title": "Remove Orphan Read States",
                         "desc": ("Owned by no session or user. Runs nightly."),
                         "statuses": ("JRB",),
+                    },
+                    {
+                        "value": "cleanup_bookmarks",
+                        "title": "Remove Orphan Bookmarks",
+                        "desc": ("Owned by no session or user. Runs nightly."),
+                        "statuses": ("JPB",),
                     },
                     {
                         "value": "cleanup_settings",

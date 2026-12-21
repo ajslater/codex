@@ -98,6 +98,8 @@ const USAGE_LABELS = Object.freeze({
   savedViewUserCount: "Users with Saved Views",
   opdsSavedViewCount: "Saved Views on OPDS",
   opdsSavedViewUserCount: "Users with Saved Views on OPDS",
+  pageBookmarkCount: "Bookmarks",
+  pageBookmarkUserCount: "Users with Bookmarks",
 });
 const ADMIN_FLAG_LABELS = Object.freeze({
   autoUpdate: "Auto Update",

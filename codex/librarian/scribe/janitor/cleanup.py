@@ -34,6 +34,7 @@ from codex.librarian.scribe.importer.delete.existence import (
 )
 from codex.librarian.scribe.janitor.failed_imports import JanitorUpdateFailedImports
 from codex.librarian.scribe.janitor.status import (
+    JanitorCleanupBookmarksStatus,
     JanitorCleanupCoversStatus,
     JanitorCleanupReadStatesStatus,
     JanitorCleanupSessionsStatus,
@@ -70,6 +71,7 @@ from codex.models import (
     Universe,
     Volume,
 )
+from codex.models.bookmark import Bookmark
 from codex.models.comic import Comic
 from codex.models.paths import CustomCover
 from codex.models.read_state import ReadState
@@ -139,8 +141,9 @@ def _create_reverse_rel_map() -> MappingProxyType:
 
 
 _MODEL_REVERSE_EMPTY_FILTER_MAP = _create_reverse_rel_map()
-# A read state belongs to a user or to a session. One with neither is
-# owned by nobody: invisible to every reader, and returned by no query.
+# A read state, like a page bookmark, belongs to a user or to a session. One
+# with neither is owned by nobody: invisible to every reader, and returned by
+# no query.
 #
 # ``comic`` is deliberately absent. It is a non-nullable FK, so including
 # it made this filter match nothing at all, and the sweep had never
@@ -474,6 +477,24 @@ class JanitorCleanup(JanitorUpdateFailedImports):
                 count, _ = orphans.delete()
             level = "INFO" if count else "DEBUG"
             self.log.log(level, f"Deleted {count} orphan read states.")
+        finally:
+            self.status_controller.finish(status)
+
+    def cleanup_orphan_bookmarks(self) -> None:
+        """
+        Delete page bookmarks belonging to neither a user nor a session.
+
+        The backstop sweep :meth:`cleanup_orphan_read_states` is for read
+        states: no ORM path leaves one, so a row found here came from raw
+        SQL or legacy data.
+        """
+        status = JanitorCleanupBookmarksStatus()
+        try:
+            self.status_controller.start(status)
+            with self.db_write_lock:
+                count, _ = Bookmark.objects.filter(**_READ_STATE_FILTER).delete()
+            level = "INFO" if count else "DEBUG"
+            self.log.log(level, f"Deleted {count} orphan bookmarks.")
         finally:
             self.status_controller.finish(status)
 

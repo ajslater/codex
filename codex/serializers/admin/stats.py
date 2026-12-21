@@ -157,6 +157,8 @@ class StatsUsageSerializer(Serializer):
     saved_view_user_count = IntegerField(required=False, read_only=True)
     opds_saved_view_count = IntegerField(required=False, read_only=True)
     opds_saved_view_user_count = IntegerField(required=False, read_only=True)
+    page_bookmark_count = IntegerField(required=False, read_only=True)
+    page_bookmark_user_count = IntegerField(required=False, read_only=True)
 
 
 class StatsAdminFlagsSerializer(Serializer):
