@@ -3,6 +3,7 @@
     :model-value="arc"
     class="arcSelect"
     select-label="reading order"
+    hide-label
     :items="items"
     :disabled="!items || items.length <= 1"
     @update:model-value="onUpdate"

@@ -1,8 +1,9 @@
 <template>
   <v-select
     v-bind="$attrs"
-    :label="selectLabel"
+    :label="hideLabel ? undefined : selectLabel"
     :aria-label="selectLabel"
+    :title="hideLabel ? selectLabel : undefined"
     class="toolbarSelect"
     density="compact"
     full-width
@@ -33,6 +34,12 @@ export default {
     selectLabel: {
       type: String,
       default: "",
+    },
+    // No caption floating above the field: the name is its tooltip and
+    // accessible label only.
+    hideLabel: {
+      type: Boolean,
+      default: false,
     },
     maxSelectLen: {
       type: Number,

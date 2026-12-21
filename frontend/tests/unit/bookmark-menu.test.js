@@ -306,19 +306,36 @@ describe("Bookmark placement", () => {
     expect(at("<BookmarkButton")).toBeLessThan(at("</v-toolbar>"));
   });
 
-  test("the reading list, bookmark and tags buttons are one size", () => {
+  test("no control in the row is drawn small or compact", () => {
     const toolbar = source("/reader-toolbar-top.vue");
-    const tags = toolbar.slice(
-      toolbar.indexOf("<MetadataDialog"),
-      toolbar.indexOf("/>", toolbar.indexOf("<MetadataDialog")),
+    // From the spacer after Close Book to the title extension.
+    const row = toolbar.slice(
+      toolbar.indexOf("<v-spacer />"),
+      toolbar.indexOf("#extension>"),
     );
-    for (const text of [
-      source("/reading-list-menu.vue"),
-      source("/bookmarks/bookmark-button.vue"),
-      tags,
-    ]) {
-      expect(text).toContain('size="small"');
-      expect(text).toContain('density="compact"');
+    const button = source("/bookmarks/bookmark-button.vue");
+    for (const text of [row, button.slice(0, button.indexOf("<script>"))]) {
+      expect(text).not.toMatch(/\bsize="small"/v);
+      expect(text).not.toMatch(/\bdensity="compact"/v);
     }
+    // ScaleButton is compact on phones unless told otherwise.
+    expect(row).toContain('<SettingsDrawerButton density="default" />');
+    // The list menu's own button is small for cards; the row brings its own.
+    expect(row).toMatch(/<ReadingListMenu[^>]*>\s*<template #activator=/v);
+  });
+
+  test("phones find Reading Lists and Tags in the sidebar instead", () => {
+    const toolbar = source("/reader-toolbar-top.vue");
+    expect(toolbar).toMatch(/class="readerListButton readerWideOnly"/v);
+    const xs = toolbar.slice(
+      toolbar.indexOf("$display-breakpoints, 'xs')}"),
+      toolbar.indexOf("}\n}", toolbar.indexOf("$display-breakpoints, 'xs')}")),
+    );
+    expect(xs).toContain(".readerWideOnly");
+    expect(xs).toContain("#readerToolbarTop :deep(.tagButton)");
+    expect(xs).toContain("display: none");
+    expect(source("/drawer/reader-settings-panel.vue")).toContain(
+      "<ReaderComicActions />",
+    );
   });
 });

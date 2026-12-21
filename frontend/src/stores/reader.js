@@ -150,6 +150,9 @@ export const useReaderStore = defineStore("reader", {
       pdfRenderMode: "auto",
     },
     showToolbars: false,
+    // One-shot: the sidebar's Tags row asks the top toolbar, which owns the
+    // tags dialog, to open it. The toolbar clears it.
+    tagsDialogRequested: false,
     // True once the stored global settings arrived; stops the first-paint
     // site-default seed from ever overwriting them.
     globalLoaded: false,

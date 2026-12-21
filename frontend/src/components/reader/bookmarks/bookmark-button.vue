@@ -8,8 +8,6 @@
         :aria-label="buttonLabel"
         :icon="isVisibleMarked ? mdiBookmark : mdiBookmarkOutline"
         :title="buttonLabel"
-        density="compact"
-        size="small"
         variant="plain"
       />
       <!--

@@ -1,11 +1,5 @@
 <template>
-  <v-btn
-    variant="plain"
-    density="compact"
-    class="paginationNavButton"
-    :class="classes"
-    size="medium"
-  >
+  <v-btn variant="plain" class="paginationNavButton" :class="classes">
     <template v-for="(props, name) in $slots" #[name]="slotData">
       <slot :name="name" :props="props" v-bind="slotData" />
     </template>
@@ -32,8 +26,11 @@ export default {
 </script>
 
 <style scoped lang="scss">
+/* A full touch target: the page bar's 48px height and at least as wide. */
 .paginationNavButton {
   color: rgb(var(--v-theme-text-primary));
+  height: 48px;
+  min-width: 48px;
 }
 
 .narrowButton {

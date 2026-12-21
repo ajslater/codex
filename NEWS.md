@@ -14,6 +14,8 @@ border-radius: 128px;
 
 ### ♻️ Changed
 
+- Larger reader toolbar and page bar buttons, and browser page bar buttons. On
+  phones, the reader's Tags and Reading Lists are in its sidebar.
 - Bookmarks are renamed read states. Old OPDS links and backups still work.
 
 ### 🐛 Fixed
