@@ -39,11 +39,11 @@ make build-choices  # Generate choices JSON from Django enums
 Django app served by Granian (ASGI). Key subsystems:
 
 - **`models/`** — ORM models: Comic, Series, Publisher, Imprint, Library,
-  Bookmark, Shelf, Identifier. SQLite with WAL mode.
+  Bookmark, ReadingList, Identifier. SQLite with WAL mode.
 - **`views/`** — DRF ViewSets organized by feature: `browser/` (comic listings),
   `reader/` (page serving), `admin/` (CRUD), `opds/` (syndication).
-- **`urls/`** — API at `/api/v4/`. Sub-routers: `/auth/`, `/c/` (reader),
-  `/<collection>/` (browser), `/admin/`.
+- **`urls/`** — API at `/api/v4/`. Sub-routers: `/admin/`, `/auth/`, `/browse/`,
+  `/comics/`, `/reader/`, `/reading-lists/`.
 - **`serializers/`** — DRF serializers for browser, reader, and admin responses.
 - **`librarian/`** — Multiprocessing background daemon with dedicated threads:
     - `CoverThread` — Generate/cache comic covers
@@ -70,7 +70,7 @@ Vue 3 + Vite + Vuetify 4 SPA.
 - **`src/components/`** — Organized by view: `browser/`, `reader/`, `admin/`,
   `metadata/`, `settings/`.
 - **`src/plugins/`** — Vue Router, Vuetify, drag-scroll.
-- **Routes:** `/` (home), `/:collection/:pks/:page` (browser), `/c/:pk/:page`
+- **Routes:** `/` (home), `/:collection/:parentIds` (browser), `/read/:pk`
   (reader), `/admin` (dashboard).
 - **Build output:** Vite builds to `/codex/static_build/`, then `collectstatic`
   copies to `/codex/static/`.
@@ -79,7 +79,7 @@ Vue 3 + Vite + Vuetify 4 SPA.
 
 Multi-stage build with targets:
 
-1. **`builder-base`**: Python 3.14 + Node 26 + build tools
+1. **`builder-base`**: Python 3.15 + Node 26 + build tools
 2. **`bun-source`**: only supplies the bun binaries
 3. **`codex-ci`**: builder-base + dev deps + full source (used in CI for
    lint/test/build)
@@ -151,8 +151,8 @@ sibling `cfg` boilerplate system. Key fragments: `codex.mk`, `django.mk`,
   `bin/release-tag.sh` to tag, publish the GitHub Release from NEWS.md and merge
   main into develop. Finish a failed release with _Re-run failed jobs_ or
   `bin/release-tag.sh` locally (`--dry-run` first). The repo variable
-  `RELEASE_AUTOMATION=off` disables both. A positional VERSION is now only an
-  assertion that pyproject.toml agrees.
+  `RELEASE_AUTOMATION=off` disables both. A positional VERSION only asserts that
+  pyproject.toml agrees.
 - **Every new librarian job needs a priority.** When adding a `ScribeTask`
   (including any `JanitorTask`), register its class in `_SCRIBE_TASK_PRIORITY`
   (`codex/librarian/scribe/priority.py`) — and, for janitor jobs, in
