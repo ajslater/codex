@@ -190,16 +190,9 @@ class SettingsReaderBackupTests(_SidecarRestoreCase):
         assert _user_rows() == before
         assert SettingsReader.objects.filter(session__isnull=False).count() == 1
 
-    def test_restore_rebinds_targets_in_a_rebuilt_database(self) -> None:
-        """New rows with the same names and paths get the overrides."""
-        seed = self._seed()
-        expected = {
-            (client, scope, *(values.get(key) for key in _SETTINGS))
-            for client, scope, values in _SEEDED
-        }
-        snapshot = self._snapshot_sidecar()
-        old_pks = {name: seed[name].pk for name in ("comic", "series", "folder")}
-        SettingsReader.objects.all().delete()
+    @staticmethod
+    def _rebuild_targets(seed: dict[str, Any]) -> dict[str, Any]:
+        """Replace the override targets with new rows of the same names and paths."""
         ReadingList.objects.all().delete()
         Series.objects.all().delete()
         Folder.objects.all().delete()
@@ -227,31 +220,39 @@ class SettingsReaderBackupTests(_SidecarRestoreCase):
             parent_folder=folder,
             size=1,
         )
-        assert old_pks != {"comic": comic.pk, "series": series.pk, "folder": folder.pk}
+        return {"comic": comic, "series": series, "folder": folder}
+
+    @staticmethod
+    def _settings_by_target(user: User, targets: dict[str, Any]) -> set[tuple]:
+        """Return the user's rows as client, scope and values; check each target."""
+        found = set()
+        for row in SettingsReader.objects.filter(user=user):
+            scope = next((name for name in targets if getattr(row, name)), None)
+            if scope:
+                assert getattr(row, scope) == targets[scope]
+            values = (_unset_as_none(getattr(row, key)) for key in _SETTINGS)
+            found.add((row.client, scope, *values))
+        return found
+
+    def test_restore_rebinds_targets_in_a_rebuilt_database(self) -> None:
+        """New rows with the same names and paths get the overrides."""
+        seed = self._seed()
+        expected = {
+            (client, scope, *(values.get(key) for key in _SETTINGS))
+            for client, scope, values in _SEEDED
+        }
+        snapshot = self._snapshot_sidecar()
+        old_pks = {name: seed[name].pk for name in ("comic", "series", "folder")}
+        SettingsReader.objects.all().delete()
+        targets = self._rebuild_targets(seed)
+        assert old_pks != {name: target.pk for name, target in targets.items()}
 
         self._restore(snapshot)
 
         # The personal list comes back from the same backup, by its UUID.
         reading_list = ReadingList.objects.get(uuid=seed["reading_list"].uuid)
-        targets = {
-            "comic": comic,
-            "series": series,
-            "folder": folder,
-            "reading_list": reading_list,
-        }
-        restored = set()
-        for row in SettingsReader.objects.filter(user=seed["user"]):
-            scope = next((name for name in targets if getattr(row, name)), None)
-            if scope:
-                assert getattr(row, scope) == targets[scope]
-            restored.add(
-                (
-                    row.client,
-                    scope,
-                    *(_unset_as_none(getattr(row, key)) for key in _SETTINGS),
-                )
-            )
-        assert restored == expected
+        targets["reading_list"] = reading_list
+        assert self._settings_by_target(seed["user"], targets) == expected
 
     def test_missing_user_or_target_is_skipped_not_an_error(self) -> None:
         seed = self._seed()
