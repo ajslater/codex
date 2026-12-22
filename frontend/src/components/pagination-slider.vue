@@ -119,22 +119,33 @@ export default {
     display: block;
   }
 
-  // Marks come after the thumb in the container, so lift the thumb.
+  // Lift the thumb over the marks' bars.
   .paginationSliderMarked :deep(.v-slider-thumb) {
-    z-index: 1;
+    z-index: 2;
   }
 
   // Above the track and ticks, below the thumb; takes no pointer events, so
-  // a press on a mark still moves the thumb there.
+  // a press on a mark still moves the thumb there. Placed by margins: a
+  // transform would make each mark a layer, its hover area over the bar of
+  // the mark before it.
   .sliderMark {
     position: absolute;
     top: 50%;
     width: 4px;
     height: 16px;
+    margin-block-start: -8px;
+    margin-inline-start: -2px;
+    pointer-events: none;
+  }
+
+  // The bar, over every mark's hover area: a bar always names its own mark.
+  .sliderMark::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
     border-radius: 2px;
     background-color: rgb(var(--v-theme-primary));
-    transform: translate(-50%, -50%);
-    pointer-events: none;
   }
 
   // A mouse finds a labelled mark in an area wider than the mark, but no wider
@@ -150,10 +161,6 @@ export default {
       position: absolute;
       inset: -4px;
     }
-  }
-
-  [dir="rtl"] .sliderMark {
-    transform: translate(50%, -50%);
   }
 }
 </style>

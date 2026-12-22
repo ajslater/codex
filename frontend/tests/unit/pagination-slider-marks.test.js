@@ -6,14 +6,29 @@
  * reverse. A value between two ticks (an odd page in two-page mode) still
  * gets a mark. The browser's slider passes no marks and draws none. A mark
  * with a label shows it while the mouse is over the mark.
+ *
+ * happy-dom lays nothing out, so which mark the mouse finds where two are
+ * close is pinned as a contract on the style block.
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import PaginationSlider from "@/components/pagination-slider.vue";
+import source from "@/components/pagination-slider.vue?raw";
 import vuetify from "@/plugins/vuetify";
 
 const wrappers = [];
+
+// What the style block's first rule with this selector says.
+function declarations(selector) {
+  return source.split(`  ${selector} {\n`)[1].split("}", 1)[0];
+}
+
+function layer(selector) {
+  return Number(
+    /z-index: (?<layer>\d+);/v.exec(declarations(selector))?.groups.layer ?? 0,
+  );
+}
 
 function markPositions(wrapper) {
   return wrapper
@@ -132,5 +147,23 @@ describe("PaginationSlider marks", () => {
     ).toStrictEqual([false, true]);
     // One tooltip, the labelled mark's.
     expect(document.querySelectorAll(".v-tooltip")).toHaveLength(1);
+  });
+});
+
+describe("PaginationSlider mark layers", () => {
+  test("a mark is no layer of its own", () => {
+    // Its hover area would then cover the bar of the mark before it.
+    expect(declarations(".sliderMark")).toContain("position: absolute;");
+    for (const selector of [".sliderMark", ".sliderMarkLabelled"]) {
+      expect(declarations(selector)).not.toMatch(/transform|z-index/v);
+    }
+  });
+
+  test("the bars are above the hover areas and below the thumb", () => {
+    const bar = layer(".sliderMark::after");
+    expect(bar).toBeGreaterThan(layer(".sliderMarkLabelled::before"));
+    expect(
+      layer(".paginationSliderMarked :deep(.v-slider-thumb)"),
+    ).toBeGreaterThan(bar);
   });
 });
