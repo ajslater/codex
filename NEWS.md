@@ -6,7 +6,7 @@ width: 128px;
 border-radius: 128px;
 " />
 
-## v2.8.9
+## v2.9.0 - Page Bookmarks
 
 ### ✨ Added
 
