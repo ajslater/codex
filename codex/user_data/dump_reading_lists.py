@@ -211,7 +211,7 @@ def _dump_sources(
     refs: dict[int, tuple[str, str]] = {}
     sources = ReadingListSource.objects.filter(reading_list_id__in=uuids)
     for source in sources.order_by("reading_list_id", "rank", "pk"):
-        list_uuid = uuids[source.reading_list_id]  # pyright: ignore[reportAttributeAccessIssue]
+        list_uuid = uuids[source.reading_list_id]
         row = serialize_reading_list_source(list_uuid, source)
         if _upsert(store, "reading_list_sources", ("list_uuid", "kind", "ref"), row):
             refs[source.pk] = (source.kind, source.ref)
@@ -256,7 +256,7 @@ def _dump_entries(
         .only(*_ENTRY_FIELDS)
         .order_by("reading_list_id", "position", "pk")
     ):
-        list_pk: int = entry.reading_list_id  # pyright: ignore[reportAttributeAccessIssue]
+        list_pk: int = entry.reading_list_id
         row = serialize_reading_list_entry(
             uuids[list_pk], positions[list_pk], entry, refs
         )

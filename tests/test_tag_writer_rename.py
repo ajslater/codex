@@ -599,6 +599,7 @@ class TagWriterRenameEdgeCaseTests(TestCase):
 class _CaseClashComicbox(_FakeComicbox):
     """Predict two spellings of one name for ``a.cbz`` and ``b.cbz``."""
 
+    @override
     def predict_filename(self) -> str:
         stem = "Clash #001" if self._path.stem == "a" else "clash #001"
         return f"{stem}{self._path.suffix}"

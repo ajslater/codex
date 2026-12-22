@@ -320,7 +320,7 @@ def _hand_entries(
             reading_list=reading_list,
             comic=comic,
             reference=references.get(pk, {}),
-            series_name=comic.series.name if comic.series_id else "",  # pyright: ignore[reportAttributeAccessIssue]
+            series_name=comic.series.name if comic.series_id else "",
             issue=issue_name(comic.issue_number, comic.issue_suffix),
             year=comic.year,
             match_tier=ReadingListMatchTier.MANUAL,
@@ -397,7 +397,7 @@ class ReadingListEntryView(ReadingListAccessView):
         if entry is None:
             reason = "No such issue in this list."
             raise ValidationError(reason)
-        if entry.live_source_id is not None:  # pyright: ignore[reportAttributeAccessIssue]
+        if entry.live_source_id is not None:
             raise ValidationError(_live_refusal(entry))
         return entry
 
@@ -486,7 +486,7 @@ def remove_comics(
         reading_list=reading_list, comic_id__in=pks
     )
     refused = [
-        {"comic": entry.comic_id, "item": item_repr(entry.live_source)}  # pyright: ignore[reportAttributeAccessIssue]
+        {"comic": entry.comic_id, "item": item_repr(entry.live_source)}
         for entry in entries.filter(live_source__isnull=False).select_related(
             "live_source"
         )
@@ -624,7 +624,7 @@ class ReadingListCandidatesView(ReadingListAccessView):
         if entry is None:
             reason = "No such issue in this list."
             raise ValidationError(reason)
-        if entry.live_source_id is not None:  # pyright: ignore[reportAttributeAccessIssue]
+        if entry.live_source_id is not None:
             raise ValidationError(_live_refusal(entry))
         query = (self.request.GET.get("q") or "").strip()
         qs = Comic.objects.filter(self.get_acl_filter(Comic, self.request.user))

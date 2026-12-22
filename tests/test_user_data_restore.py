@@ -297,7 +297,7 @@ class RestoreRoundTripTests(_SidecarRestoreCase):
         assert report.written.get("shelf_items") == 3  # noqa: PLR2004
         want = ReadingList.objects.get(user=seed["user"], name=_SEED_SHELF_NAME)
         hand = ReadingListEntry.objects.get(reading_list=want, live_source=None)
-        assert (hand.comic_id, hand.manual) == (seed["comic"].pk, True)  # pyright: ignore[reportAttributeAccessIssue]
+        assert (hand.comic_id, hand.manual) == (seed["comic"].pk, True)
         items = ReadingListSource.objects.filter(reading_list=want).order_by("rank")
         # The gone series waits, dangling, for a series of its name.
         assert list(items.values_list("kind", "collection", "target_id")) == [

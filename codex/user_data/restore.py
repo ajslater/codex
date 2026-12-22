@@ -44,7 +44,7 @@ from codex.user_data.store import SidecarStore, get_store
 from codex.xz import read_text_maybe_xz
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Container
 
 # The retired Default View flag, folded into SettingsDefaults.top_collection
 # by migration 0055, and the Folder View flag its folders value depends on.
@@ -778,9 +778,7 @@ _BROWSER_BOOL_COLUMNS: Final[tuple[str, ...]] = (
 )
 
 
-def _build_browser_defaults(
-    row, show, carried: frozenset[str] = frozenset()
-) -> dict[str, Any]:
+def _build_browser_defaults(row, show, carried: Container[str] = ()) -> dict[str, Any]:
     """
     Map a sidecar settings_browser row to ``update_or_create`` defaults.
 

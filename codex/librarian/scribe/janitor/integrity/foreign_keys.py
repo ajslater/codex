@@ -129,7 +129,7 @@ def _mark_comics_for_update(fix_comic_pks, log, apps_registry=None) -> None:
         if not stat_list:
             continue
         stat_list[8] = 0.0
-        comic.stat = stat_list  # pyright: ignore[reportAttributeAccessIssue]
+        comic.stat = stat_list
         comic.updated_at = now
         update_comics.append(comic)
 

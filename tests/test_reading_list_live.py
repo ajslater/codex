@@ -151,7 +151,7 @@ class ItemKindTests(LiveFixture):
         item = self.hold(self.mine, "series", self.series)
         entry = ReadingListEntry.objects.filter(reading_list=self.mine).first()
         assert entry is not None
-        assert entry.live_source_id == item.pk  # pyright: ignore[reportAttributeAccessIssue]
+        assert entry.live_source_id == item.pk
         assert entry.match_tier == ReadingListMatchTier.COLLECTION
         assert not entry.manual
 
@@ -564,7 +564,7 @@ class OwnershipTests(LiveFixture):
         response = self._flip(inner, private=True)
         assert response.status_code == 400, response.content  # noqa: PLR2004
         inner.refresh_from_db()
-        assert inner.user_id is None  # pyright: ignore[reportAttributeAccessIssue]
+        assert inner.user_id is None
 
     def test_a_list_holding_a_personal_one_stays_personal(self) -> None:
         """It holds the admin's own list: it cannot become global."""

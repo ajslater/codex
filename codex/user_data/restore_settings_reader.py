@@ -49,10 +49,10 @@ def _settings(row: Row) -> dict[str, Any]:
     return settings
 
 
-def _scopes(row: Row, report: RestoreReport) -> tuple[dict[str, int | None], ...]:
+def _scopes(row: Row, report: RestoreReport) -> tuple[dict[str, Any], ...]:
     """Return the scope FKs of each settings row the sidecar row restores to."""
     fields = scope_fields()
-    unscoped: dict[str, int | None] = {field.attname: None for field in fields.values()}
+    unscoped: dict[str, Any] = {field.attname: None for field in fields.values()}
     scope = row["scope"]
     if scope == GLOBAL_SCOPE:
         return (unscoped,)

@@ -28,13 +28,12 @@ PAGE_BOOKMARKS_KEY: Final = ("username", "comic_path", "page")
 
 def serialize_page_bookmark(bookmark: Bookmark) -> dict[str, Any]:
     """Name the bookmark's user and comic by what survives a rebuild."""
-    created_at = bookmark.created_at
     return {
         "username": bookmark.user.username,
         "comic_path": str(bookmark.comic.path),
         "page": bookmark.page,
         "name": bookmark.name,
-        "created_at": None if created_at is None else created_at.isoformat(),
+        "created_at": bookmark.created_at.isoformat(),
     }
 
 

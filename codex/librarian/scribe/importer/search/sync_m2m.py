@@ -146,7 +146,7 @@ class SearchIndexSyncManyToManyImporter(FinishImporter):
             return []
         pks: Collection[int] = tuple(per_comic.keys())
         existing = list(ComicFTS.objects.filter(pk__in=pks))
-        return [self._apply_field_updates(c, per_comic[c.comic_id]) for c in existing]  # pyright: ignore[reportAttributeAccessIssue]
+        return [self._apply_field_updates(c, per_comic[c.comic_id]) for c in existing]
 
     def sync_fts_for_m2m_updates(
         self, already_updated_comicfts_pks: tuple[int, ...]

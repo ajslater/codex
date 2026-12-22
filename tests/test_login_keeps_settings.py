@@ -142,8 +142,8 @@ class BrowserSettingsLoginTests(_LoginTestCase):
 
         user = User.objects.get(username=_USERNAME)
         row = SettingsBrowser.objects.get(name="")
-        assert row.user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
-        assert row.session_id == self._session_key()  # pyright: ignore[reportAttributeAccessIssue]
+        assert row.user_id == user.pk
+        assert row.session_id == self._session_key()
         assert row.order_by == _ORDER_BY
         assert self._get_order_by() == _ORDER_BY
 
@@ -191,7 +191,7 @@ class BrowserSettingsLoginTests(_LoginTestCase):
         self._set_order_by()
         default_row = SettingsBrowser.objects.get(name="")
         named = SettingsBrowser.objects.create(
-            session_id=default_row.session_id,  # pyright: ignore[reportAttributeAccessIssue]
+            session_id=default_row.session_id,
             name="Saved",
             show=default_row.show,
         )
@@ -224,8 +224,8 @@ class ReaderSettingsLoginTests(_LoginTestCase):
 
         rows = SettingsReader.objects.all()
         assert rows.count() == 2  # noqa: PLR2004
-        assert all(row.user_id == user.pk for row in rows)  # pyright: ignore[reportAttributeAccessIssue]
-        assert all(row.session_id is None for row in rows)  # pyright: ignore[reportAttributeAccessIssue]
+        assert all(row.user_id == user.pk for row in rows)
+        assert all(row.session_id is None for row in rows)
 
         response = self.client.get(_READER_SETTINGS_URL, {"scopes": "global"})
         assert response.status_code == _HTTP_OK, response.content
@@ -289,8 +289,8 @@ class ReadStateLoginTests(_LoginTestCase):
         self._login()
 
         read_state.refresh_from_db()
-        assert read_state.user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
-        assert read_state.session_id is None  # pyright: ignore[reportAttributeAccessIssue]
+        assert read_state.user_id == user.pk
+        assert read_state.session_id is None
         assert read_state.page == 3  # noqa: PLR2004
 
     def test_users_read_state_wins_on_conflict(self) -> None:
@@ -311,7 +311,7 @@ class ReadStateLoginTests(_LoginTestCase):
         user_read_state.refresh_from_db()
         assert user_read_state.page == 9  # noqa: PLR2004
         adopted.refresh_from_db()
-        assert adopted.user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
+        assert adopted.user_id == user.pk
 
     def test_adopted_read_states_keep_their_timestamps(self) -> None:
         """
@@ -402,10 +402,10 @@ class OIDCLoginTests(_LoginTestCase):
         assert new_key != key
         assert not Session.objects.filter(session_key=key).exists()
         browser = SettingsBrowser.objects.get(name="")
-        assert browser.user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
-        assert browser.session_id == new_key  # pyright: ignore[reportAttributeAccessIssue]
-        assert SettingsReader.objects.get().user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
-        assert ReadState.objects.get().user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
+        assert browser.user_id == user.pk
+        assert browser.session_id == new_key
+        assert SettingsReader.objects.get().user_id == user.pk
+        assert ReadState.objects.get().user_id == user.pk
 
 
 class SessionStoreTests(TestCase):
@@ -444,8 +444,8 @@ class SessionStoreTests(TestCase):
         assert not Session.objects.filter(session_key=old_key).exists()
         reader.refresh_from_db()
         read_state.refresh_from_db()
-        assert reader.session_id == new_key  # pyright: ignore[reportAttributeAccessIssue]
-        assert read_state.session_id == new_key  # pyright: ignore[reportAttributeAccessIssue]
+        assert reader.session_id == new_key
+        assert read_state.session_id == new_key
 
     def test_acycle_key_repoints_rows(self) -> None:
         store = self._new_store()
@@ -457,7 +457,7 @@ class SessionStoreTests(TestCase):
         assert store.session_key != old_key
         assert not Session.objects.filter(session_key=old_key).exists()
         reader.refresh_from_db()
-        assert reader.session_id == store.session_key  # pyright: ignore[reportAttributeAccessIssue]
+        assert reader.session_id == store.session_key
 
     def test_flush_deletes_anonymous_and_nulls_user_rows(self) -> None:
         user = User.objects.create_user(username=_USERNAME, password=_PASSWORD)
@@ -472,8 +472,8 @@ class SessionStoreTests(TestCase):
 
         assert not SettingsReader.objects.filter(pk=anonymous.pk).exists()
         owned.refresh_from_db()
-        assert owned.session_id is None  # pyright: ignore[reportAttributeAccessIssue]
-        assert owned.user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
+        assert owned.session_id is None
+        assert owned.user_id == user.pk
 
     def test_django_login_repoints_and_adopts(self) -> None:
         user = User.objects.create_user(username=_USERNAME, password=_PASSWORD)
@@ -486,5 +486,5 @@ class SessionStoreTests(TestCase):
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
 
         row = SettingsReader.objects.get()
-        assert row.user_id == user.pk  # pyright: ignore[reportAttributeAccessIssue]
-        assert row.session_id is None  # pyright: ignore[reportAttributeAccessIssue]
+        assert row.user_id == user.pk
+        assert row.session_id is None

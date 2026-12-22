@@ -184,14 +184,14 @@ def copy_list(
             ReadingListEntry(
                 reading_list=copy,
                 position=position,
-                comic_id=entry.comic_id,  # pyright: ignore[reportAttributeAccessIssue]
+                comic_id=entry.comic_id,
                 reference=entry.reference,
                 series_name=entry.series_name,
                 issue=entry.issue,
                 year=entry.year,
                 entry_type=entry.entry_type,
                 match_tier=ReadingListMatchTier.MANUAL
-                if entry.comic_id  # pyright: ignore[reportAttributeAccessIssue]
+                if entry.comic_id
                 else ReadingListMatchTier.NONE,
                 manual=True,
             )
@@ -252,27 +252,32 @@ def import_document(
     with transaction.atomic():
         if into is None:
             list_name = (name or document.get(NAME_KEY) or spec.ref)[:MAX_NAME_LEN]
-            into = ReadingList.objects.create(
+            reading_list: ReadingList = ReadingList.objects.create(
                 name=unique_name(list_name, user),
                 user=user,
                 list_type=str(document.get(LIST_TYPE_KEY) or "")[:64],
             )
+        else:
+            reading_list = into
         source = ReadingListSource.objects.filter(
-            reading_list=into, kind=spec.kind, ref=spec.ref
+            reading_list=reading_list, kind=spec.kind, ref=spec.ref
         ).first()
         if source is None:
             source = ReadingListSource(
-                reading_list=into, kind=spec.kind, ref=spec.ref, rank=_next_rank(into)
+                reading_list=reading_list,
+                kind=spec.kind,
+                ref=spec.ref,
+                rank=_next_rank(reading_list),
             )
-        source.document = dict(document)  # pyright: ignore[reportAttributeAccessIssue]
+        source.document = dict(document)
         source.revision = spec.revision
         source.attribution_source = spec.attribution_source
         source.attribution_url = spec.attribution_url
         source.ordered = document.get(ORDERED_KEY) is not False
         source.fetched_at = now()
         source.save()
-        recombine(into, matcher)
-    return into
+        recombine(reading_list, matcher)
+    return reading_list
 
 
 def refresh_source(
@@ -296,7 +301,7 @@ def refresh_source(
     if source.revision and spec.revision == source.revision:
         source.save(update_fields=("fetched_at", "updated_at"))
         return False
-    source.document = dict(document)  # pyright: ignore[reportAttributeAccessIssue]
+    source.document = dict(document)
     source.ref = spec.ref
     source.attribution_source = spec.attribution_source or source.attribution_source
     source.attribution_url = spec.attribution_url or source.attribution_url
@@ -403,7 +408,7 @@ def _repoint_holders(primary: ReadingList, absorbed: set[int]) -> None:
             continue
         item.target_id = primary.pk
         item.ref = ref
-        item.document = document  # pyright: ignore[reportAttributeAccessIssue]
+        item.document = document
         item.revision = ""
         item.save(update_fields=("target_id", "ref", "document", "revision"))
 

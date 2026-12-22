@@ -130,7 +130,7 @@ class TestStaleSpellingBecomesAMove(_SpellingTestBase):
         paths = (str(_STALE), str(_LISTED))
         assert Comic.objects.filter(library=self.library, path__in=paths).count() == 1
         read_state = ReadState.objects.get(user=user)
-        assert read_state.comic_id == comic.pk  # pyright: ignore[reportAttributeAccessIssue]
+        assert read_state.comic_id == comic.pk
         assert read_state.page == _PAGE_STALE
 
     def test_the_move_replaces_the_create_with_a_reread(self) -> None:
@@ -198,8 +198,7 @@ class TestDuplicatesMerge(_SpellingTestBase):
         self._merge()
 
         marks = {
-            mark.user_id: (mark.page, mark.finished)  # pyright: ignore[reportAttributeAccessIssue]
-            for mark in ReadState.objects.all()
+            mark.user_id: (mark.page, mark.finished) for mark in ReadState.objects.all()
         }
         assert marks == {
             both.pk: (_PAGE_KEPT, False),
@@ -261,7 +260,7 @@ class TestDuplicatesMerge(_SpellingTestBase):
             kept
         ]
         read_state = ReadState.objects.get(user=user)
-        assert read_state.comic_id == kept.pk  # pyright: ignore[reportAttributeAccessIssue]
+        assert read_state.comic_id == kept.pk
         assert read_state.page == _PAGE_STALE
 
 

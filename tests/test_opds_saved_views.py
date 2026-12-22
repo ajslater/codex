@@ -114,7 +114,7 @@ def _seed_view(
     name: str,
     *,
     filters: Mapping[str, Any] | None = None,
-    show: Mapping[str, bool] = _FACTORY_SHOW,
+    show: Mapping[str, Any] = _FACTORY_SHOW,
     **fields: Any,
 ) -> SettingsBrowser:
     """
@@ -204,7 +204,7 @@ class OPDSSavedViewQueryTestCase(KeepReadingSeedTestCase):
     def test_query_round_trips_every_filter(self) -> None:
         missing = SettingsBrowserFilters.FILTER_KEYS - frozenset(_FILTER_SAMPLES)
         assert not missing, f"Add a sample value for {sorted(missing)}"
-        stored = {
+        stored: dict[str, Any] = {
             "top_collection": "series",
             "order_by": "created_at",
             "order_reverse": True,

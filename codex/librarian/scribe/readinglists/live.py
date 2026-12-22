@@ -343,7 +343,7 @@ def _refresh(item: ReadingListSource, target: Model) -> bool:
     if ref == item.ref and document == current:
         return False
     item.ref = ref
-    item.document = document  # pyright: ignore[reportAttributeAccessIssue]
+    item.document = document
     return True
 
 
@@ -758,7 +758,7 @@ def sync_live(*, force: bool = False, list_pks: Iterable[int] | None = None) -> 
         for item in ReadingListSource.objects.filter(
             reading_list_id__in=order, **items_q()
         ):
-            items[item.reading_list_id].append(item)  # pyright: ignore[reportAttributeAccessIssue]
+            items[item.reading_list_id].append(item)
     read = _Read()
     for pk in order:
         reading_list = lists.get(pk)

@@ -58,7 +58,7 @@ def _entries(reading_list: ReadingList) -> list[tuple[Any, ...]]:
     return [
         (
             entry.position,
-            entry.comic_id,  # pyright: ignore[reportAttributeAccessIssue]
+            entry.comic_id,
             entry.reference,
             entry.series_name,
             entry.issue,

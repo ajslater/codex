@@ -290,8 +290,10 @@ class SettingsReaderBackupTests(_SidecarRestoreCase):
         snapshot = self._snapshot_sidecar()
         with sqlite3.connect(snapshot) as conn:
             conn.execute(
-                "UPDATE settings_reader SET fit_to = 'Z', two_pages = 'x'"
-                " WHERE scope = 'global' AND client = 'api'"
+                """
+                UPDATE settings_reader SET fit_to = 'Z', two_pages = 'x'
+                WHERE scope = 'global' AND client = 'api'
+                """
             )
         SettingsReader.objects.all().delete()
 

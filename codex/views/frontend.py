@@ -1,6 +1,7 @@
 """Frontend views."""
 
 from collections.abc import Sequence
+from typing import Any
 
 from caseconverter import camelcase
 from django.conf import settings
@@ -51,7 +52,7 @@ class IndexView(BrowserSettingsBaseView, UserActiveMixin):
 
     def get(self, *_args, **_kwargs) -> Response:
         """Get the app index page."""
-        extra_context = {
+        extra_context: dict[str, Any] = {
             "last_route": self._get_last_route(),
         }
         if settings.VITE_HMR:
