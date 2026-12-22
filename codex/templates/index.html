@@ -23,8 +23,21 @@
                  codex-base, codex-components,
                  vuetify-utilities, vuetify-final, codex-trumps;
         </style>
-        {% vite_hmr_client nonce=csp_nonce %}
-        {% vite_asset "src/main.js" nonce=csp_nonce %}
+        {% if vite_dev_server %}
+            {% comment %}
+            Dev: straight from the Vite dev server, at the host this
+            browser used for the page. django-vite's own dev tags can
+            name only one fixed host.
+            {% endcomment %}
+            <script type="module"
+                    nonce="{{ csp_nonce }}"
+                    src="{{ vite_dev_server }}@vite/client"></script>
+            <script type="module"
+                    nonce="{{ csp_nonce }}"
+                    src="{{ vite_dev_server }}src/main.js"></script>
+        {% else %}
+            {% vite_asset "src/main.js" nonce=csp_nonce %}
+        {% endif %}
     </head>
     <body>
         <noscript>

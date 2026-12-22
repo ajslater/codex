@@ -1,8 +1,8 @@
 """
 ``VITE_PORT`` moves the Vite dev server off 5173.
 
-django-vite renders the port into every dev ``<script src=...>`` and the
-CSP names it, so a second dev stack can run beside a first one only if
+The dev page names the port in every ``<script src=...>`` and the CSP
+names it too, so a second dev stack can run beside a first one only if
 both Django and Vite read the same port. A value that is not a port must
 stop startup with the variable named, not fail later as a bind error.
 """
