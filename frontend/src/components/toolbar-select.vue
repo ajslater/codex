@@ -6,6 +6,7 @@
     class="toolbarSelect"
     density="compact"
     full-width
+    :list-props="listProps"
     :menu-props="{ maxHeight: undefined }"
     hide-details="auto"
     :style="style"
@@ -47,6 +48,13 @@ export default {
     },
   },
   computed: {
+    // The caption names the open list too, so without one the list is given
+    // the name itself.
+    listProps() {
+      return this.hideLabel
+        ? { "aria-label": this.selectLabel, "aria-labelledby": undefined }
+        : undefined;
+    },
     style() {
       if (this.maxSelectLen) {
         const attr = this.$vuetify.display.xs ? "max-width" : "width";

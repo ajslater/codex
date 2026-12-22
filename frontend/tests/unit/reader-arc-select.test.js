@@ -161,6 +161,12 @@ describe("reader arc select menu", () => {
     await flushPromises();
     expect(useReaderStore().loadBooks).not.toHaveBeenCalled();
   });
+
+  test("its list has the control's name", async () => {
+    const list = await openMenu(mountArcSelect(ARCS));
+    expect(list.getAttribute("aria-label")).toBe("Reading Order");
+    expect(list.hasAttribute("aria-labelledby")).toBe(false);
+  });
 });
 
 describe("toolbar select", () => {
@@ -172,5 +178,20 @@ describe("toolbar select", () => {
     wrappers.push(wrapper);
     expect(wrapper.html()).not.toContain("title=");
     expect(wrapper.find("input").attributes("aria-label")).toBe("order");
+  });
+
+  test("with its caption leaves the list named by it", async () => {
+    const wrapper = mount(ToolbarSelect, {
+      attachTo: document.body,
+      props: { selectLabel: "order", items: ["a", "b"] },
+      global: { plugins: [vuetify] },
+    });
+    wrappers.push(wrapper);
+    const list = await openMenu(wrapper);
+    const caption = document.querySelector(
+      `#${list.getAttribute("aria-labelledby")}`,
+    );
+    expect(caption.textContent).toBe("order");
+    expect(list.hasAttribute("aria-label")).toBe(false);
   });
 });
