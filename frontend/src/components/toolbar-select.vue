@@ -1,11 +1,12 @@
 <template>
   <v-select
     v-bind="$attrs"
-    :label="selectLabel"
+    :label="hideLabel ? undefined : selectLabel"
     :aria-label="selectLabel"
     class="toolbarSelect"
     density="compact"
     full-width
+    :list-props="listProps"
     :menu-props="{ maxHeight: undefined }"
     hide-details="auto"
     :style="style"
@@ -34,12 +35,26 @@ export default {
       type: String,
       default: "",
     },
+    // No caption floating above the field: the name is its accessible label
+    // only. A tooltip goes on an element around this one, since Vuetify puts
+    // a select's title where the pointer never reaches it.
+    hideLabel: {
+      type: Boolean,
+      default: false,
+    },
     maxSelectLen: {
       type: Number,
       default: 0,
     },
   },
   computed: {
+    // The caption names the open list too, so without one the list is given
+    // the name itself.
+    listProps() {
+      return this.hideLabel
+        ? { "aria-label": this.selectLabel, "aria-labelledby": undefined }
+        : undefined;
+    },
     style() {
       if (this.maxSelectLen) {
         const attr = this.$vuetify.display.xs ? "max-width" : "width";

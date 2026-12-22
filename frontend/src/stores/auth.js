@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 
 import * as API from "@/api/v4/auth";
 import { useCommonStore } from "@/stores/common";
+import { useReaderBookmarksStore } from "@/stores/reader-bookmarks";
 import { useReadingListsStore } from "@/stores/reading-lists";
 
 /*
@@ -180,10 +181,11 @@ export const useAuthStore = defineStore("auth", {
       } finally {
         this.user = undefined;
         /*
-         * Wipe per-user list and key state so a different account
-         * signing in next doesn't see the previous user's.
+         * Wipe per-user list, bookmark and key state so a different
+         * account signing in next doesn't see the previous user's.
          */
         useReadingListsStore().clear();
+        useReaderBookmarksStore().clear();
         this.apiKeys = [];
         this.apiUrls = undefined;
         if (oidcLogoutUrl) {

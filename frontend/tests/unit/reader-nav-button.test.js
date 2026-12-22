@@ -72,6 +72,11 @@ test("reader-nav-button", async () => {
   expect(btn.classes(BTN_DISABLED)).toBe(true);
 
   expect(wrapper.text()).toContain("0");
+
+  // A full touch target: PaginationNavButton's one size.
+  expect(btn.classes()).toContain("paginationNavButton");
+  expect(btn.classes()).toContain("v-btn--density-default");
+  expect(btn.classes()).toContain("v-btn--size-default");
 }, 1000);
 
 export default {};

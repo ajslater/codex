@@ -4,6 +4,7 @@ from codex.models.admin import *
 from codex.models.age_rating import *
 from codex.models.api_key import *
 from codex.models.auth import *
+from codex.models.bookmark import *
 from codex.models.collections import *
 from codex.models.comic import *
 from codex.models.identifier import *

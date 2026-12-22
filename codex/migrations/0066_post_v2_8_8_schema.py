@@ -1,18 +1,43 @@
 """
-Bookmarks become read states.
+Everything the schema gained after v2.8.8, as one migration.
 
-A ``Bookmark`` row was a reader's position in a comic: the page and whether
-they finished it. It is renamed ``ReadState``, with its table, constraints and
-indexes, and the read state filter columns of saved views and site defaults
-are renamed to match. The stored "Last Read" sort key and table column
-``bookmark_updated_at`` becomes ``last_read_at`` wherever browser settings
-keep one. Nothing changes meaning, so the reverse is exact.
+v2.8.8 shipped through 0065, so nothing here has reached a release. The three
+migrations written since are folded together: an upgrading install applies one
+migration instead of a chain of three.
+
+In order:
+
+- **A folder's reader settings are deleted with the folder.**
+  ``SettingsReader.folder`` was ``SET_NULL``, so a folder delete turned its
+  reader rows into global-scope rows: a collision with the owner's global row
+  that failed the delete, or a silent new global row. ``on_delete`` is
+  enforced by Django, not SQLite, so the schema does not change.
+- **Bookmarks become read states.** A ``Bookmark`` row was a reader's position
+  in a comic: the page and whether they finished it. It is renamed
+  ``ReadState``, with its table, constraints and indexes, and the read state
+  filter columns of saved views and site defaults are renamed to match. The
+  stored "Last Read" sort key and table column ``bookmark_updated_at`` becomes
+  ``last_read_at`` wherever browser settings keep one. Nothing changes
+  meaning.
+- **Choice lists** for the librarian statuses (JRB relabelled Cleanup Orphan
+  Read States) and the renamed sort key.
+- **Page bookmarks.** A ``Bookmark`` is now one user's mark on one page of a
+  comic, with an optional name. Its table takes the name ``codex_bookmark``,
+  which the read state table had until the step before moved that table and
+  its indexes off their old names. It starts empty.
+
+The reverse drops the page bookmarks, which the old schema has nowhere to
+keep. Everything else comes back exactly.
 """
 
 from importlib import import_module
 
+import django.db.models.deletion
+from django.conf import settings
 from django.db import migrations, models
 from django.db.migrations.operations.models import RenameIndex
+
+import codex.models.fields
 
 _POST_V2_6_0 = import_module("codex.migrations.0060_post_v2_6_0_schema")
 _rename_sort_key = _POST_V2_6_0._rename_sort_key  # noqa: SLF001
@@ -32,8 +57,8 @@ def _reverse_sort_key(apps, _schema_editor) -> None:
 
 
 # Django names a field's own index after its table, and RenameModel leaves the
-# old names on the renamed table. A later table called ``codex_bookmark`` would
-# then make the same names and fail, so they move to the ones a fresh install
+# old names on the renamed table. The new ``codex_bookmark`` table would then
+# make the same names and fail, so they move first, to the ones a fresh install
 # makes. SQLite cannot rename an index: each is dropped and created again.
 _TABLE = "codex_readstate"
 _FIELD_INDEXES = (
@@ -70,11 +95,24 @@ def _rename_indexes_sql(*, forward: bool) -> list[str]:
 
 
 class Migration(migrations.Migration):
-    """Rename Bookmark to ReadState."""
+    """Reader settings cascade, ReadState and page bookmarks, in one step."""
 
-    dependencies = [("codex", "0066_settingsreader_folder_cascade")]
+    dependencies = [
+        ("codex", "0065_settingsbrowser_opds_start"),
+        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
+    ]
 
     operations = [
+        migrations.AlterField(
+            model_name="settingsreader",
+            name="folder",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.CASCADE,
+                to="codex.folder",
+            ),
+        ),
         migrations.RenameModel("Bookmark", "ReadState"),
         # Partial unique constraints are plain indexes on SQLite, so these
         # four operations rebuild no table.
@@ -309,5 +347,51 @@ class Migration(migrations.Migration):
                 default="",
                 max_length=32,
             ),
+        ),
+        migrations.CreateModel(
+            name="Bookmark",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("page", models.PositiveSmallIntegerField()),
+                (
+                    "name",
+                    codex.models.fields.CleaningCharField(
+                        blank=True, default="", max_length=64
+                    ),
+                ),
+                (
+                    "comic",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, to="codex.comic"
+                    ),
+                ),
+                (
+                    "user",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
+            ],
+            options={
+                "get_latest_by": "updated_at",
+                "abstract": False,
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("user", "comic", "page"),
+                        name="unique_bookmark_user_comic_page",
+                    ),
+                ],
+            },
         ),
     ]

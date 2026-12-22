@@ -1,13 +1,15 @@
 /*
  * The reader's keyboard shortcuts must not act on keys meant for a dialog or
  * menu over the reader. Vuetify closes an overlay on Escape keydown and
- * focuses its activator, so the Escape keyup lands outside any overlay.
+ * focuses its activator, so the Escape keyup lands outside any overlay. A menu
+ * opened by clicking its button leaves focus on the button, outside it too.
  */
 import { createTestingPinia } from "@pinia/testing";
 import { shallowMount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { effectScope } from "vue";
 
+import BookmarkButton from "@/components/reader/bookmarks/bookmark-button.vue";
 import ReaderSettingsScope from "@/components/reader/drawer/reader-settings-scope.vue";
 import ReaderToolbarNav from "@/components/reader/toolbars/nav/reader-toolbar-nav.vue";
 import ReaderToolbarTop from "@/components/reader/toolbars/top/reader-toolbar-top.vue";
@@ -18,6 +20,13 @@ import {
 import vuetify from "@/plugins/vuetify";
 
 const KEYS = Object.freeze({ ArrowRight: "ArrowRight", Escape: "Escape" });
+
+function addOverlay(...classes) {
+  const overlay = document.createElement("div");
+  overlay.classList.add("v-overlay", ...classes);
+  document.body.append(overlay);
+  return overlay;
+}
 
 function press(type, target, code, init = {}) {
   target.dispatchEvent(
@@ -102,6 +111,33 @@ describe("useReaderKeyUp", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  test.each(["v-menu", "v-dialog"])(
+    "keys pressed outside an open %s are ignored",
+    (kind) => {
+      const overlay = addOverlay(kind, "v-overlay--active");
+      tap(dom.activator, "ArrowRight");
+      press("keydown", dom.activator, "Escape");
+      overlay.remove();
+      press("keyup", dom.activator, "Escape");
+      expect(listener).not.toHaveBeenCalled();
+
+      // The next Escape is the reader's again.
+      tap(dom.activator, "Escape");
+      expect(listener).toHaveBeenCalledOnce();
+    },
+  );
+
+  test.each([
+    ["an open tooltip", ["v-tooltip", "v-overlay--active"]],
+    ["an open snackbar", ["v-snackbar", "v-overlay--active"]],
+    ["a closed menu", ["v-menu"]],
+    ["a closed dialog", ["v-dialog"]],
+  ])("%s does not take keys", (_name, classes) => {
+    addOverlay(...classes);
+    tap(dom.activator, "Escape");
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
   test("stopping the scope removes the listeners", () => {
     scope.stop();
     tap(document.body, "ArrowRight");
@@ -119,6 +155,7 @@ describe.each([
   ["ReaderToolbarTop", ReaderToolbarTop],
   ["ReaderToolbarNav", ReaderToolbarNav],
   ["ReaderSettingsScope", ReaderSettingsScope],
+  ["BookmarkButton", BookmarkButton],
 ])("%s keyup shortcuts", (_name, component) => {
   let dom, keyUpListener, wrapper;
 
@@ -144,6 +181,18 @@ describe.each([
     expect(keyUpListener).not.toHaveBeenCalled();
 
     tap(document.body, "Escape");
+    expect(keyUpListener).toHaveBeenCalledOnce();
+  });
+
+  test("ignore keys pressed while a menu is open", () => {
+    const menu = addOverlay("v-menu", "v-overlay--active");
+    tap(dom.activator, "ArrowRight");
+    press("keydown", dom.activator, "Escape");
+    menu.remove();
+    press("keyup", dom.activator, "Escape");
+    expect(keyUpListener).not.toHaveBeenCalled();
+
+    tap(dom.activator, "Escape");
     expect(keyUpListener).toHaveBeenCalledOnce();
   });
 });

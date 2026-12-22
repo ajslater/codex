@@ -26,6 +26,7 @@ import ReaderTopToolbar from "@/components/reader/toolbars/top/reader-toolbar-to
 import Unauthorized from "@/components/unauthorized.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useReaderStore } from "@/stores/reader";
+import { useReaderBookmarksStore } from "@/stores/reader-bookmarks";
 
 export default {
   name: "MainReader",
@@ -50,6 +51,7 @@ export default {
       siteDefaults: (state) => state.defaults?.reader,
     }),
     ...mapState(useReaderStore, {
+      bookPk: (state) => state.books?.current?.pk,
       empty: (state) => state.empty,
     }),
   },
@@ -67,6 +69,10 @@ export default {
     },
     user() {
       this.loadGlobalSettings();
+      // Logging in shows the user's bookmarks; logging out leaves none.
+      if (this.bookPk) {
+        this.loadBookmarks(this.bookPk);
+      }
     },
   },
   created() {
@@ -97,6 +103,7 @@ export default {
       "reset",
       "seedGlobalDefaults",
     ]),
+    ...mapActions(useReaderBookmarksStore, { loadBookmarks: "load" }),
   },
 };
 </script>

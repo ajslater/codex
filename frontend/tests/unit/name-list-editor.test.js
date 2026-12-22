@@ -142,4 +142,124 @@ describe("NameListEditor", () => {
     await field.trigger("keydown", { key: "Enter" });
     expect(wrapper.emitted("rename")).toEqual([[{ pk: 1, name: "Best Of" }]]);
   });
+
+  test("by default a row is not a link and has no lead", () => {
+    const wrapper = mountEditor();
+    const row = wrapper.find(".nameListRow");
+    expect(row.classes()).not.toContain("v-list-item--link");
+    expect(row.classes()).not.toContain("v-list-item--active");
+    expect(wrapper.find(".nameListLead").exists()).toBe(false);
+    expect(wrapper.find(".nameListMenuBtn").exists()).toBe(false);
+  });
+});
+
+/*
+ * The bookmark menu's use: rows go somewhere, a page number leads the
+ * title, Rename and Delete sit in a row menu, a name may be cleared or
+ * repeated, and an unnamed item goes without asking.
+ */
+const BOOKMARKS = Object.freeze([
+  { pk: 3, name: "", lead: 3, label: "Page 3" },
+  { pk: 8, name: "Splash", lead: 8, label: "Splash" },
+]);
+
+function mountBookmarks() {
+  return mountEditor({
+    items: BOOKMARKS,
+    noun: "bookmark",
+    selectable: true,
+    activePks: [8],
+    optionsMenu: true,
+    allowEmpty: true,
+    uniqueNames: false,
+    confirmUnnamedDelete: false,
+  });
+}
+
+async function openRowMenu(wrapper, index) {
+  await wrapper.findAll(".nameListMenuBtn")[index].trigger("click");
+  await flushPromises();
+  // A menu closed a moment ago may still be in the page, leaving.
+  return [
+    ...document.querySelectorAll(
+      ".v-overlay--active .nameListMenu .v-list-item",
+    ),
+  ];
+}
+
+describe("NameListEditor for bookmarks", () => {
+  test("rows lead with the page, show the label and mark the active one", () => {
+    const wrapper = mountBookmarks();
+    const rows = wrapper.findAll(".nameListRow");
+    expect(rows.map((row) => row.find(".nameListLead").text())).toEqual([
+      "3",
+      "8",
+    ]);
+    expect(rows.map((row) => row.find(".v-list-item-title").text())).toEqual([
+      "Page 3",
+      "Splash",
+    ]);
+    expect(rows[0].classes()).not.toContain("v-list-item--active");
+    expect(rows[1].classes()).toContain("v-list-item--active");
+  });
+
+  test("a click on a row selects it, not on its menu button", async () => {
+    const wrapper = mountBookmarks();
+    const row = wrapper.findAll(".nameListRow")[1];
+    expect(row.classes()).toContain("v-list-item--link");
+    await row.trigger("click");
+    expect(wrapper.emitted("select")).toEqual([[8]]);
+    await openRowMenu(wrapper, 0);
+    expect(wrapper.emitted("select")).toEqual([[8]]);
+  });
+
+  test("the row menu holds only Rename and Delete", async () => {
+    const wrapper = mountBookmarks();
+    const items = await openRowMenu(wrapper, 0);
+    expect(items.map((item) => item.textContent.trim())).toEqual([
+      "Rename",
+      "Delete",
+    ]);
+    expect(document.querySelector(".nameListMenu .v-divider")).toBeNull();
+  });
+
+  test("a rename may clear the name or repeat another's", async () => {
+    const wrapper = mountBookmarks();
+    let items = await openRowMenu(wrapper, 1);
+    items[0].click();
+    await flushPromises();
+    const field = wrapper.find(".nameListEditField input");
+    await field.setValue("  ");
+    await wrapper.find(".nameListSaveBtn").trigger("click");
+    expect(wrapper.emitted("rename")).toEqual([[{ pk: 8, name: "" }]]);
+
+    await wrapper.setProps({
+      items: [BOOKMARKS[0], { ...BOOKMARKS[1], name: "Same", label: "Same" }],
+    });
+    items = await openRowMenu(wrapper, 0);
+    items[0].click();
+    await flushPromises();
+    await wrapper.find(".nameListEditField input").setValue("Same");
+    expect(
+      wrapper.find(".nameListSaveBtn").attributes("disabled"),
+    ).toBeUndefined();
+  });
+
+  test("an unnamed item goes at once; a named one asks", async () => {
+    const wrapper = mountBookmarks();
+    let items = await openRowMenu(wrapper, 0);
+    items[1].click();
+    await flushPromises();
+    expect(wrapper.emitted("delete")).toEqual([[3]]);
+    expect(wrapper.vm.deleteTarget).toBeNull();
+
+    items = await openRowMenu(wrapper, 1);
+    items[1].click();
+    await flushPromises();
+    const dialog = document.querySelector(".confirmDialog");
+    expect(dialog.textContent).toContain('Delete the bookmark "Splash"?');
+    dialog.querySelector(".confirmButton").click();
+    await flushPromises();
+    expect(wrapper.emitted("delete")).toEqual([[3], [8]]);
+  });
 });

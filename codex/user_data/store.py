@@ -43,11 +43,12 @@ if TYPE_CHECKING:
 # 8: settings_reader.
 # 9: bookmarks → read_states; settings_filters.bookmark and
 # settings_defaults.bookmark → read_state.
+# 10: page_bookmarks.
 #
 # A record only: each layout a sidecar is written with stamps a row, and
 # nothing reads them. A restore decides what a backup holds from its own
 # tables and columns, so a backup of any version restores what it has.
-SCHEMA_VERSION: Final[int] = 9
+SCHEMA_VERSION: Final[int] = 10
 _SCHEMA_PATH: Final[Path] = Path(__file__).with_name("schema.sql")
 
 # Matches main DB pragmas. ``foreign_keys=OFF`` is deliberate: the

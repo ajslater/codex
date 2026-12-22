@@ -1,12 +1,13 @@
 """
-Migration 0067 renames Bookmark to ReadState.
+Migration 0066 renames Bookmark to ReadState.
 
-Seeds, at 0066, read states for a user and for a session, and a saved view
+Seeds, at 0065, read states for a user and for a session, and a saved view
 that filters Unread and sorts by Last Read, with Last Read also an extra sort
 key, a remembered sort and a table column; the site defaults do the same.
-Forward, all of it reads under the new names; back to 0066, under the old.
-No index keeps a ``bookmark`` name: a later ``codex_bookmark`` table would
-make the same field index names.
+Forward, all of it reads under the new names; back to 0065, under the old.
+No index keeps a ``bookmark`` name: the new ``codex_bookmark`` table, made in
+the same migration, has the same field index names. That table is in
+``test_migration_bookmark.py``.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -17,8 +18,8 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
-_BEFORE: Final = [("codex", "0066_settingsreader_folder_cascade")]
-_AFTER: Final = [("codex", "0067_read_state")]
+_BEFORE: Final = [("codex", "0065_settingsbrowser_opds_start")]
+_AFTER: Final = [("codex", "0066_post_v2_8_8_schema")]
 _OLD_KEY: Final = "bookmark_updated_at"
 _NEW_KEY: Final = "last_read_at"
 _SESSION_KEY: Final = "readstatemigrationsessionkey"
@@ -182,7 +183,8 @@ class ReadStateMigrationTests(TransactionTestCase):
         assert indexes >= _CONSTRAINTS
         assert indexes >= _field_index_names("codex_readstate")
         assert not {name for name in indexes if "bookmark" in name}, indexes
-        assert "codex_bookmark" not in connection.introspection.table_names()
+        # The table that has the old name now is a new, empty one.
+        assert not _objects(apps, "Bookmark").exists()
 
     def test_back_restores_the_old_names(self) -> None:
         _migrate(_AFTER)

@@ -32,6 +32,7 @@ from codex.models.admin import (
     SettingsDefaults,
 )
 from codex.models.api_key import UserApiKey
+from codex.models.bookmark import Bookmark
 from codex.models.collections import Imprint, Publisher, Series, Volume
 from codex.models.comic import Comic
 from codex.models.identifier import Identifier, IdentifierSource, IdentifierType
@@ -560,6 +561,35 @@ class TelemeterPrivacyTestCase(TestCase):
         assert {key: usage[key] for key in _SAVED_VIEW_KEYS} == dict.fromkeys(
             _SAVED_VIEW_KEYS, 0
         )
+
+    def test_page_bookmarks_report_counts_only(self) -> None:
+        """
+        Count page bookmarks and the users who keep any.
+
+        A bookmark's name is text its owner typed. The seeded user marks two
+        pages and another user one.
+        """
+        comic = Comic.objects.get()
+        seeded = User.objects.get(username=f"{SENTINEL}-user")
+        other = User.objects.create(username=f"{SENTINEL}-other-reader")
+        Bookmark.objects.create(
+            user=seeded, comic=comic, page=0, name=f"{SENTINEL}-cover"
+        )
+        Bookmark.objects.create(
+            user=seeded, comic=comic, page=3, name=f"{SENTINEL}-splash"
+        )
+        Bookmark.objects.create(
+            user=other, comic=comic, page=3, name=f"{SENTINEL}-other"
+        )
+
+        stats = CodexStats().get()
+        usage = stats["usage"]
+        keys = ("page_bookmark_count", "page_bookmark_user_count")
+        assert {key: usage[key] for key in keys} == {
+            "page_bookmark_count": 3,
+            "page_bookmark_user_count": 2,
+        }
+        assert SENTINEL not in json.dumps(stats, default=str)
 
     def test_unknown_identifier_source_collapsed(self) -> None:
         """A source name from a comic file is replaced by "other"."""

@@ -31,6 +31,7 @@ from codex.user_data.identifiers import (
 from codex.user_data.restore_api_keys import restore_api_keys
 from codex.user_data.restore_filter_lists import resolve_filter_reading_lists
 from codex.user_data.restore_filters import restore_list_kinds, restore_match_all
+from codex.user_data.restore_page_bookmarks import restore_page_bookmarks
 from codex.user_data.restore_reading_lists import restore_reading_lists
 from codex.user_data.restore_settings_reader import restore_settings_reader
 from codex.user_data.restore_shelves import (
@@ -107,6 +108,7 @@ def restore(
         _restore_tagging_defaults(store, report, dry_run=dry_run)
         _restore_settings_defaults(store, report, dry_run=dry_run)
         _restore_read_states(store, report, dry_run=dry_run)
+        restore_page_bookmarks(store, report, dry_run=dry_run)
         # Before the shelf items and saved filters, which find lists by UUID.
         restore_reading_lists(
             store, report, resolve_browse_collection_pks, dry_run=dry_run
@@ -676,7 +678,7 @@ _SORT_KEY_RENAMES: Final[dict[str, str]] = {
     "shelved": "reading_lists",
     # Story arcs and reading lists are one concept: Reading Lists.
     "story_arcs": "reading_lists",
-    # Bookmarks became read states (0067).
+    # Bookmarks became read states (0066).
     "bookmark_updated_at": "last_read_at",
 }
 

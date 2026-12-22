@@ -24,6 +24,7 @@ from codex.choices.choices_to_json import (
 )
 from codex.choices.limits import (
     API_KEY_NAME_MAX_LENGTH,
+    BOOKMARK_NAME_MAX_LENGTH,
     EMAIL_MAX_LENGTH,
     GROUP_NAME_MAX_LENGTH,
     LIMITS,
@@ -45,6 +46,7 @@ from codex.models.base import (
 from codex.models.base import (
     MAX_PATH_LEN as BASE_MAX_PATH_LEN,
 )
+from codex.models.bookmark import Bookmark
 
 _MIN_LENGTH_VALIDATOR = "django.contrib.auth.password_validation.MinimumLengthValidator"
 
@@ -118,6 +120,10 @@ class LimitsMatchTheServerTestCase(SimpleTestCase):
     def test_the_api_key_name_width_matches_its_column(self) -> None:
         field = UserApiKey._meta.get_field("name")
         assert field.max_length == API_KEY_NAME_MAX_LENGTH
+
+    def test_the_bookmark_name_width_matches_its_column(self) -> None:
+        field = Bookmark._meta.get_field("name")
+        assert field.max_length == BOOKMARK_NAME_MAX_LENGTH
 
     def test_the_oidc_url_width_matches_its_column(self) -> None:
         """Replacing the literal must not have changed the schema."""

@@ -51,7 +51,13 @@ from codex.librarian.scribe.importer.delete.collect import (
     populate_comic_collection_map,
 )
 from codex.librarian.scribe.importer.read import ReadMetadataImporter
-from codex.models import Comic, ReadingListEntry, ReadState, SettingsReader
+from codex.models import (
+    Bookmark,
+    Comic,
+    ReadingListEntry,
+    ReadState,
+    SettingsReader,
+)
 from codex.settings import IMPORTER_LINK_FK_BATCH_SIZE
 
 _READ_STATE_FIELDS = ("pk", "user_id", "session_id", "updated_at", "finished")
@@ -165,6 +171,16 @@ class SpellingImporter(ReadMetadataImporter):
             )
 
     @staticmethod
+    def _carry_bookmarks(stale_pk: int, kept_pk: int) -> None:
+        """Move page bookmarks; a page its user marked on the kept comic keeps it."""
+        stale = Bookmark.objects.filter(comic_id=stale_pk)
+        kept = Bookmark.objects.filter(
+            user_id=OuterRef("user_id"), comic_id=kept_pk, page=OuterRef("page")
+        )
+        stale.filter(Exists(kept)).delete()
+        stale.update(comic_id=kept_pk)
+
+    @staticmethod
     def _carry_reader_settings(stale_pk: int, kept_pk: int) -> None:
         """Re-point reader settings; the kept comic's own win."""
         stale = SettingsReader.objects.filter(comic_id=stale_pk)
@@ -181,6 +197,7 @@ class SpellingImporter(ReadMetadataImporter):
         """Carry one stale row's state onto its twin and delete it."""
         with transaction.atomic():
             cls._carry_read_states(stale_pk, kept_pk)
+            cls._carry_bookmarks(stale_pk, kept_pk)
             cls._carry_reader_settings(stale_pk, kept_pk)
             ReadingListEntry.objects.filter(comic_id=stale_pk).update(comic_id=kept_pk)
             ReadingListEntry.objects.filter(suggested_comic_id=stale_pk).update(

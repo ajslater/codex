@@ -2,16 +2,34 @@
  * The reader's shortcut help must say what the keys do. Each Navigation row
  * is pinned to its keys and label, and every key in a page or book row is
  * pressed through the reader's own key handler to prove the label right.
- * The table describes left to right reading.
+ * The table describes left to right reading. The bookmark keys are listed for
+ * a logged-in user only, as they work for no one else.
  */
 import { createTestingPinia } from "@pinia/testing";
 import { mount } from "@vue/test-utils";
 import { describe, expect, test } from "vitest";
 
+import BookmarkButton from "@/components/reader/bookmarks/bookmark-button.vue";
 import KeyboardShortcutsTable from "@/components/reader/drawer/keyboard-shortcuts-table.vue";
 import ReaderToolbarNav from "@/components/reader/toolbars/nav/reader-toolbar-nav.vue";
 import vuetify from "@/plugins/vuetify";
 import { useReaderStore } from "@/stores/reader";
+import { useReaderBookmarksStore } from "@/stores/reader-bookmarks";
+
+const BOOKMARK_ROWS = Object.freeze([
+  { keys: ["a"], label: "Add or remove a bookmark on this page" },
+  { keys: ["["], label: "Previous bookmark" },
+  { keys: ["]"], label: "Next bookmark" },
+]);
+
+// What each bookmark key asks of the bookmarks store, on unmarked page 5.
+const BOOKMARK_CALLS = Object.freeze({
+  a: [["add", 5]],
+  "[": [["goToAdjacent", "prev"]],
+  "]": [["goToAdjacent", "next"]],
+});
+
+const BOOKMARK_ACTIONS = Object.freeze(["add", "goToAdjacent", "remove"]);
 
 const NAVIGATION_ROWS = Object.freeze([
   { keys: ["k", "arrowleft", "shift+space"], label: "Previous page" },
@@ -48,6 +66,13 @@ function expectedCall(label) {
   return ["routeToDirection", direction];
 }
 
+function mountTable(user) {
+  const pinia = createTestingPinia({ initialState: { auth: { user } } });
+  return mount(KeyboardShortcutsTable, {
+    global: { plugins: [pinia, vuetify] },
+  });
+}
+
 function pressKey(hotkey) {
   const pinia = createTestingPinia();
   const wrapper = mount(ReaderToolbarNav, {
@@ -64,10 +89,12 @@ function pressKey(hotkey) {
 }
 
 function readNavigationRows() {
-  const wrapper = mount(KeyboardShortcutsTable, {
-    global: { plugins: [vuetify] },
-  });
-  const table = wrapper.findAll(".shortcutsTable")[0];
+  return readRows(0);
+}
+
+function readRows(tableIndex) {
+  const wrapper = mountTable({ id: 1 });
+  const table = wrapper.findAll(".shortcutsTable")[tableIndex];
   return table.findAll("tr").map((row) => ({
     keys: row
       .findAllComponents({ name: "VHotkey" })
@@ -94,6 +121,59 @@ describe("KeyboardShortcutsTable navigation", () => {
     );
     expect(pressed).toHaveLength(10);
     expect(pressed).toStrictEqual(expected);
+  });
+});
+
+function pressBookmarkKey(key) {
+  const pinia = createTestingPinia({
+    initialState: {
+      reader: { page: 5 },
+      readerBookmarks: { pk: 1, bookmarks: [] },
+    },
+  });
+  const wrapper = mount(BookmarkButton, {
+    global: { plugins: [pinia, vuetify] },
+  });
+  wrapper.vm._keyUpListener({ key, stopPropagation() {} });
+  const store = useReaderBookmarksStore();
+  const calls = BOOKMARK_ACTIONS.flatMap((action) =>
+    store[action].mock.calls.map((args) => [action, ...args]),
+  );
+  wrapper.unmount();
+  return calls;
+}
+
+describe("KeyboardShortcutsTable bookmarks", () => {
+  test.each([
+    ["a logged-in user", { id: 1 }, true],
+    ["a visitor", undefined, false],
+  ])("the section for %s", (_name, user, shown) => {
+    const wrapper = mountTable(user);
+    const sections = wrapper
+      .findAll(".settingsSubHeader")
+      .map((header) => header.text());
+    expect(sections).toStrictEqual([
+      "Navigation",
+      ...(shown ? ["Bookmarks"] : []),
+      "Fit Page To",
+      "Other",
+    ]);
+    expect(wrapper.findAll(".shortcutsTable")).toHaveLength(sections.length);
+    expect(wrapper.text().toLowerCase().includes("bookmark")).toBe(shown);
+  });
+
+  test("each row shows its key and label", () => {
+    expect(readRows(1)).toStrictEqual(BOOKMARK_ROWS);
+  });
+
+  test("each key does what its label says", () => {
+    const pressed = readRows(1).map(({ keys }) => ({
+      key: keys[0],
+      calls: pressBookmarkKey(keys[0]),
+    }));
+    expect(pressed).toStrictEqual(
+      Object.entries(BOOKMARK_CALLS).map(([key, calls]) => ({ key, calls })),
+    );
   });
 });
 
