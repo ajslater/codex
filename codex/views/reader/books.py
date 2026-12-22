@@ -69,18 +69,13 @@ class ReaderBooksView(ReaderArcsView, SharedAnnotationsMixin, OwnerFilterMixin):
         # ``comic`` is nullable for global rows, which the filter excludes;
         # the guard narrows the key for the type checker.
         settings_by_pk: dict[int, SettingsReader] = {
-            comic_id: s
-            for s in settings_qs
-            if (comic_id := s.comic_id) is not None  # pyright: ignore[reportAttributeAccessIssue]
+            comic_id: s for s in settings_qs if (comic_id := s.comic_id) is not None
         }
         read_state_auth = self.get_owner_filter()
         read_state_qs = ReadState.objects.filter(
             **read_state_auth, comic_id__in=book_pks
         ).only("page", "finished", "comic_id")
-        read_states_by_pk: dict[int, ReadState] = {
-            b.comic_id: b  # pyright: ignore[reportAttributeAccessIssue]
-            for b in read_state_qs
-        }
+        read_states_by_pk: dict[int, ReadState] = {b.comic_id: b for b in read_state_qs}
         return settings_by_pk, read_states_by_pk
 
     def _raise_not_found(self) -> None:

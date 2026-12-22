@@ -111,9 +111,7 @@ class ReaderKeyBasicAuthentication(BasicAuthentication):
     www_authenticate_realm = OPDS_BASIC_AUTH_REALM
 
     @override
-    def authenticate_credentials(  # pyright: ignore[reportIncompatibleMethodOverride]
-        self, userid, password, request=None
-    ):
+    def authenticate_credentials(self, userid, password, request=None):
         """
         Try a reader key, then the account password.
 

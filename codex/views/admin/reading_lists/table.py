@@ -159,7 +159,7 @@ class AdminReadingListsView(AdminAPIView):
         for source in ReadingListSource.objects.defer("document").order_by(
             "rank", "pk"
         ):
-            sources[source.reading_list_id].append(source)  # pyright: ignore[reportAttributeAccessIssue]
+            sources[source.reading_list_id].append(source)
         pointers = _arc_pointers()
         rows = [
             list_row(reading_list, sources.get(reading_list.pk, []), pointers)

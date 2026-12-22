@@ -60,9 +60,7 @@ class MetadataQueryIntersectionsView(MetadataAnnotateView):
         request. The subquery keeps the statement constant-size.
         """
         pk_field = self.rel_prefix + "pk"
-        # ``values()`` returns a QuerySet at runtime; the stubs' ValuesQuerySet
-        # isn't assignable to it.
-        return filtered_qs.distinct().values(pk_field)  # pyright: ignore[reportReturnType]
+        return filtered_qs.distinct().values(pk_field)
 
     @staticmethod
     def _get_optimized_fk_query(qs):

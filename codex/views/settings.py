@@ -134,7 +134,7 @@ class SettingsBaseView(AuthFilterGenericAPIView, ABC):
         if instance is None:
             return None
 
-        if session_key and instance.session_id != session_key:  # pyright: ignore[reportAttributeAccessIssue]
+        if session_key and instance.session_id != session_key:
             # Discard any anonymous row that owns the new session so
             # the unique constraint isn't violated.
             model.objects.filter(

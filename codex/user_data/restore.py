@@ -44,7 +44,7 @@ from codex.user_data.store import SidecarStore, get_store
 from codex.xz import read_text_maybe_xz
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Container
 
 # The retired Default View flag, folded into SettingsDefaults.top_collection
 # by migration 0055, and the Folder View flag its folders value depends on.
@@ -500,12 +500,10 @@ def _build_settings_defaults(row, carried: frozenset[str]) -> dict[str, Any]:
     defaults.update(
         {key: bool(row[key]) for key in SETTINGS_DEFAULTS_BOOLS if key in carried}
     )
-    if (
-        "read_state" not in carried
-        and _LEGACY_READ_STATE_COLUMN in carried
-        and row[_LEGACY_READ_STATE_COLUMN] is not None
-    ):
-        defaults["read_state"] = row[_LEGACY_READ_STATE_COLUMN]
+    if "read_state" not in carried:
+        read_state = _row_column(row, _LEGACY_READ_STATE_COLUMN)
+        if read_state is not None:
+            defaults["read_state"] = read_state
     # Retired sort keys and columns are renamed, as the per-user rows are.
     if "order_by" in defaults:
         defaults["order_by"] = _rename_sort_key(defaults["order_by"])
@@ -778,9 +776,7 @@ _BROWSER_BOOL_COLUMNS: Final[tuple[str, ...]] = (
 )
 
 
-def _build_browser_defaults(
-    row, show, carried: frozenset[str] = frozenset()
-) -> dict[str, Any]:
+def _build_browser_defaults(row, show, carried: Container[str] = ()) -> dict[str, Any]:
     """
     Map a sidecar settings_browser row to ``update_or_create`` defaults.
 

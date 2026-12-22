@@ -330,7 +330,7 @@ class OPDS2ManifestMetadataView(OPDS2PublicationBaseView):
 
         by_role: dict[str, list[Credit]] = {}
         for credit in all_credits:
-            by_role.setdefault(credit.role_name, []).append(credit)  # pyright: ignore[reportAttributeAccessIssue]
+            by_role.setdefault(credit.role_name, []).append(credit)
 
         credit_md: dict[str, tuple[Credit, ...]] = {}
         for key, roles in _MD_CREDIT_MAP.items():

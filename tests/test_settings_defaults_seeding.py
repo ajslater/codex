@@ -260,5 +260,5 @@ class OPDSTestCase(SettingsDefaultsCase):
         assert row.top_collection == "series"
         assert row.order_by == ""
         assert row.view_mode == "cover"
-        assert row.filters.read_state == ""  # pyright: ignore[reportAttributeAccessIssue]
-        assert row.last_route.collection == "root"  # pyright: ignore[reportAttributeAccessIssue]
+        assert row.filters.read_state == ""
+        assert row.last_route.collection == "root"

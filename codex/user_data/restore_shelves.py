@@ -133,7 +133,7 @@ class _ShelfRows:
                 position=position + index,
                 comic=comic,
                 reference=references.get(comic.pk, {}),
-                series_name=comic.series.name if comic.series_id else "",  # pyright: ignore[reportAttributeAccessIssue]
+                series_name=comic.series.name if comic.series_id else "",
                 issue=issue_name(comic.issue_number, comic.issue_suffix),
                 year=comic.year,
                 match_tier=ReadingListMatchTier.MANUAL,
