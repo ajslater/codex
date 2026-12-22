@@ -14,19 +14,19 @@ from rest_framework.parsers import JSONParser
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 
-from codex.librarian.bookmark.update import BookmarkUpdateMixin
-from codex.models.bookmark import Bookmark
+from codex.librarian.clerk.read_state import ReadStateUpdateMixin
 from codex.models.comic import Comic
+from codex.models.read_state import ReadState
 from codex.serializers.opds.v2.progression import OPDS2ProgressionSerializer
 from codex.util import max_none
 from codex.views.auth import AuthFilterGenericAPIView
-from codex.views.bookmark import BookmarkAuthMixin, BookmarkFilterMixin
 from codex.views.const import COLLECTION_MODEL_MAP
 from codex.views.exceptions import NoContent
 from codex.views.opds.auth import OPDSAuthMixin
 from codex.views.opds.const import MimeType
 from codex.views.opds.v2.const import HrefData
 from codex.views.opds.v2.href import OPDS2HrefMixin
+from codex.views.read_state import OwnerFilterMixin, ReadStateFilterMixin
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -71,8 +71,8 @@ class OPDSProgressionRenderer(JSONRenderer):
 class OPDS2ProgressionView(
     OPDSAuthMixin,
     OPDS2HrefMixin,
-    BookmarkAuthMixin,
-    BookmarkFilterMixin,
+    OwnerFilterMixin,
+    ReadStateFilterMixin,
     AuthFilterGenericAPIView,
 ):
     """OPDS Progression 1.0 view."""
@@ -89,8 +89,8 @@ class OPDS2ProgressionView(
     content_type = OPDSProgressionParser.media_type
 
     def __init__(self, *args, **kwargs) -> None:
-        """Initialize Bookmark Filter."""
-        self.init_bookmark_filter()
+        """Initialize the read state filter."""
+        self.init_read_state_filter()
         super().__init__(*args, **kwargs)
 
     @property
@@ -139,7 +139,7 @@ class OPDS2ProgressionView(
             content_type=_PROBLEM_MIME_TYPE,
         )
 
-    def _get_bookmark_query(self) -> QuerySet:
+    def _get_read_state_query(self) -> QuerySet:
         group = self.kwargs.get("group")
         pk = self.kwargs.get("pk")
 
@@ -155,11 +155,11 @@ class OPDS2ProgressionView(
         acl_filter = self.get_acl_filter(model, self.request.user)
         qs = model.objects.filter(acl_filter).distinct()
 
-        bm_rel = self.get_bm_rel(model)
-        bm_filter = self.get_my_bookmark_filter(bm_rel)
+        rs_rel = self.get_rs_rel(model)
+        rs_filter = self.get_my_read_state_filter(rs_rel)
         return qs.annotate(
-            my_bookmark=FilteredRelation("bookmark", condition=bm_filter),
-            bookmark_updated_at=F("my_bookmark__updated_at"),
+            my_read_state=FilteredRelation("readstate", condition=rs_filter),
+            last_read_at=F("my_read_state__updated_at"),
         )
 
     @override
@@ -167,15 +167,15 @@ class OPDS2ProgressionView(
         """Build the OPDS Progression 1.0 document."""
         pk = self.kwargs.get("pk")
         obj = (
-            self._get_bookmark_query()
-            .annotate(bookmark_page=F("my_bookmark__page"))
+            self._get_read_state_query()
+            .annotate(read_state_page=F("my_read_state__page"))
             .only("page_count")
             .get(pk=pk)
         )
-        if not obj.bookmark_updated_at:
+        if not obj.last_read_at:
             raise NoContent
         return self._document(
-            obj.pk, obj.bookmark_page or 0, obj.page_count, obj.bookmark_updated_at
+            obj.pk, obj.read_state_page or 0, obj.page_count, obj.last_read_at
         )
 
     def get(self, *args, **kwargs) -> Response:
@@ -214,13 +214,13 @@ class OPDS2ProgressionView(
 
     def put(self, *_args, **_kwargs) -> Response:
         """
-        Update the bookmark from an OPDS Progression 1.0 document.
+        Update the read state from an OPDS Progression 1.0 document.
 
         Per the OPDS Progression spec, when the client echoes the ``modified``
         timestamp it received from the matching GET, the server must reject the
-        PUT with 409 if the DB has a fresher bookmark (multi-device sync
+        PUT with 409 if the DB has a fresher read state (multi-device sync
         conflict). The conflict check is folded into a single atomic conditional
-        UPDATE, and falls back to a synchronous create when no bookmark exists
+        UPDATE, and falls back to a synchronous create when no read state exists
         yet. The response is the stored Progression Document; errors carry an
         RFC 7807 Problem Details body.
 
@@ -246,30 +246,30 @@ class OPDS2ProgressionView(
             return self._problem(_PROBLEM_NOT_FOUND)
         page = round(progression * max(page_count - 1, 0))
 
-        auth_filter = self.get_bookmark_auth_filter()
+        auth_filter = self.get_owner_filter()
         comic_pk = self.kwargs["pk"]
-        bookmark_filter = {**auth_filter, "comic_id": comic_pk}
+        read_state_filter = {**auth_filter, "comic_id": comic_pk}
         updated = 0
         if (new_modified := data.get("modified")) is not None:
             # Atomic conditional UPDATE: succeeds only when the existing
-            # bookmark's ``updated_at`` is at-or-before the client's echo.
-            updated = Bookmark.objects.filter(
-                **bookmark_filter, updated_at__lte=new_modified
+            # read state's ``updated_at`` is at-or-before the client's echo.
+            updated = ReadState.objects.filter(
+                **read_state_filter, updated_at__lte=new_modified
             ).update(page=page, updated_at=timezone.now())
-            if not updated and Bookmark.objects.filter(**bookmark_filter).exists():
-                # A fresher bookmark exists: a real conflict.
+            if not updated and ReadState.objects.filter(**read_state_filter).exists():
+                # A fresher read state exists: a real conflict.
                 return self._problem(_PROBLEM_CONFLICT)
         if not updated:
             # First write, or no ``modified`` echoed (a liberal accept).
             # Written in-request rather than queued so the ``modified``
             # returned below is the stored one: a client that echoes it
             # on its next PUT must not get a spurious 409.
-            BookmarkUpdateMixin.update_bookmarks(
+            ReadStateUpdateMixin.update_read_states(
                 auth_filter, (comic_pk,), {"page": page}
             )
 
         stored_page, modified = (
-            Bookmark.objects.filter(**bookmark_filter)
+            ReadState.objects.filter(**read_state_filter)
             .values_list("page", "updated_at")
             .get()
         )

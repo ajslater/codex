@@ -140,7 +140,7 @@ class StatsComicMetadataSerializer(Serializer):
 class StatsUsageSerializer(Serializer):
     """Reader Engagement Counts."""
 
-    bookmark_count = IntegerField(required=False, read_only=True)
+    read_state_count = IntegerField(required=False, read_only=True)
     personal_list_count = IntegerField(required=False, read_only=True)
     personal_list_user_count = IntegerField(required=False, read_only=True)
     personal_list_entry_count = IntegerField(required=False, read_only=True)
@@ -157,6 +157,8 @@ class StatsUsageSerializer(Serializer):
     saved_view_user_count = IntegerField(required=False, read_only=True)
     opds_saved_view_count = IntegerField(required=False, read_only=True)
     opds_saved_view_user_count = IntegerField(required=False, read_only=True)
+    page_bookmark_count = IntegerField(required=False, read_only=True)
+    page_bookmark_user_count = IntegerField(required=False, read_only=True)
 
 
 class StatsAdminFlagsSerializer(Serializer):
@@ -180,7 +182,7 @@ class StatsAdminFlagsSerializer(Serializer):
     api_key_set = BooleanField(required=False, read_only=True)
     banner_text_set = BooleanField(required=False, read_only=True)
     browser_default_collection = CharField(required=False, read_only=True)
-    browser_default_bookmark_filter = CharField(
+    browser_default_read_state_filter = CharField(
         required=False, read_only=True, allow_blank=True
     )
     settings_defaults_customized = BooleanField(required=False, read_only=True)

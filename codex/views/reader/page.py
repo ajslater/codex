@@ -12,13 +12,14 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from loguru import logger
 from rest_framework.exceptions import NotFound
+from rest_framework.fields import BooleanField
 
-from codex.librarian.bookmark.tasks import BookmarkUpdateTask
+from codex.librarian.clerk.tasks import ReadStateUpdateTask
 from codex.librarian.mp_queue import LIBRARIAN_QUEUE
 from codex.models.choices import FileTypeChoices
 from codex.models.comic import Comic
 from codex.views.auth import AuthFilterAPIView
-from codex.views.bookmark import BookmarkAuthMixin
+from codex.views.read_state import OwnerFilterMixin
 from codex.views.reader._archive_cache import archive_cache, page_acl_cache
 
 if TYPE_CHECKING:
@@ -44,7 +45,7 @@ _SERVE_IMAGE: Final[str] = "image"
 _SERVE_HINTS: Final[frozenset[str]] = frozenset({_SERVE_AUTO, _SERVE_PDF, _SERVE_IMAGE})
 
 
-class ReaderPageView(BookmarkAuthMixin, AuthFilterAPIView):
+class ReaderPageView(OwnerFilterMixin, AuthFilterAPIView):
     """Display a comic page from the archive itself."""
 
     X_MOZ_PRE_HEADERS = frozenset({"prefetch", "preload", "prerender", "subresource"})
@@ -55,21 +56,26 @@ class ReaderPageView(BookmarkAuthMixin, AuthFilterAPIView):
     # configured ``throttle.user`` rate was meant to bite.
     throttle_classes = ()
 
-    def _update_bookmark(self) -> None:
-        """Update the bookmark if the bookmark param was passed."""
-        do_bookmark = bool(
-            self.request.GET.get("bookmark")
+    def _update_read_state(self) -> None:
+        """Update the read state if the read state param was passed."""
+        # ``bookmark`` is the old name, still in page links that OPDS readers saved.
+        # The flag is a documented boolean: ``false`` or ``0`` means no.
+        qps = self.request.GET
+        flag = qps.get("read_state") or qps.get("bookmark")
+        do_read_state = bool(
+            flag
+            and flag.lower() not in BooleanField.FALSE_VALUES
             and self.request.headers.get("X-moz") not in self.X_MOZ_PRE_HEADERS
         )
-        if not do_bookmark:
+        if not do_read_state:
             return
 
-        auth_filter = self.get_bookmark_auth_filter()
+        auth_filter = self.get_owner_filter()
         comic_pks = (self.kwargs.get("pk"),)
         page = self.kwargs.get("page")
         updates = {"page": page}
 
-        task = BookmarkUpdateTask(auth_filter, comic_pks, updates)
+        task = ReadStateUpdateTask(auth_filter, comic_pks, updates)
         LIBRARIAN_QUEUE.put(task)
 
     def _resolve_path_and_type(self, pk) -> tuple[str, str | None]:
@@ -84,7 +90,7 @@ class ReaderPageView(BookmarkAuthMixin, AuthFilterAPIView):
         making the explicit ``.distinct()`` on a single-row fetch
         redundant (sub-plan 03 #6).
         """
-        auth_filter = self.get_bookmark_auth_filter()
+        auth_filter = self.get_owner_filter()
         # ``auth_filter`` is one of ``{"user_id": pk}`` or
         # ``{"session_id": key}``; flatten to a hashable tuple.
         auth_key = next(iter(auth_filter.items()))
@@ -97,8 +103,8 @@ class ReaderPageView(BookmarkAuthMixin, AuthFilterAPIView):
         # (D8). If a page really cannot be read the ``FileNotFoundError``
         # below becomes a NotFound on its own, and if the mount returns
         # mid-read nothing was ever interrupted. This also carries the
-        # ``?bookmark=true`` side-write, which the bookmark view's own
-        # opt-out cannot reach -- it is a separate BookmarkUpdateTask.
+        # ``?read_state=true`` side-write, which the read state view's own
+        # opt-out cannot reach -- it is a separate ReadStateUpdateTask.
         acl_filter = self.get_acl_filter(Comic, self.request.user, include_missing=True)
         qs = Comic.objects.filter(acl_filter).only("path", "file_type")
         comic = qs.get(pk=pk)
@@ -207,7 +213,7 @@ class ReaderPageView(BookmarkAuthMixin, AuthFilterAPIView):
 
     @extend_schema(
         parameters=[
-            OpenApiParameter("bookmark", OpenApiTypes.BOOL, default=True),
+            OpenApiParameter("read_state", OpenApiTypes.BOOL, default=False),
             OpenApiParameter(
                 _SERVE_PARAM,
                 OpenApiTypes.STR,
@@ -231,7 +237,7 @@ class ReaderPageView(BookmarkAuthMixin, AuthFilterAPIView):
         """Get the comic page from the archive."""
         try:
             page_image, content_type = self._get_page_image()
-            self._update_bookmark()
+            self._update_read_state()
         except Comic.DoesNotExist as exc:
             pk = self.kwargs.get("pk")
             detail = f"comic {pk} not found in db."

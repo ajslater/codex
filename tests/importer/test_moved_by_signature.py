@@ -4,7 +4,7 @@ A move that loses its inode keeps the comic's read progress.
 An inode is identity, so it pairs a move outright. Plenty of moves do not
 keep one: a copy-then-delete, a cross-device ``mv``, a remount that
 rotated the inode space. Those arrive as a delete plus an add, the delete
-cascades ``Bookmark.comic`` away, and the add re-imports the same file as
+cascades ``ReadState.comic`` away, and the add re-imports the same file as
 a fresh, unread comic. The existence backstop cannot help, because the
 old path really is gone.
 
@@ -28,7 +28,7 @@ from codex.librarian.fs.poller.snapshot import DatabaseSnapshot, DiskSnapshot
 from codex.librarian.fs.poller.snapshot_diff import SnapshotDiff
 from codex.librarian.mp_queue import LIBRARIAN_QUEUE
 from codex.librarian.scribe.importer.importer import ComicImporter
-from codex.models import Bookmark, Comic
+from codex.models import Comic, ReadState
 from tests.importer.test_basic import LIBRARY_PATH
 from tests.importer.test_delete_backstop import _DeleteTestBase
 
@@ -67,11 +67,11 @@ class TestMovedBySignature(_DeleteTestBase):
         importer.move_and_modify_dirs()
         importer.delete()
 
-    def test_new_inode_move_keeps_the_row_and_its_bookmark(self) -> None:
+    def test_new_inode_move_keeps_the_row_and_its_read_state(self) -> None:
         """The reason this tier exists."""
         comic = self._create_comic(str(_ORIGINAL), folder=self.subdir_folder)
         user = User.objects.create_user(username="reader", password="x")  # noqa: S106
-        bookmark = Bookmark.objects.create(user=user, comic=comic, finished=True)
+        read_state = ReadState.objects.create(user=user, comic=comic, finished=True)
         # copy2 preserves size and mtime; a fresh file gets a fresh inode,
         # which is exactly the shape inode pairing cannot see.
         _MOVED.parent.mkdir(parents=True, exist_ok=True)
@@ -83,7 +83,7 @@ class TestMovedBySignature(_DeleteTestBase):
         comic.refresh_from_db()
         assert comic.path == str(_MOVED)
         assert Comic.objects.filter(pk=comic.pk).exists()
-        assert Bookmark.objects.filter(pk=bookmark.pk, finished=True).exists()
+        assert ReadState.objects.filter(pk=read_state.pk, finished=True).exists()
         # Not re-imported as a second row.
         assert Comic.objects.filter(library=self.library).count() == 1
 

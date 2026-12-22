@@ -6,7 +6,7 @@ seam, but the ``PUT`` resolved ``page_count`` off an unfiltered
 ``Comic.objects.filter(pk=...)``. The ``None`` return becomes a 404 and
 anything else a 200, so an unauthenticated-for-this-library caller could
 walk the pk space and learn exactly which comics exist -- and the write
-itself landed on the bookmark queue with the raw URL pk.
+itself landed on the read state queue with the raw URL pk.
 
 The relaxation that survives is deliberate and pinned here too: the
 pending-delete half of the ACL stays off for the write, so a position
@@ -28,11 +28,11 @@ from django.utils import timezone
 from codex.choices.admin import AdminFlagChoices
 from codex.models import (
     AdminFlag,
-    Bookmark,
     Comic,
     Imprint,
     Library,
     Publisher,
+    ReadState,
     Series,
     Volume,
 )
@@ -158,7 +158,7 @@ class ProgressionSeedTestCase(TestCase):
 
     @staticmethod
     def _stored_pages() -> list[tuple[int, int]]:
-        return list(Bookmark.objects.values_list("comic_id", "page"))
+        return list(ReadState.objects.values_list("comic_id", "page"))
 
 
 class OPDS2ProgressionACLTestCase(ProgressionSeedTestCase):
@@ -217,21 +217,21 @@ class OPDS2ProgressionACLTestCase(ProgressionSeedTestCase):
 
     def test_a_stamped_comic_hides_the_position_it_accepted(self) -> None:
         """
-        The other half of "writes land, reads hide", with a live bookmark.
+        The other half of "writes land, reads hide", with a live read state.
 
-        A stamped comic and its bookmarks are visible to nobody -- not
+        A stamped comic and its read states are visible to nobody -- not
         even to staff -- outside the admin Pending Deletes panel, so the
         read 404s for the retention window even though the write above
         was accepted. The asymmetry is the point: the position is not
         discarded, it is just not readable until the row comes back.
         """
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
+        ReadState.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
         Comic.objects.filter(pk=self.comic.pk).update(missing_since=timezone.now())
         assert self.client.get(self._url(self.comic)).status_code == _HTTP_NOT_FOUND
 
     def test_a_reachable_comic_reads_its_position_back(self) -> None:
         """The plain 200 path, which nothing in this module pinned."""
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
+        ReadState.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
         response = self.client.get(self._url(self.comic))
         assert response.status_code == _HTTP_OK
         assert response.json()["progression"] == _MID_PROGRESSION
@@ -264,7 +264,7 @@ class OPDS2ProgressionCredentialsTestCase(ProgressionSeedTestCase):
         _assert_no_position(
             self.client.get(self._url(self.comic), HTTP_AUTHORIZATION=auth)
         )
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
+        ReadState.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
         response = self.client.get(self._url(self.comic), HTTP_AUTHORIZATION=auth)
         assert response.status_code == _HTTP_OK
         assert response.json()["progression"] == _MID_PROGRESSION
@@ -275,7 +275,7 @@ class OPDS2ProgressionCredentialsTestCase(ProgressionSeedTestCase):
     def test_bearer_auth_reads_a_position_end_to_end(self) -> None:
         """The keyword is ``Bearer``, not DRF's default ``Token``."""
         _, key = UserApiKey.create_for_user(self.user, "Panels")
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
+        ReadState.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
         response = self.client.get(
             self._url(self.comic), HTTP_AUTHORIZATION=f"Bearer {key}"
         )
@@ -303,7 +303,7 @@ class OPDS2ProgressionCredentialsTestCase(ProgressionSeedTestCase):
         A client that sends Basic on feeds but only replays the cookie
         on position requests asks as a different reader.
         """
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
+        ReadState.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
         auth = _basic(self.user.username, _TEST_PASSWORD)
         assert self.client.get("/opds/v2.0/", HTTP_AUTHORIZATION=auth).status_code == (
             _HTTP_OK
@@ -320,7 +320,7 @@ class OPDS2ProgressionAnonTestCase(ProgressionSeedTestCase):
     The position endpoint for visitors who never established a session.
 
     Most OPDS clients send neither credentials nor a session cookie on a
-    position request. The never-match bookmark filter that identity gets
+    position request. The never-match read state filter that identity gets
     lands in a ``FilteredRelation`` join condition here, so it has to
     compile to a real SQL predicate; an ``EmptyResultSet`` there takes
     the whole query with it and every pk answers 404.
@@ -334,18 +334,18 @@ class OPDS2ProgressionAnonTestCase(ProgressionSeedTestCase):
         return session.session_key
 
     def test_a_sessionless_visitor_gets_no_position(self) -> None:
-        """No identity, no bookmark -- but the comic is still there."""
+        """No identity, no read state -- but the comic is still there."""
         _assert_no_position(self.client.get(self._url(self.comic)))
 
-    def test_a_session_visitor_with_no_bookmark_gets_no_position(self) -> None:
+    def test_a_session_visitor_with_no_read_state_gets_no_position(self) -> None:
         """The same answer once a session exists, for contrast."""
         self._establish_session()
         _assert_no_position(self.client.get(self._url(self.comic)))
 
     def test_a_session_visitor_reads_their_own_position_back(self) -> None:
-        """A session-keyed bookmark is still resolved by the join."""
+        """A session-keyed read state is still resolved by the join."""
         session_key = self._establish_session()
-        Bookmark.objects.create(
+        ReadState.objects.create(
             session_id=session_key, comic=self.comic, page=_MID_PAGE
         )
         response = self.client.get(self._url(self.comic))
@@ -359,12 +359,12 @@ class OPDS2ProgressionAnonTestCase(ProgressionSeedTestCase):
             == _HTTP_NOT_FOUND
         )
 
-    def test_a_sessionless_visitor_does_not_see_another_bookmark(self) -> None:
+    def test_a_sessionless_visitor_does_not_see_another_read_state(self) -> None:
         """
         The never-match filter still has to match nothing.
 
         A relation-scoped never-match that accidentally matched rows
         would hand this visitor the logged-in user's position.
         """
-        Bookmark.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
+        ReadState.objects.create(user=self.user, comic=self.comic, page=_MID_PAGE)
         _assert_no_position(self.client.get(self._url(self.comic)))

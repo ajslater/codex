@@ -10,7 +10,6 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/dev/ref/settings/
 """
 
-import socket
 from collections.abc import Mapping
 from os import cpu_count, environ
 from pathlib import Path
@@ -20,6 +19,7 @@ from typing import Final, NamedTuple
 from comicbox.config import get_config
 from comicbox.config.settings import ComicboxSettings
 from comicbox.formats.comicbox.schema.yaml import ComicboxYamlSubSchema
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.csp import CSP
 from loguru import logger
 
@@ -62,6 +62,26 @@ def truthy_env_default_on(name):
     return environ.get(name, "").lower() not in _FALSY_EXPLICIT
 
 
+_MAX_PORT: Final = 65535
+
+
+def port_env(name: str, default: int) -> int:
+    """
+    Return a TCP port number from an environment variable.
+
+    Unset or empty gives ``default``. Anything but a whole number from 1
+    to 65535 stops startup with the variable named, instead of failing
+    later as a bind error or a broken URL.
+    """
+    raw = environ.get(name, "").strip()
+    if not raw:
+        return default
+    if not (raw.isascii() and raw.isdigit() and 0 < int(raw) <= _MAX_PORT):
+        reason = f"{name} must be a port number from 1 to {_MAX_PORT}, not {raw!r}"
+        raise ImproperlyConfigured(reason)
+    return int(raw)
+
+
 ##############
 # Base Paths #
 ##############
@@ -83,33 +103,11 @@ DEBUG = not_falsy_env("DEBUG")
 BUILD = not_falsy_env("BUILD")
 PERF = not_falsy_env("PERF")
 VITE_HMR = DEBUG and not BUILD
-VITE_HOST = environ.get("VITE_HOST")
-VITE_PORT = 5173
-
-
-def _vite_dev_server_host() -> str:
-    """
-    Pick the host django-vite renders into the script src and CSP.
-
-    Used for ``<script src=...>`` and the CSP allows for that script.
-    ``VITE_HOST`` is an explicit override. Otherwise we mangle a
-    DHCP-assigned FQDN (e.g. ``box.example.com``) down to the mDNS
-    form (``box.local``): the FQDN resolves via WAN DNS, and most
-    consumer routers don't NAT-loopback that back to the LAN, so the
-    browser can't reach the dev server. The mDNS form stays on the
-    LAN. Pre-mangled or single-label hostnames are passed through.
-    Lowercased throughout — CSP source expressions are case-sensitive
-    and ``socket.gethostname()`` can be mixed case on macOS.
-    """
-    if VITE_HOST:
-        return VITE_HOST.lower()
-    raw = socket.gethostname().lower()
-    if "." in raw and not raw.endswith(".local"):
-        return raw.split(".", 1)[0] + ".local"
-    return raw
-
-
-VITE_DEV_SERVER_HOST = _vite_dev_server_host()
+# The dev page loads its scripts from the Vite dev server at the host the
+# browser used for the page (``IndexView``). ``VITE_HOST`` names one host
+# for every browser instead. ``frontend/vite.config.js`` reads it too.
+VITE_HOST = environ.get("VITE_HOST", "").strip().lower()
+VITE_PORT = port_env("VITE_PORT", 5173)
 TZ = environ.get("TIMEZONE", environ.get("TZ"))
 # Set only by hub.Dockerfile, the deprecated docker.io mirror of the ghcr.io
 # image. Truthy means the browser tells admins to switch registries. This is
@@ -461,11 +459,10 @@ _API_DOCS_SECURE_CSP: Mapping[str, tuple[str, ...]] = MappingProxyType(
     }
 )
 
-# Vite dev server (HMR + on-the-fly module transforms). The host must
-# match django-vite's ``DEV_SERVER_HOST`` — django-vite renders every
-# script ``src`` as ``http://{host}:5173/...``, so a hardcoded host
-# here would block the script under any other hostname.
-_VITE_HMR_DEV_SERVER = f"{VITE_DEV_SERVER_HOST}:{VITE_PORT}"
+# Vite dev server (HMR + on-the-fly module transforms). The dev page
+# names it by the host each browser used for the page, so every host is
+# allowed on the Vite port unless ``VITE_HOST`` fixes one.
+_VITE_HMR_DEV_SERVER = f"{VITE_HOST or '*'}:{VITE_PORT}"
 _VITE_HMR_SECURE_CSP: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
         "script-src": (f"http://{_VITE_HMR_DEV_SERVER}",),
@@ -1094,7 +1091,8 @@ SPECTACULAR_SETTINGS = {
         "BrowseCollectionEnum": "codex.serializers.fields.collection.BrowseCollectionField.class_choices",
         "BrowserRouteCollectionEnum": "codex.serializers.fields.collection.BrowserRouteCollectionField.class_choices",
         # reading_direction
-        "BookmarkReadingDirectionEnum": "codex.models.choices.ReadingDirectionChoices.choices",
+        # The model choices, shared by Comic, SettingsReader and SettingsDefaults.
+        "ModelReadingDirectionEnum": "codex.models.choices.ReadingDirectionChoices.choices",
         "ReaderReadingDirectionEnum": "codex.serializers.fields.reader.ReadingDirectionField.class_choices",
         "VuetifyReadingDirectionEnum": "codex.serializers.fields.vuetify.VuetifyReadingDirectionChoiceField.class_choices",
     },
@@ -1114,12 +1112,10 @@ CHANNEL_LAYERS = {
 ###############
 
 if FEATURES.vite_hmr:
-    DJANGO_VITE = {
-        "default": {
-            "dev_mode": DEBUG,
-            "dev_server_host": VITE_DEV_SERVER_HOST,
-        }
-    }
+    # Dev mode only keeps django-vite from looking for a build manifest.
+    # index.html writes the dev server's script tags itself, because
+    # django-vite can name only one fixed host.
+    DJANGO_VITE = {"default": {"dev_mode": True}}
 
 ############
 # Cachalot #

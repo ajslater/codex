@@ -14,7 +14,6 @@ the optional segment, once with — so Django's URLconf doesn't need a
 
 from django.urls import path
 
-from codex.views.browser.bookmark import BookmarkView
 from codex.views.browser.browser import BrowserHeadView, BrowserView
 from codex.views.browser.choices import (
     BrowserChoicesAvailableView,
@@ -23,6 +22,7 @@ from codex.views.browser.choices import (
 from codex.views.browser.download import CollectionDownloadView
 from codex.views.browser.force_update import ForceUpdateView
 from codex.views.browser.metadata import MetadataView
+from codex.views.browser.read_state import ReadStateView
 from codex.views.browser.saved_settings import (
     SavedBrowserSettingsListView,
     SavedBrowserSettingsLoadView,
@@ -65,9 +65,9 @@ urlpatterns = [
         name="refresh",
     ),
     path(
-        "<collection:collection>/<int_list:parent_ids>/bookmark",
-        BookmarkView.as_view(),
-        name="bookmark",
+        "<collection:collection>/<int_list:parent_ids>/read-state",
+        ReadStateView.as_view(),
+        name="read_state",
     ),
     path(
         "<collection:collection>/settings",

@@ -1,7 +1,7 @@
 """
 Confirm a scanner's deletes against the filesystem before acting on them.
 
-Deleting a comic row cascades its bookmarks and read progress away, and
+Deleting a comic row cascades its read states and read progress away, and
 nothing restores them — the next scan re-imports the file as a fresh,
 unread comic. So a delete is only safe when the file is really gone.
 
@@ -66,7 +66,7 @@ def probe_paths(
             gone.append(path)
         except OSError as exc:
             # Unknown, so keep it. A row that survives a permission
-            # error costs a re-read; one deleted by it costs bookmarks.
+            # error costs a re-read; one deleted by it costs read states.
             unreadable.append((path, exc))
             extant.append(path)
         else:
@@ -111,7 +111,7 @@ def revived_paths(
     One observation cannot tell a deletion from a filesystem having a
     bad second. Two can, for the short shape: probe, wait, and re-probe
     only what came back missing. A path that reappears was never gone,
-    and deleting it would have cascaded a comic's bookmarks away for a
+    and deleting it would have cascaded a comic's read states away for a
     file sitting right there.
 
     Nothing gone means nothing to re-probe, so a healthy scan never

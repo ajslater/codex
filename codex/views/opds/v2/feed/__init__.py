@@ -10,6 +10,7 @@ from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 
+from codex.choices.browser import BROWSER_LEGACY_ORDER_BY_KEYS
 from codex.serializers.browser.settings import OPDSSettingsSerializer
 from codex.serializers.opds.v2.feed import OPDS2FeedSerializer
 from codex.settings import FALSY
@@ -21,7 +22,7 @@ from codex.views.opds.start import OPDSStartViewMixin
 from codex.views.opds.v2.feed.groups import OPDS2FeedGroupsView
 
 _ORDER_BY_SUBTITLE_MAP: MappingProxyType[str, str] = MappingProxyType(
-    {"bookmark_updated_at": "read", "created_at": "added", "date": "published"}
+    {"last_read_at": "read", "created_at": "added", "date": "published"}
 )
 
 
@@ -53,7 +54,7 @@ class OPDS2FeedView(OPDS2FeedGroupsView):
             # ``match_all`` says how filters match; it filters nothing.
             if not value or key == MATCH_ALL_KEY:
                 continue
-            if key == "bookmark":
+            if key == "read_state":
                 bf = "reading" if value == "IN_PROGRESS" else value.lower()
                 parts.append(bf)
             else:
@@ -71,7 +72,9 @@ class OPDS2FeedView(OPDS2FeedGroupsView):
         if q := qps.get("query"):
             if search_query := urllib.parse.unquote(q):
                 parts.append(search_query)
-            if (order_by := qps.get("orderBy", "")) and order_by != "sort_name":
+            order_by = qps.get("orderBy", "")
+            order_by = BROWSER_LEGACY_ORDER_BY_KEYS.get(order_by, order_by)
+            if order_by and order_by != "sort_name":
                 order_by = _ORDER_BY_SUBTITLE_MAP.get(order_by, order_by)
                 parts.append(order_by)
         if (

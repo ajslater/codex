@@ -101,7 +101,7 @@ class HandMadeRecombineTests(_HandMadeFixture):
         )
         recombine(self.original)
         entry.refresh_from_db()
-        assert entry.comic_id == c2.pk  # pyright: ignore[reportAttributeAccessIssue]
+        assert entry.comic_id == c2.pk
 
 
 class DisposableTests(ReadingListFixture):

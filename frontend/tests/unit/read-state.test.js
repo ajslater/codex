@@ -5,7 +5,7 @@
  *
  * The case that matters most is ``{finished: true, progress: 0}``: "Mark Read"
  * from the card menu and from select-many both PATCH ``{finished}`` alone, so
- * the bookmark page stays 0. Before this module the card derived its bar from
+ * the read page stays 0. Before this module the card derived its bar from
  * ``progress`` first, which rendered nothing at all and made a comic that had
  * been marked read pixel-identical to one never opened — the defect in
  * issue 856.

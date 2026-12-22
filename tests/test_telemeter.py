@@ -46,7 +46,7 @@ EXPECTED_SECTION_KEYS = {
     "platform": ("docker_hub",),
     "deployment": ("url_path_prefix_set",),
     "throttle": ("throttle_anon",),
-    "usage": ("bookmark_count",),
+    "usage": ("read_state_count", "page_bookmark_count", "page_bookmark_user_count"),
     "config": ("library_read_only_count",),
     "sessions": ("multi_sort_count",),
     "tagging": ("default_effort",),

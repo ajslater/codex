@@ -26,11 +26,11 @@ from codex.librarian.fs.spelling import stranded_name
 from codex.librarian.scribe.importer.importer import ComicImporter
 from codex.librarian.scribe.importer.tasks import ImportTask
 from codex.models import (
-    Bookmark,
     Comic,
     Folder,
     ReadingList,
     ReadingListEntry,
+    ReadState,
     Series,
     SettingsReader,
 )
@@ -112,11 +112,11 @@ class _SpellingTestBase(_DeleteTestBase):
 class TestStaleSpellingBecomesAMove(_SpellingTestBase):
     """A row at a stale spelling moves to the listed one."""
 
-    def test_an_alias_becomes_a_move_with_pk_and_bookmark_intact(self) -> None:
+    def test_an_alias_becomes_a_move_with_pk_and_read_state_intact(self) -> None:
         """End to end through ``apply``, as the poller would send it."""
         comic = self._stale_row()
         user = User.objects.create_user(username="spelling-reader")
-        Bookmark.objects.create(user=user, comic=comic, page=_PAGE_STALE)
+        ReadState.objects.create(user=user, comic=comic, page=_PAGE_STALE)
         with FakeAliasingMount(hidden={_STALE}):
             self._apply(
                 files_deleted=frozenset({str(_STALE)}),
@@ -129,9 +129,9 @@ class TestStaleSpellingBecomesAMove(_SpellingTestBase):
         assert comic.missing_since is None
         paths = (str(_STALE), str(_LISTED))
         assert Comic.objects.filter(library=self.library, path__in=paths).count() == 1
-        bookmark = Bookmark.objects.get(user=user)
-        assert bookmark.comic_id == comic.pk  # pyright: ignore[reportAttributeAccessIssue]
-        assert bookmark.page == _PAGE_STALE
+        read_state = ReadState.objects.get(user=user)
+        assert read_state.comic_id == comic.pk
+        assert read_state.page == _PAGE_STALE
 
     def test_the_move_replaces_the_create_with_a_reread(self) -> None:
         self._stale_row()
@@ -152,9 +152,9 @@ class TestDuplicatesMerge(_SpellingTestBase):
     """Rows at both spellings merge into the row at the listed one."""
 
     @staticmethod
-    def _bookmark(user: User, comic: Comic, *, age_days: int, **fields) -> None:
-        bookmark = Bookmark.objects.create(user=user, comic=comic, **fields)
-        Bookmark.objects.filter(pk=bookmark.pk).update(
+    def _read_state(user: User, comic: Comic, *, age_days: int, **fields) -> None:
+        read_state = ReadState.objects.create(user=user, comic=comic, **fields)
+        ReadState.objects.filter(pk=read_state.pk).update(
             updated_at=now() - timedelta(days=age_days)
         )
 
@@ -181,32 +181,31 @@ class TestDuplicatesMerge(_SpellingTestBase):
         assert importer.counts.comics_deleted == 1
         assert importer.task.files_deleted == frozenset()
 
-    def test_each_owner_keeps_the_newest_bookmark_and_finished(self) -> None:
+    def test_each_owner_keeps_the_newest_read_state_and_finished(self) -> None:
         stale, kept = self._twins()
         both, only_stale, newer_stale = (
             User.objects.create_user(username=f"spelling-{n}") for n in range(3)
         )
-        # Both comics bookmarked: the more recently updated one wins.
-        self._bookmark(both, stale, age_days=5, page=_PAGE_STALE)
-        self._bookmark(both, kept, age_days=1, page=_PAGE_KEPT)
-        # Only the stale comic bookmarked: it moves across, finished and all.
-        self._bookmark(only_stale, stale, age_days=1, finished=True)
+        # Both comics have a read state: the more recently updated one wins.
+        self._read_state(both, stale, age_days=5, page=_PAGE_STALE)
+        self._read_state(both, kept, age_days=1, page=_PAGE_KEPT)
+        # Only the stale comic has one: it moves across, finished and all.
+        self._read_state(only_stale, stale, age_days=1, finished=True)
         # The stale one is newer, but finished on either stays finished.
-        self._bookmark(newer_stale, stale, age_days=1, page=_PAGE_STALE)
-        self._bookmark(newer_stale, kept, age_days=5, finished=True)
+        self._read_state(newer_stale, stale, age_days=1, page=_PAGE_STALE)
+        self._read_state(newer_stale, kept, age_days=5, finished=True)
 
         self._merge()
 
         marks = {
-            mark.user_id: (mark.page, mark.finished)  # pyright: ignore[reportAttributeAccessIssue]
-            for mark in Bookmark.objects.all()
+            mark.user_id: (mark.page, mark.finished) for mark in ReadState.objects.all()
         }
         assert marks == {
             both.pk: (_PAGE_KEPT, False),
             only_stale.pk: (None, True),
             newer_stale.pk: (_PAGE_STALE, True),
         }
-        assert set(Bookmark.objects.values_list("comic_id", flat=True)) == {kept.pk}
+        assert set(ReadState.objects.values_list("comic_id", flat=True)) == {kept.pk}
 
     def test_reader_settings_lists_and_age_are_carried(self) -> None:
         stale, kept = self._twins()
@@ -245,14 +244,14 @@ class TestDuplicatesMerge(_SpellingTestBase):
         """
         Bullfrog's duplicates: the stale entry answers with nlink 0.
 
-        The older row holds the bookmark and sits at the spelling the
+        The older row holds the read state and sits at the spelling the
         disk no longer lists; the newer row was created by a scan.
         """
         stale = self._create_comic(str(_STALE), self._dir_folder())
         _STALE.rename(_LISTED)
         kept = self._create_comic(str(_LISTED), self._dir_folder())
         user = User.objects.create_user(username="bullfrog")
-        Bookmark.objects.create(user=user, comic=stale, page=_PAGE_STALE)
+        ReadState.objects.create(user=user, comic=stale, page=_PAGE_STALE)
 
         with fake_stale_stat(_STALE, _LISTED):
             self._merge()
@@ -260,9 +259,9 @@ class TestDuplicatesMerge(_SpellingTestBase):
         assert list(Comic.objects.filter(path__in=(str(_STALE), str(_LISTED)))) == [
             kept
         ]
-        bookmark = Bookmark.objects.get(user=user)
-        assert bookmark.comic_id == kept.pk  # pyright: ignore[reportAttributeAccessIssue]
-        assert bookmark.page == _PAGE_STALE
+        read_state = ReadState.objects.get(user=user)
+        assert read_state.comic_id == kept.pk
+        assert read_state.page == _PAGE_STALE
 
 
 class TestInterruptedRename(_SpellingTestBase):

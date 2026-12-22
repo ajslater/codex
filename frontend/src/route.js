@@ -62,7 +62,7 @@ export const routeReadingListPk = ({ collection, parentIds } = {}) => {
 };
 
 export const getReaderRoute = ({ ids, page, pageCount }, importMetadata) => {
-  // Get the route to a comic, opening at its bookmarked page or page 0.
+  // Get the route to a comic, opening at its read page or page 0.
   if (ids.length === 0 || (importMetadata && !pageCount)) {
     return "";
   }

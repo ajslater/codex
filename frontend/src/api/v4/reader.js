@@ -48,5 +48,11 @@ export const getDownloadPageURL = ({ pk, page, mtime }) =>
 export const getPDFInBrowserURL = ({ pk, mtime }) =>
   `${V4_BASE}comics/${pk}/download/comic-${pk}.pdf?ts=${mtime}`;
 
-export const updateBookmark = (pk, body) =>
-  HTTP.patch(`/comics/${pk}/bookmark`, body);
+// Page bookmarks: each call answers with the comic's whole list, in page order.
+export const getBookmarks = (pk) => HTTP.get(`/comics/${pk}/bookmarks`);
+
+export const putBookmark = (pk, page, name = "") =>
+  HTTP.put(`/comics/${pk}/bookmarks/${page}`, { name });
+
+export const deleteBookmark = (pk, page) =>
+  HTTP.delete(`/comics/${pk}/bookmarks/${page}`);

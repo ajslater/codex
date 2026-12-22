@@ -154,7 +154,7 @@ const _CATEGORIES = Object.freeze([
       "created_at",
       "updated_at",
       "metadata_mtime",
-      "bookmark_updated_at",
+      "last_read_at",
     ],
   },
   {

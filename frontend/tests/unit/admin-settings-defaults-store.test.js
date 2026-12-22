@@ -23,7 +23,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useCommonStore } from "@/stores/common";
 
 const PAYLOAD = Object.freeze({
-  browser: { topCollection: "folders", bookmark: "UNREAD" },
+  browser: { topCollection: "folders", readState: "UNREAD" },
   reader: { fitTo: "H" },
   factory: { browser: { topCollection: "publishers" }, reader: {} },
 });

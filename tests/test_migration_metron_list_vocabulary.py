@@ -55,9 +55,9 @@ class MetronListVocabularyMigrationTests(TransactionTestCase):
     @override
     def setUp(self) -> None:
         self.addCleanup(_migrate, _latest())
-        self.apps = _migrate(_BEFORE)
-        self.reading_list = _objects(self.apps, "ReadingList").create(name="Mixed")
-        self.rank = 0
+        self.apps = _migrate(_BEFORE)  # pyright: ignore[reportUninitializedInstanceVariable]
+        self.reading_list = _objects(self.apps, "ReadingList").create(name="Mixed")  # pyright: ignore[reportUninitializedInstanceVariable]
+        self.rank = 0  # pyright: ignore[reportUninitializedInstanceVariable]
 
     def _source(self, kind: str, curator: str, *entry_types: str) -> int:
         self.rank += 1

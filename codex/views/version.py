@@ -4,7 +4,7 @@ from typing import override
 
 from rest_framework.response import Response
 
-from codex.librarian.bookmark.tasks import CodexLatestVersionTask
+from codex.librarian.clerk.tasks import CodexLatestVersionTask
 from codex.librarian.mp_queue import LIBRARIAN_QUEUE
 from codex.models import Timestamp
 from codex.serializers.versions import VersionsSerializer

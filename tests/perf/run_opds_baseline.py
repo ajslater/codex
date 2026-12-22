@@ -65,7 +65,7 @@ def _ensure_silk_schema() -> None:
 PERF_USER = "codex-perf"
 DEFAULT_OUT = Path("tasks/opds-views-perf/baseline.json")
 # OPDS GET endpoints can legally return 200 (full payload), 204 (no
-# content — e.g. progression GET when no bookmark exists), or 302
+# content — e.g. progression GET when no read state exists), or 302
 # (catalog redirects). Treat all three as a successful exercise of the
 # view code rather than an error.
 _OK_STATUS_CODES = frozenset({HTTPStatus.OK, HTTPStatus.NO_CONTENT, HTTPStatus.FOUND})
@@ -128,7 +128,7 @@ def _build_flows(series_pk: int, comic_pk: int) -> list[dict[str, Any]]:
     Every flow on the v1 + v2 feed surface plus the static auth /
     opensearch docs. Progression PUT is omitted because it mutates
     state; if PUT volume turns out to dominate (sub-plan 06 #1), add a
-    seeded-bookmark variant in a follow-up.
+    seeded-read-state variant in a follow-up.
     """
     return [
         {
@@ -210,7 +210,7 @@ def _build_flows(series_pk: int, comic_pk: int) -> list[dict[str, Any]]:
             "name": "v2_progression_get",
             "description": (
                 "Progression GET for the busiest comic. Returns 204 when the "
-                "test user has no bookmark — still exercises the ACL filter + "
+                "test user has no read state — still exercises the ACL filter + "
                 "FilteredRelation annotation pipeline (sub-plan 06 #2)."
             ),
             "kind": "url",

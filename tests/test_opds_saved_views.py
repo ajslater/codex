@@ -75,7 +75,7 @@ _SELF_REL: Final = "self"
 # ``monochrome`` offer no "None" choice.
 _FILTER_SAMPLES: Final = MappingProxyType(
     {
-        "bookmark": "UNREAD",
+        "read_state": "UNREAD",
         "reading_list_kind": ["mine", "curated"],
         "match_all": ["series_groups", "characters"],
         "age_rating_metron": [None, 2],
@@ -114,7 +114,7 @@ def _seed_view(
     name: str,
     *,
     filters: Mapping[str, Any] | None = None,
-    show: Mapping[str, bool] = _FACTORY_SHOW,
+    show: Mapping[str, Any] = _FACTORY_SHOW,
     **fields: Any,
 ) -> SettingsBrowser:
     """
@@ -204,7 +204,7 @@ class OPDSSavedViewQueryTestCase(KeepReadingSeedTestCase):
     def test_query_round_trips_every_filter(self) -> None:
         missing = SettingsBrowserFilters.FILTER_KEYS - frozenset(_FILTER_SAMPLES)
         assert not missing, f"Add a sample value for {sorted(missing)}"
-        stored = {
+        stored: dict[str, Any] = {
             "top_collection": "series",
             "order_by": "created_at",
             "order_reverse": True,
@@ -296,7 +296,7 @@ class OPDSSavedViewStartPageTestCase(KeepReadingSeedTestCase):
         return next(link["href"] for link in group["links"] if link["rel"] == _SELF_REL)
 
     def test_a_placed_view_is_a_v1_entry_and_a_v2_group(self) -> None:
-        _seed_view(self.user, "Unread Ser", filters={"bookmark": "UNREAD"})
+        _seed_view(self.user, "Unread Ser", filters={"read_state": "UNREAD"})
         self._login()
 
         assert _v1_entry_href(self._v1(self.client), "Unread Ser")

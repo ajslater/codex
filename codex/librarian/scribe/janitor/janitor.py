@@ -3,7 +3,7 @@
 from types import MappingProxyType
 from typing import Final
 
-from codex.librarian.bookmark.tasks import CodexLatestVersionTask
+from codex.librarian.clerk.tasks import CodexLatestVersionTask
 from codex.librarian.covers.status import FindOrphanCoversStatus, RemoveCoversStatus
 from codex.librarian.covers.tasks import CoverRemoveOrphansTask
 from codex.librarian.notifier.tasks import READING_LISTS_CHANGED_TASK
@@ -11,8 +11,8 @@ from codex.librarian.scribe.importer.statii.moved import ImporterMoveFoldersStat
 from codex.librarian.scribe.janitor.koreader import JanitorKoreaderHash
 from codex.librarian.scribe.janitor.status import (
     JanitorAdoptOrphanFoldersStatus,
-    JanitorCleanupBookmarksStatus,
     JanitorCleanupCoversStatus,
+    JanitorCleanupReadStatesStatus,
     JanitorCleanupSessionsStatus,
     JanitorCleanupSettingsStatus,
     JanitorCleanupTaggingStateStatus,
@@ -33,7 +33,7 @@ from codex.librarian.scribe.janitor.tasks import (
     JanitorBackupTask,
     JanitorCleanCoversTask,
     JanitorCleanFKsTask,
-    JanitorCleanupBookmarksTask,
+    JanitorCleanupReadStatesTask,
     JanitorCleanupSessionsTask,
     JanitorCleanupSettingsTask,
     JanitorCleanupTaggingStateTask,
@@ -86,7 +86,7 @@ _JANITOR_STATII: Final = (
     ReadingListMatchStatus,
     JanitorCleanupCoversStatus,
     JanitorCleanupSessionsStatus,
-    JanitorCleanupBookmarksStatus,
+    JanitorCleanupReadStatesStatus,
     JanitorCleanupSettingsStatus,
     JanitorCleanupTaggingStateStatus,
     JanitorKoreaderHashStatus,
@@ -129,7 +129,7 @@ _NIGHTLY_TASKS: Final[tuple[LibrarianTask, ...]] = (
     JanitorRefreshReadingListsTask(),
     JanitorCleanCoversTask(),
     JanitorCleanupSessionsTask(),
-    JanitorCleanupBookmarksTask(),
+    JanitorCleanupReadStatesTask(),
     JanitorCleanupSettingsTask(),
     JanitorCleanupTaggingStateTask(),
     # Does nothing while the KOReader Sync flag is off.
@@ -151,7 +151,7 @@ _JANITOR_METHOD_MAP: Final[MappingProxyType[type, str]] = MappingProxyType(
         JanitorRefreshReadingListsTask: "refresh_reading_lists",
         JanitorCleanCoversTask: "cleanup_custom_covers",
         JanitorCleanupSessionsTask: "cleanup_sessions",
-        JanitorCleanupBookmarksTask: "cleanup_orphan_bookmarks",
+        JanitorCleanupReadStatesTask: "cleanup_orphan_read_states",
         JanitorCleanupSettingsTask: "cleanup_orphan_settings",
         JanitorCleanupTaggingStateTask: "cleanup_tagging_state",
         JanitorImportForceAllFailedTask: "force_update_all_failed_imports",

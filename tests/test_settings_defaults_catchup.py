@@ -45,7 +45,7 @@ def _browser(
     top: str = "publishers",
     show: dict | None = None,
     order_by: str = "",
-    bookmark: str = "",
+    read_state: str = "",
     route: tuple[str, tuple[int, ...], int] = ("root", (), 1),
     user: User | None = None,
     client: str = ClientChoices.API,
@@ -65,7 +65,7 @@ def _browser(
         show=show_row,
         **fields,
     )
-    SettingsBrowserFilters.objects.create(browser=row, bookmark=bookmark)
+    SettingsBrowserFilters.objects.create(browser=row, read_state=read_state)
     collection, pks, page = route
     SettingsBrowserLastRoute.objects.create(
         browser=row, collection=collection, pks=list(pks), page=page
@@ -153,13 +153,13 @@ class CatchupFieldTestCase(_CatchupCase):
             assert _reload(row).order_by == "created_at", row.top_collection
         assert _reload(chosen).order_by == "filename"
 
-    def test_bookmark(self) -> None:
+    def test_read_state(self) -> None:
         default = _browser()
-        custom = _browser(bookmark="READ")
-        data = self._put({"browser": {"bookmark": "UNREAD"}})
-        assert _reload(default).filters.bookmark == "UNREAD"  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
-        assert _reload(custom).filters.bookmark == "READ"  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
-        assert data["applied"]["bookmark"] == 1
+        custom = _browser(read_state="READ")
+        data = self._put({"browser": {"readState": "UNREAD"}})
+        assert _reload(default).filters.read_state == "UNREAD"  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+        assert _reload(custom).filters.read_state == "READ"  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+        assert data["applied"]["readState"] == 1
 
     def test_reader_globals(self) -> None:
         unseeded = SettingsReader.objects.create(
@@ -294,7 +294,7 @@ class ReachTestCase(_CatchupCase):
         _browser()
         _browser(order_by="sort_name")
         _browser(top="folders", order_by="filename")
-        _browser(order_by="created_at", bookmark="READ")
+        _browser(order_by="created_at", read_state="READ")
         SettingsReader.objects.create(session_id=_session_key(), client="api")
         SettingsReader.objects.create(
             session_id=_session_key(), client="api", fit_to="O"
@@ -304,12 +304,12 @@ class ReachTestCase(_CatchupCase):
         reach = response.json()["data"]
         data = self._put(
             {
-                "browser": {"orderBy": "size", "bookmark": "UNREAD"},
+                "browser": {"orderBy": "size", "readState": "UNREAD"},
                 "reader": {"fitTo": "H"},
             }
         )
         applied = data["applied"]
-        for key in ("orderBy", "bookmark", "fitTo"):
+        for key in ("orderBy", "readState", "fitTo"):
             assert reach[key] == applied[key], key
         assert reach["orderBy"] == 3  # noqa: PLR2004
         assert reach["fitTo"] == 1

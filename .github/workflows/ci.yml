@@ -1,254 +1,108 @@
+# Managed by devenv (copy/gha_std). Edit it there, not in a child repo.
+#
+# The standard pipeline: lint, test and build (devenv-check), then the ghcr.io
+# image (devenv-docker), then PyPI beside the deprecated Docker Hub mirror
+# (devenv-docker-hub), then the release. What differs per project lives in
+# [tool.devenv.ci] in pyproject.toml, which devenv-check reads; see the devenv
+# README. Both Docker jobs are skipped unless it has docker-release = true.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize]
     branches: [main, develop]
 
-env:
-  IMAGE: ghcr.io/${{ github.repository }}
-  HUB_IMAGE: docker.io/ajslater/codex
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
-
+# A newer push cancels a pull request's run, but a started main run always
+# finishes: cancelling it could cut between the PyPI publish and the tag. A
+# main push waits for it instead, and only the newest waiting run starts.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# codex composes devenv's CI building blocks (the devenv-* workflows and
-# actions, managed by devenv) with its own image jobs. Every job after ci
-# reads ci's outputs instead of testing the event itself, and checks
-# !cancelled() plus an explicit needs.X.result, so a skipped or cancelled
-# ancestor never lets it run.
 jobs:
-  # ---------------------------------------------------------------------------
-  # devenv-check: the gate (Release Preflight; on a main push, reuse the dist
-  # of an earlier run that passed on the same tree), one codex-ci image, the
-  # fail-fast check matrix, and the required check
-  # "CI / Lint, Test & Build Dist".
-  # ---------------------------------------------------------------------------
+  # The required check is "CI / Lint, Test & Build Dist".
   ci:
     name: CI
     uses: ./.github/workflows/devenv-check.yml
-    # test-frontend's make prerequisite builds the choices JSON. Neither
-    # django-check nor pytest needs the frontend or static files. The wheel
-    # ships codex/static, so Build Dist collects it.
-    with:
-      ci-target: codex-ci
-      matrix: >-
-        [{"name": "Lint", "make": "lint"},
-        {"name": "Test Frontend", "make": "test-frontend"},
-        {"name": "Test Python", "make": "django-check test-python", "junit": true},
-        {"name": "Build Dist", "make": "build-choices build-frontend collectstatic build-only", "dist": true}]
     permissions:
       contents: read
       actions: read
       packages: write
       checks: write
 
-  # ---------------------------------------------------------------------------
-  # Build per-arch Docker images natively
-  # ---------------------------------------------------------------------------
-  build:
-    name: Build Image (${{ matrix.arch }})
+  # Images before PyPI: a PyPI version can never be replaced.
+  docker:
+    name: Docker
     needs: ci
-    if: ${{ !cancelled() && needs.ci.result == 'success' && needs.ci.outputs.deploy == 'true' }}
-    strategy:
-      matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
+    if: >-
+      ${{ !cancelled() && needs.ci.result == 'success'
+      && needs.ci.outputs.deploy == 'true' && needs.ci.outputs.docker == 'true' }}
+    uses: ./.github/workflows/devenv-docker.yml
+    with:
+      version: ${{ needs.ci.outputs.version }}
+      final: ${{ needs.ci.outputs.final == 'true' }}
     permissions:
       contents: read
       packages: write
-    env:
-      CODEX_VERSION: ${{ needs.ci.outputs.version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Download dist artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: python-dist
-          path: dist/
-
-      - name: Set Build Context
-        run: echo "CODEX_WHEEL=$(find dist -name '*.whl' -print0 | xargs -0 basename)" >> "$GITHUB_ENV"
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/${{ matrix.arch }}
-          push: true
-          build-args: |
-            CODEX_VERSION=${{ env.CODEX_VERSION }}
-            CODEX_WHEEL=${{ env.CODEX_WHEEL }}
-          tags: ${{ env.IMAGE }}:${{ env.CODEX_VERSION }}-${{ matrix.arch }}
-          cache-from: type=gha,scope=build-${{ matrix.arch }}
-          cache-to: type=gha,scope=build-${{ matrix.arch }},mode=max
-
-  # ---------------------------------------------------------------------------
-  # Create the multi-arch manifest, then publish to PyPI: images first, since
-  # a PyPI version can never be replaced.
-  # ---------------------------------------------------------------------------
-  deploy:
-    name: Deploy
-    needs: [ci, build]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
-    runs-on: ubuntu-24.04
+  # Final versions only, beside PyPI, so a failure here holds back only the
+  # release. Without the DOCKER_PASS secret its steps skip.
+  docker-hub:
+    name: Docker Hub
+    needs: [ci, docker]
+    if: >-
+      ${{ !cancelled() && needs.docker.result == 'success'
+      && needs.ci.outputs.final == 'true' }}
+    uses: ./.github/workflows/devenv-docker-hub.yml
+    with:
+      version: ${{ needs.ci.outputs.version }}
     permissions:
       contents: read
-      packages: write
+      packages: read
+    secrets:
+      dockerhub-username: ${{ secrets.DOCKER_USER }}
+      dockerhub-password: ${{ secrets.DOCKER_PASS }}
+
+  # A skipped docker counts only when the project switched it off: a failed
+  # or cancelled image never lets PyPI publish.
+  pypi:
+    name: Publish to PyPI
+    needs: [ci, docker]
+    if: >-
+      ${{ !cancelled() && needs.ci.result == 'success' && needs.ci.outputs.deploy == 'true'
+      && (needs.docker.result == 'success'
+      || (needs.docker.result == 'skipped' && needs.ci.outputs.docker != 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
       id-token: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Download dist artifact
-        uses: actions/download-artifact@v8
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          name: python-dist
-          path: dist/
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Create and push manifest
-        env:
-          VERSION: ${{ needs.ci.outputs.version }}
-          FINAL: ${{ needs.ci.outputs.final }}
-        run: |
-          TAG_ARGS=("-t" "${IMAGE}:${VERSION}")
-
-          # Final versions (X.Y.Z) also get latest.
-          if [[ $FINAL == true ]]; then
-            TAG_ARGS+=("-t" "${IMAGE}:latest")
-          fi
-
-          docker buildx imagetools create \
-            --annotation "index:org.opencontainers.image.title=Codex" \
-            --annotation "index:org.opencontainers.image.description=Codex Comic Server" \
-            --annotation "index:org.opencontainers.image.version=${VERSION}" \
-            --annotation "index:org.opencontainers.image.authors=AJ Slater <aj@slater.net>" \
-            --annotation "index:org.opencontainers.image.url=https://codex-reader.app" \
-            --annotation "index:org.opencontainers.image.source=https://github.com/ajslater/codex" \
-            --annotation "index:org.opencontainers.image.licenses=GPL-3.0-only" \
-            "${TAG_ARGS[@]}" \
-            "${IMAGE}:${VERSION}-amd64" \
-            "${IMAGE}:${VERSION}-arm64"
+          sparse-checkout: .github/actions
 
       - name: Publish to PyPI
         uses: ./.github/actions/devenv-pypi
         with:
           token: ${{ secrets.PYPI_TOKEN }}
-          download: "false"
 
-      - name: Discord notification (Deploy Results)
-        if: "!cancelled() && false"
-        uses: sarisia/actions-status-discord@v1
-        with:
-          webhook: ${{ secrets.DISCORD_WEBHOOK }}
-          status: ${{ job.status }}
-          title: Deploy
-          description: "Deploy ${{ github.ref_name }} #${{ github.run_number }} ${{ job.status == 'success' && 'succeeded' || 'FAILED' }}"
-          color: ${{ job.status == 'success' && '0x28a745' || '0xd73a49' }}
-          url: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-
-  # ---------------------------------------------------------------------------
-  # Republish final releases to Docker Hub as a deprecated derivative of the
-  # ghcr.io image: identical layers, one ENV and two labels, so stranded
-  # docker.io users get the in-app "move to ghcr.io" warning. Alphas never
-  # reach Docker Hub: nothing prunes them there and the only tag stranded
-  # users pull is latest.
-  # ---------------------------------------------------------------------------
-  deploy-hub:
-    name: Deploy Deprecated Docker Hub Image
-    needs: [ci, deploy]
-    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.ci.outputs.final == 'true' }}
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    # DOCKER_USER / DOCKER_PASS are the Docker Hub credentials the old CI
-    # and bin/docker-tag-latest.sh already use. The secrets context is not
-    # allowed in a step if; a job env is. Forks and pull requests receive no
-    # secrets and skip cleanly, and deleting DOCKER_PASS is the switch that
-    # ends Docker Hub publishing.
-    env:
-      DOCKERHUB_ENABLED: ${{ secrets.DOCKER_PASS != '' }}
-      VERSION: ${{ needs.ci.outputs.version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Log in to Docker Hub
-        if: env.DOCKERHUB_ENABLED == 'true'
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKER_USER }}
-          password: ${{ secrets.DOCKER_PASS }}
-
-      - name: Build and push deprecated image
-        if: env.DOCKERHUB_ENABLED == 'true'
-        run: |
-          # No RUN steps: buildx rewrites the config blob per platform and
-          # copies the ghcr.io layers across unchanged, so no QEMU is needed.
-          docker buildx build \
-            --file hub.Dockerfile \
-            --platform linux/amd64,linux/arm64 \
-            --build-arg "CODEX_VERSION=${VERSION}" \
-            --provenance=false \
-            --sbom=false \
-            --annotation "index:org.opencontainers.image.title=Codex" \
-            --annotation "index:org.opencontainers.image.description=DEPRECATED: this image has moved to ghcr.io/ajslater/codex" \
-            --annotation "index:org.opencontainers.image.version=${VERSION}" \
-            --annotation "index:org.opencontainers.image.authors=AJ Slater <aj@slater.net>" \
-            --annotation "index:org.opencontainers.image.url=https://codex-reader.app" \
-            --annotation "index:org.opencontainers.image.source=https://github.com/ajslater/codex" \
-            --annotation "index:org.opencontainers.image.licenses=GPL-3.0-only" \
-            --annotation "index:org.opencontainers.image.base.name=${IMAGE}:${VERSION}" \
-            --annotation "index:org.opencontainers.image.deprecated=true" \
-            --tag "${HUB_IMAGE}:${VERSION}" \
-            --tag "${HUB_IMAGE}:latest" \
-            --push \
-            .
-
-  # ---------------------------------------------------------------------------
-  # Last step of a main release: tag, GitHub Release from NEWS.md, merge-back.
-  # deploy-hub is skipped for alphas, so skipped counts as done there.
-  # ---------------------------------------------------------------------------
+  # The same rule for both Docker jobs: skipped counts only when switched
+  # off, which for docker-hub is also any pre-release.
   release:
     name: Release
-    needs: [ci, deploy, deploy-hub]
+    needs: [ci, docker, docker-hub, pypi]
     if: >-
-      ${{ !cancelled() && needs.ci.outputs.release == 'true'
-      && needs.deploy.result == 'success'
-      && (needs.deploy-hub.result == 'success' || needs.deploy-hub.result == 'skipped') }}
+      ${{ !cancelled() && needs.ci.outputs.release == 'true' && needs.pypi.result == 'success'
+      && (needs.docker.result == 'success'
+      || (needs.docker.result == 'skipped' && needs.ci.outputs.docker != 'true'))
+      && (needs.docker-hub.result == 'success'
+      || (needs.docker-hub.result == 'skipped'
+      && (needs.ci.outputs.docker != 'true' || needs.ci.outputs.final != 'true'))) }}
     uses: ./.github/workflows/devenv-release.yml
     permissions:
       contents: write
+    secrets:
+      discord-webhook: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}

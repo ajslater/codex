@@ -31,11 +31,12 @@ import { useAuthStore } from "@/stores/auth";
 import { useBrowserStore } from "@/stores/browser";
 import { useCommonStore } from "@/stores/common";
 import { useReaderStore } from "@/stores/reader";
+import { useReaderBookmarksStore } from "@/stores/reader-bookmarks";
 import { useReadingListsStore } from "@/stores/reading-lists";
 import { reloadOnDefaultsChange } from "@/stores/socket";
 
 const DEFAULTS = Object.freeze({
-  browser: { topCollection: "folders", bookmark: "UNREAD" },
+  browser: { topCollection: "folders", readState: "UNREAD" },
   reader: { fitTo: "H" },
 });
 
@@ -314,6 +315,24 @@ describe("useAuthStore — API keys", () => {
     await store.logout();
     expect(lists.myLists).toEqual([]);
     expect(lists.myListsLoaded).toBe(false);
+  });
+
+  it.each([
+    ["on logout", () => API.logout.mockResolvedValue({})],
+    [
+      "when the logout request fails",
+      () => API.logout.mockRejectedValue(new Error("down")),
+    ],
+  ])("forgets the user's own page bookmarks %s", async (_name, mockLogout) => {
+    mockLogout();
+    API.getSession.mockResolvedValue(sessionResponse());
+    const store = useAuthStore();
+    store.user = { username: "alice" };
+    const bookmarks = useReaderBookmarksStore();
+    bookmarks.$patch({ pk: 7, bookmarks: [{ page: 2, name: "Splash" }] });
+    await store.logout();
+    expect(bookmarks.pk).toBeUndefined();
+    expect(bookmarks.bookmarks).toEqual([]);
   });
 });
 

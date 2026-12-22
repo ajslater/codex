@@ -21,13 +21,35 @@
         </v-toolbar-items>
         <v-spacer />
         <OnlineTagReviewButton class="readerReviewButton" />
+        <!--
+          Every control in this row is full size. On phones Reading Lists
+          and Tags hide here and live in the sidebar (reader-comic-actions);
+          the tags dialog stays mounted for the sidebar row and the m key.
+        -->
         <v-toolbar-items v-if="!empty">
           <ReaderArcSelect />
           <ReadingListMenu
             v-if="currentBookPk"
-            class="readerListMenu"
             collection="comics"
             :pk="currentBookPk"
+          >
+            <template #activator="{ props: listProps, on, disabled }">
+              <v-btn
+                v-bind="listProps"
+                class="readerListButton readerWideOnly"
+                :class="{ readerListButtonOn: on }"
+                :aria-label="listTitle"
+                :disabled="disabled"
+                :icon="mdiPlaylistPlus"
+                :title="listTitle"
+                variant="plain"
+                @click.stop.prevent
+              />
+            </template>
+          </ReadingListMenu>
+          <BookmarkButton
+            v-if="currentBookPk && isLoggedIn"
+            class="readerBookmarkButton"
           />
           <MetadataDialog
             ref="metadataDialog"
@@ -36,7 +58,7 @@
           />
         </v-toolbar-items>
         <v-toolbar-items>
-          <SettingsDrawerButton />
+          <SettingsDrawerButton density="default" />
         </v-toolbar-items>
         <template v-if="title" #extension>
           <!-- eslint-disable-next-line vue/no-v-text-v-html-on-component,vue/no-v-html -->
@@ -55,16 +77,19 @@
 </template>
 
 <script>
+import { mdiPlaylistPlus } from "@mdi/js";
 import { toRaw } from "vue";
-import { mapActions, mapState } from "pinia";
+import { mapActions, mapState, mapWritableState } from "pinia";
 
 import AppBanner from "@/components/banner.vue";
 import MetadataDialog from "@/components/metadata/metadata-dialog.vue";
 import OnlineTagReviewButton from "@/components/online-tag/review-button.vue";
 import ReadingListMenu from "@/components/reading-list-menu.vue";
+import BookmarkButton from "@/components/reader/bookmarks/bookmark-button.vue";
 import ReaderArcSelect from "@/components/reader/toolbars/top/reader-arc-select.vue";
 import { useReaderKeyUp } from "@/components/reader/use-reader-keyup";
 import SettingsDrawerButton from "@/components/settings/button.vue";
+import { useAuthStore } from "@/stores/auth";
 import { useCommonStore } from "@/stores/common";
 import { useReaderStore } from "@/stores/reader";
 
@@ -72,6 +97,7 @@ export default {
   name: "ReaderTitleToolbar",
   components: {
     AppBanner,
+    BookmarkButton,
     MetadataDialog,
     OnlineTagReviewButton,
     ReaderArcSelect,
@@ -80,6 +106,8 @@ export default {
   },
   data() {
     return {
+      listTitle: "Reading Lists",
+      mdiPlaylistPlus,
       routeChanged: false,
     };
   },
@@ -97,6 +125,9 @@ export default {
     };
   },
   computed: {
+    ...mapState(useAuthStore, {
+      isLoggedIn: (state) => Boolean(state.user),
+    }),
     ...mapState(useReaderStore, ["activeTitle", "closeBookRoute"]),
     ...mapState(useReaderStore, {
       showToolbars: (state) => state.showToolbars,
@@ -105,6 +136,7 @@ export default {
       subtitle: (state) => state.books?.current?.name || "",
       storePage: (state) => state.page,
     }),
+    ...mapWritableState(useReaderStore, ["tagsDialogRequested"]),
     title() {
       return this.activeTitle;
     },
@@ -144,6 +176,14 @@ export default {
     $route(to, from) {
       if (from) {
         this.routeChanged = true;
+      }
+    },
+    tagsDialogRequested(to) {
+      // The sidebar's Tags row asks; this toolbar owns the one dialog.
+      if (!to) return;
+      this.tagsDialogRequested = false;
+      if (!this.empty) {
+        this.openMetadata();
       }
     },
   },
@@ -221,13 +261,79 @@ export default {
 }
 
 /*
- * Nothing else in this toolbar can shrink, so below 360px the Review button
- * would push the settings button off-screen (a three-digit reading order
- * needs 360px with it, 302px without). The settings drawer item still offers
- * the review there.
+ * The Review pill is drawn small, as in the browser and admin bars, but in
+ * this row it is tapped across the row's full 48px height: a transparent
+ * ::before reaches above and below it. v-btn's overflow: hidden would clip
+ * that, and it is also what rounds the underlay and overlay, so they take
+ * the pill's radius themselves; the ripple and focus ring already do.
  */
-@media (max-width: 359.98px) {
+.readerReviewButton {
+  overflow: visible;
+}
+
+.readerReviewButton::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 48px;
+  transform: translateY(-50%);
+}
+
+.readerReviewButton :deep(.v-btn__underlay),
+.readerReviewButton :deep(.v-btn__overlay) {
+  border-radius: inherit;
+}
+
+/* As ReadingListMenu's own button: accented when the comic is in a list. */
+.readerListButton {
+  color: rgb(var(--v-theme-text-secondary));
+  opacity: 0.85;
+}
+
+.readerListButton:hover {
+  color: rgb(var(--v-theme-link-hover));
+  opacity: 1;
+}
+
+.readerListButtonOn {
+  color: rgb(var(--v-theme-primary));
+  opacity: 1;
+}
+
+.readerListButtonOn:hover {
+  color: rgb(var(--v-theme-link-hover));
+}
+
+/* Phones: Reading Lists and Tags are in the sidebar instead. */
+@media #{map.get(vuetify.$display-breakpoints, 'xs')} {
+  .readerWideOnly,
+  #readerToolbarTop :deep(.tagButton) {
+    display: none;
+  }
+}
+
+/*
+ * Nothing in this row shrinks: every button is a full 48px touch target,
+ * so these keep the sidebar button on screen. Measured on a phone, logged
+ * in, with a three-digit reading order: Close Book 116px, reading order
+ * 94px, bookmark 48px and sidebar 48px make 306px. The Review button adds
+ * 58px with a one-digit count, 71px with three digits and 81px with four
+ * (1,234), margin included, so the row needs 364px, 377px and 388px.
+ *
+ * Below 388px the Review button hides; the sidebar's own item still
+ * offers the review. Below 307px, under the 320px floor, the bookmark
+ * button hides too; the page slider's marks still show which pages are
+ * bookmarked.
+ */
+@media (max-width: 387.98px) {
   .readerReviewButton {
+    display: none;
+  }
+}
+
+@media (max-width: 306.98px) {
+  #readerToolbarTop :deep(.readerBookmarkButton) {
     display: none;
   }
 }

@@ -20,7 +20,7 @@ from django.utils.translation import gettext_lazy as _
 
 from codex.choices.admin import AdminFlagChoices
 from codex.choices.browser import (
-    BROWSER_BOOKMARK_FILTER_CHOICES,
+    BROWSER_READ_STATE_FILTER_CHOICES,
     BROWSER_TOP_COLLECTION_CHOICES,
     BROWSER_VIEW_MODE_CHOICES,
     SETTINGS_DEFAULTS_ORDER_BY_CHOICES,
@@ -358,9 +358,9 @@ class SettingsDefaults(BaseModel):
     )
     twenty_four_hour_time = BooleanField(default=False)
     always_show_filename = BooleanField(default=False)
-    bookmark = CharField(
+    read_state = CharField(
         max_length=16,
-        choices=tuple(BROWSER_BOOKMARK_FILTER_CHOICES.items()),
+        choices=tuple(BROWSER_READ_STATE_FILTER_CHOICES.items()),
         default="",
         blank=True,
     )

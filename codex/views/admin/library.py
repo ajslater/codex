@@ -51,7 +51,7 @@ _FAILED_COUNT = Coalesce(
     Value(0),
 )
 # Comics this library has vanished but is still holding for their
-# bookmarks. Same correlated-count shape as the two above.
+# read states. Same correlated-count shape as the two above.
 _MISSING_COUNT = Coalesce(
     Subquery(
         Comic.objects.filter(library=OuterRef("pk"), missing_since__isnull=False)

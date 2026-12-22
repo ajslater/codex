@@ -12,5 +12,6 @@ from codex.models.koreader import *
 from codex.models.library import *
 from codex.models.named import *
 from codex.models.paths import *
+from codex.models.read_state import *
 from codex.models.readinglist import *
 from codex.models.settings import *

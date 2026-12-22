@@ -57,13 +57,26 @@ CREATE TABLE IF NOT EXISTS library_groups (
     PRIMARY KEY (library_path, group_name)
 );
 
-CREATE TABLE IF NOT EXISTS bookmarks (
+-- ``ReadState``: a user's reading position in a comic. A backup written
+-- at sidecar schema 8 or earlier calls it ``bookmarks``; a restore reads both.
+CREATE TABLE IF NOT EXISTS read_states (
     username TEXT NOT NULL,
     comic_path TEXT NOT NULL,
     page INTEGER,
     finished INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT,
     PRIMARY KEY (username, comic_path)
+);
+
+-- ``Bookmark``: a page a user marked in a comic, with the name they gave it.
+-- Not ``bookmarks``: that name is the read states of a schema 8 backup.
+CREATE TABLE IF NOT EXISTS page_bookmarks (
+    username TEXT NOT NULL,
+    comic_path TEXT NOT NULL,
+    page INTEGER NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    created_at TEXT,
+    PRIMARY KEY (username, comic_path, page)
 );
 
 -- Reading lists a person made, imported or edited, keyed by the list's
@@ -188,7 +201,7 @@ CREATE TABLE IF NOT EXISTS settings_filters (
     username TEXT NOT NULL,
     client TEXT NOT NULL,
     name TEXT NOT NULL DEFAULT '',
-    bookmark TEXT NOT NULL DEFAULT '',
+    read_state TEXT NOT NULL DEFAULT '',
     reading_list_kind TEXT NOT NULL DEFAULT '[]',
     match_all TEXT NOT NULL DEFAULT '[]',
     shelves TEXT NOT NULL DEFAULT '[]',
@@ -234,6 +247,24 @@ CREATE TABLE IF NOT EXISTS settings_last_route (
     pks_json TEXT NOT NULL DEFAULT '[]',
     page INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (username, client, name)
+);
+
+-- Per-user, per-client reader settings: the global row and the overrides.
+-- ``scope`` is ``global`` or the collection of the row's target, ``comics``,
+-- ``series``, ``folders`` or ``arcs``; ``target`` names it by identity (see
+-- identifiers.py), empty for the global row. A NULL flag or an empty string
+-- is unset: it inherits. Anonymous-session rows are skipped.
+CREATE TABLE IF NOT EXISTS settings_reader (
+    username TEXT NOT NULL,
+    client TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    target TEXT NOT NULL DEFAULT '',
+    fit_to TEXT NOT NULL DEFAULT '',
+    two_pages INTEGER,
+    reading_direction TEXT NOT NULL DEFAULT '',
+    page_transition INTEGER,
+    cache_book INTEGER,
+    PRIMARY KEY (username, client, scope, target)
 );
 
 CREATE TABLE IF NOT EXISTS admin_flags (
@@ -282,7 +313,7 @@ CREATE TABLE IF NOT EXISTS settings_defaults (
     view_mode TEXT NOT NULL DEFAULT 'cover',
     twenty_four_hour_time INTEGER NOT NULL DEFAULT 0,
     always_show_filename INTEGER NOT NULL DEFAULT 0,
-    bookmark TEXT NOT NULL DEFAULT '',
+    read_state TEXT NOT NULL DEFAULT '',
     table_columns TEXT NOT NULL DEFAULT '{}',
     fit_to TEXT NOT NULL DEFAULT 'W',
     reading_direction TEXT NOT NULL DEFAULT 'ltr',

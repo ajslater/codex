@@ -32,6 +32,7 @@ from codex.models.admin import (
     SettingsDefaults,
 )
 from codex.models.api_key import UserApiKey
+from codex.models.bookmark import Bookmark
 from codex.models.collections import Imprint, Publisher, Series, Volume
 from codex.models.comic import Comic
 from codex.models.identifier import Identifier, IdentifierSource, IdentifierType
@@ -142,8 +143,8 @@ def _enum_values(*enums) -> set[str]:
 def _choice_vocabularies() -> set[str]:
     """Collect the enums and choice tuples codex defines in its own source."""
     from codex.choices.browser import (
-        BROWSER_BOOKMARK_FILTER_CHOICES,
         BROWSER_ORDER_BY_CHOICES,
+        BROWSER_READ_STATE_FILTER_CHOICES,
         BROWSER_TABLE_COVER_SIZE_CHOICES,
         BROWSER_VIEW_MODE_CHOICES,
     )
@@ -155,7 +156,7 @@ def _choice_vocabularies() -> set[str]:
     values |= set(BROWSER_ORDER_BY_CHOICES)
     values |= set(BROWSER_VIEW_MODE_CHOICES)
     values |= set(BROWSER_TABLE_COVER_SIZE_CHOICES)
-    values |= {key.lower() for key in BROWSER_BOOKMARK_FILTER_CHOICES}
+    values |= {key.lower() for key in BROWSER_READ_STATE_FILTER_CHOICES}
     return values | {
         value.lower() for choices in READER_CHOICES.values() for value in choices
     }
@@ -263,7 +264,7 @@ class TelemeterPrivacyTestCase(TestCase):
         cls._set_singleton(
             SettingsDefaults,
             top_collection="series",
-            bookmark="UNREAD",
+            read_state="UNREAD",
             table_columns={"folders": ["cover", "name"]},
         )
         AdminFlag.objects.filter(key=AdminFlagChoices.BANNER_TEXT.value).update(
@@ -561,6 +562,35 @@ class TelemeterPrivacyTestCase(TestCase):
             _SAVED_VIEW_KEYS, 0
         )
 
+    def test_page_bookmarks_report_counts_only(self) -> None:
+        """
+        Count page bookmarks and the users who keep any.
+
+        A bookmark's name is text its owner typed. The seeded user marks two
+        pages and another user one.
+        """
+        comic = Comic.objects.get()
+        seeded = User.objects.get(username=f"{SENTINEL}-user")
+        other = User.objects.create(username=f"{SENTINEL}-other-reader")
+        Bookmark.objects.create(
+            user=seeded, comic=comic, page=0, name=f"{SENTINEL}-cover"
+        )
+        Bookmark.objects.create(
+            user=seeded, comic=comic, page=3, name=f"{SENTINEL}-splash"
+        )
+        Bookmark.objects.create(
+            user=other, comic=comic, page=3, name=f"{SENTINEL}-other"
+        )
+
+        stats = CodexStats().get()
+        usage = stats["usage"]
+        keys = ("page_bookmark_count", "page_bookmark_user_count")
+        assert {key: usage[key] for key in keys} == {
+            "page_bookmark_count": 3,
+            "page_bookmark_user_count": 2,
+        }
+        assert SENTINEL not in json.dumps(stats, default=str)
+
     def test_unknown_identifier_source_collapsed(self) -> None:
         """A source name from a comic file is replaced by "other"."""
         identifiers = CodexStats().get()["identifiers"]
@@ -593,7 +623,7 @@ class TelemeterPrivacyTestCase(TestCase):
         """The site defaults ship as enum keys and one flag, never the columns."""
         flags = CodexStats().get()["admin_flags"]
         assert flags["browser_default_collection"] == "series"
-        assert flags["browser_default_bookmark_filter"] == "UNREAD"
+        assert flags["browser_default_read_state_filter"] == "UNREAD"
         assert flags["settings_defaults_customized"] is True
         payload = json.dumps(CodexStats().get(), default=str)
         assert "table_columns" not in payload
@@ -602,18 +632,18 @@ class TelemeterPrivacyTestCase(TestCase):
     def test_unknown_site_default_reports_other(self) -> None:
         """A drifted stored value collapses to "other"."""
         SettingsDefaults.objects.filter(pk=1).update(
-            top_collection=f"{SENTINEL}-top", bookmark=f"{SENTINEL}-bookmark"
+            top_collection=f"{SENTINEL}-top", read_state=f"{SENTINEL}-read-state"
         )
         flags = CodexStats().get()["admin_flags"]
         assert flags["browser_default_collection"] == "other"
-        assert flags["browser_default_bookmark_filter"] == "other"
+        assert flags["browser_default_read_state_filter"] == "other"
 
     def test_factory_site_defaults_are_not_customized(self) -> None:
         SettingsDefaults.objects.all().delete()
         SettingsDefaults().save()
         flags = CodexStats().get()["admin_flags"]
         assert flags["settings_defaults_customized"] is False
-        assert flags["browser_default_bookmark_filter"] == ""
+        assert flags["browser_default_read_state_filter"] == ""
 
     @staticmethod
     def _declared_field_names() -> frozenset[str]:

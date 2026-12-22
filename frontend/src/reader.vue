@@ -26,6 +26,7 @@ import ReaderTopToolbar from "@/components/reader/toolbars/top/reader-toolbar-to
 import Unauthorized from "@/components/unauthorized.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useReaderStore } from "@/stores/reader";
+import { useReaderBookmarksStore } from "@/stores/reader-bookmarks";
 
 export default {
   name: "MainReader",
@@ -50,6 +51,7 @@ export default {
       siteDefaults: (state) => state.defaults?.reader,
     }),
     ...mapState(useReaderStore, {
+      bookPk: (state) => state.books?.current?.pk,
       empty: (state) => state.empty,
     }),
   },
@@ -67,6 +69,10 @@ export default {
     },
     user() {
       this.loadGlobalSettings();
+      // Logging in shows the user's bookmarks; logging out leaves none.
+      if (this.bookPk) {
+        this.loadBookmarks(this.bookPk);
+      }
     },
   },
   created() {
@@ -82,21 +88,22 @@ export default {
   },
   beforeUnmount() {
     /*
-     * Force any debounced bookmark write to fire before the
+     * Force any debounced read state write to fire before the
      * reader tears down. The user may have just nav'd away
      * from the last page they read; without this flush they'd
      * lose up to a second of position depending on where the
      * debounce window landed.
      */
-    this.flushBookmarkWrite();
+    this.flushReadStateWrite();
   },
   methods: {
     ...mapActions(useReaderStore, [
-      "flushBookmarkWrite",
+      "flushReadStateWrite",
       "loadGlobalSettings",
       "reset",
       "seedGlobalDefaults",
     ]),
+    ...mapActions(useReaderBookmarksStore, { loadBookmarks: "load" }),
   },
 };
 </script>

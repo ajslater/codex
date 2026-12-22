@@ -7,13 +7,12 @@ Each ``serialize_*`` callable takes a main-DB model instance and returns
 identifiers (usernames, comic paths, collection name-chains, tag names) so
 the sidecar survives a main-DB rebuild.
 
-These functions assume the instance is fully populated (saved) and that
-related FKs are loaded. Signal handlers (the only callers) get this
-for free from ``post_save``.
+These functions assume the instance is saved and its related FKs are
+loaded: the dump (:mod:`codex.user_data.dump`), their only caller,
+selects them with each queryset.
 
-Failures are caller's problem: serializers may raise on missing FKs or
-unexpected shapes. Signal handlers wrap calls and log without
-re-raising.
+Failures are the caller's problem: serializers may raise on missing FKs
+or unexpected shapes. The dump logs the failure and skips the row.
 """
 
 import json
@@ -88,7 +87,7 @@ def serialize_group(group) -> tuple[str, tuple[str, ...], dict[str, Any]]:
 
 
 def serialize_library(library) -> tuple[str, tuple[str, ...], dict[str, Any]]:
-    """Library scalar columns; M2M ``groups`` is handled by a separate signal."""
+    """Library scalar columns; the dump writes the M2M ``groups`` separately."""
     # ``poll_every`` is a DurationField (timedelta). ``str(timedelta)``
     # produces ``"1 day, 0:00:00"`` style output that DurationField can't
     # round-trip on read. Store total seconds and reconstruct on restore.
@@ -110,31 +109,29 @@ def serialize_library(library) -> tuple[str, tuple[str, ...], dict[str, Any]]:
     )
 
 
-# ── Bookmark ─────────────────────────────────────────────────────────
+# ── ReadState ─────────────────────────────────────────────────────────
 
 
-def serialize_bookmark(
-    bookmark,
+def serialize_read_state(
+    read_state,
 ) -> tuple[str, tuple[str, ...], dict[str, Any]] | None:
     """
-    Bookmark row keyed by ``(username, comic_path)``.
+    Read state row keyed by ``(username, comic_path)``.
 
-    Anonymous (``user IS NULL``) bookmarks are ephemeral by design —
-    they get a synthetic session id from Django, not a persistent
-    user. Returning ``None`` tells the signal handler to skip the
-    sidecar write.
+    Skip anonymous-session rows (no username): they belong to a session,
+    which a restore cannot bring back.
     """
-    if bookmark.user_id is None:
+    if read_state.user_id is None:
         return None
     return (
-        "bookmarks",
+        "read_states",
         ("username", "comic_path"),
         {
-            "username": bookmark.user.username,
-            "comic_path": str(bookmark.comic.path),
-            "page": bookmark.page,
-            "finished": int(bool(bookmark.finished)),
-            "updated_at": _datetime_str(getattr(bookmark, "updated_at", None)),
+            "username": read_state.user.username,
+            "comic_path": str(read_state.comic.path),
+            "page": read_state.page,
+            "finished": int(bool(read_state.finished)),
+            "updated_at": _datetime_str(getattr(read_state, "updated_at", None)),
         },
     )
 
@@ -205,7 +202,7 @@ def serialize_settings_browser(
 
 
 # Filter columns written apart from the tag and scalar columns.
-_SPECIAL_FILTER_COLUMNS: Final = frozenset({"bookmark", "reading_lists"})
+_SPECIAL_FILTER_COLUMNS: Final = frozenset({"read_state", "reading_lists"})
 
 
 def _rewrite_filter_value(column: str, value: Any) -> Any:
@@ -292,7 +289,7 @@ def serialize_settings_filters(
         "username": browser.user.username,
         "client": browser.client,
         "name": browser.name,
-        "bookmark": filters.bookmark,
+        "read_state": filters.read_state,
     }
     data["reading_lists"] = json.dumps(
         _filter_reading_list_uuids(filters, browser.user), separators=(",", ":")
@@ -431,7 +428,7 @@ SETTINGS_DEFAULTS_TEXT = (
     "top_collection",
     "order_by",
     "view_mode",
-    "bookmark",
+    "read_state",
     "fit_to",
     "reading_direction",
 )

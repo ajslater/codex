@@ -172,7 +172,7 @@ ADMIN_JOBS: MappingProxyType[str, tuple[dict, ...]] = MappingProxyType(
                         "title": "Snapshot User Data Sidecar",
                         "desc": (
                             "Write a dated, compressed snapshot"
-                            " (user_data.<date>.sql.xz) of every user, bookmark,"
+                            " (user_data.<date>.sql.xz) of every user, reading progress,"
                             " reading list and setting to the backups dir."
                             " Runs nightly."
                         ),
@@ -399,8 +399,8 @@ ADMIN_JOBS: MappingProxyType[str, tuple[dict, ...]] = MappingProxyType(
                         "statuses": ("CFO", "CRC"),
                     },
                     {
-                        "value": "cleanup_bookmarks",
-                        "title": "Remove Orphan Bookmarks",
+                        "value": "cleanup_read_states",
+                        "title": "Remove Orphan Read States",
                         "desc": ("Owned by no session or user. Runs nightly."),
                         "statuses": ("JRB",),
                     },
@@ -469,9 +469,9 @@ ADMIN_JOBS: MappingProxyType[str, tuple[dict, ...]] = MappingProxyType(
                         "statuses": (),
                     },
                     {
-                        "value": "notify_bookmark_changed",
-                        "title": "Bookmark Changed",
-                        "desc": ("Notify only your user that a bookmark changed."),
+                        "value": "notify_read_state_changed",
+                        "title": "Read State Changed",
+                        "desc": ("Notify only your user that a read state changed."),
                         "statuses": (),
                     },
                     {

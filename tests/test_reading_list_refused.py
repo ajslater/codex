@@ -151,7 +151,7 @@ class RefusedEntryTests(BatmanFixture):
         )
         assert response.status_code == _OK, response.content
         entry = ReadingListEntry.objects.get(pk=first["pk"])
-        assert (entry.comic_id, entry.suggested_comic_id, entry.needs_review) == (  # pyright: ignore[reportAttributeAccessIssue]
+        assert (entry.comic_id, entry.suggested_comic_id, entry.needs_review) == (
             self.firsts[2011].pk,
             None,
             False,
@@ -173,7 +173,7 @@ class RefusedEntryTests(BatmanFixture):
         )
         assert rematch(reading_list) == 0
         entry.refresh_from_db()
-        assert (entry.suggested_comic_id, entry.needs_review) == (  # pyright: ignore[reportAttributeAccessIssue]
+        assert (entry.suggested_comic_id, entry.needs_review) == (
             self.firsts[2011].pk,
             True,
         )
@@ -181,7 +181,7 @@ class RefusedEntryTests(BatmanFixture):
         own = self.make_comic(volume, 1, 2011)
         assert rematch(reading_list) == 1
         entry.refresh_from_db()
-        assert (entry.comic_id, entry.suggested_comic_id) == (own.pk, None)  # pyright: ignore[reportAttributeAccessIssue]
+        assert (entry.comic_id, entry.suggested_comic_id) == (own.pk, None)
 
 
 class OverlayVolumeTests(BatmanFixture):

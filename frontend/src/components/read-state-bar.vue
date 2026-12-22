@@ -100,7 +100,7 @@ export default {
 
   /*
    * Finished: the cap carries the boolean, so the fill stays the real
-   * bookmark position. A comic marked read but never opened is a bare track
+   * read position. A comic marked read but never opened is a bare track
    * and its cap. Neutral grey keeps a second hue out of the grid.
    */
   .is-finished .readStateFill {

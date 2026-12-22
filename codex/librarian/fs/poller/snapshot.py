@@ -45,7 +45,7 @@ class Snapshot:
         self._unreadable: set[str] = set()
         # Rows already stamped as missing. They stay in ``paths`` -- a
         # file that comes back must not read as ``added`` or it would
-        # mint a new row and lose the bookmarks -- but the diff must not
+        # mint a new row and lose the read states -- but the diff must not
         # re-report them as deleted on every poll. ``DiskSnapshot``
         # never populates this.
         self._missing: set[str] = set()
@@ -310,7 +310,7 @@ class DatabaseSnapshot(Snapshot):
         (name, size, mtime). A Force Update used to zero every mtime
         here to make everything read as modified, which also made every
         signature unmatchable — so force turned a move into a delete
-        plus an add and stamped the comic's row, bookmarks and all.
+        plus an add and stamped the comic's row, read states and all.
         Force is a property of the diff, not of what the database
         knows; ``SnapshotDiff(force=True)`` carries it now.
         """

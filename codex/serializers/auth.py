@@ -117,7 +117,7 @@ class SessionBrowserDefaultsSerializer(Serializer):
     view_mode = CharField(read_only=True)
     twenty_four_hour_time = BooleanField(read_only=True)
     always_show_filename = BooleanField(read_only=True)
-    bookmark = CharField(read_only=True, allow_blank=True)
+    read_state = CharField(read_only=True, allow_blank=True)
     table_columns = DictField(child=ListField(child=CharField()), read_only=True)
 
 

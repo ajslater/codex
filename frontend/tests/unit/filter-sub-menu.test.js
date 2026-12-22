@@ -23,7 +23,7 @@ function mountSubmenu({
         filterMode: name,
         filterMenuOpen: true,
         page: { mtime: 1 },
-        settings: { filters: { bookmark: "", ...filters } },
+        settings: { filters: { readState: "", ...filters } },
         choices: { dynamic },
       },
     },

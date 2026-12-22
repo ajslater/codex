@@ -21,6 +21,7 @@ from codex.models.identifier import Identifier, IdentifierType
 from codex.models.library import Library
 from codex.models.named import Credit, Reprint
 from codex.models.paths import CustomCover, FailedImport
+from codex.models.read_state import ReadState
 from codex.models.readinglist import (
     ITEM_COLLECTIONS,
     MISSING_Q,
@@ -230,19 +231,33 @@ def _get_saved_view_stats() -> dict[str, int]:
     }
 
 
+def _get_page_bookmark_stats() -> dict[str, int]:
+    """
+    Count page bookmarks, and the users who have one.
+
+    A bookmark's name is text its user typed: rows are counted, never
+    selected, so no name is ever read here.
+    """
+    return {
+        "page_bookmark_count": Bookmark.objects.count(),
+        "page_bookmark_user_count": Bookmark.objects.values("user").distinct().count(),
+    }
+
+
 def get_usage_stats() -> dict[str, Any]:
     """
-    Report reader engagement: bookmarks, reading lists, API keys, saved views.
+    Report reader engagement: read states, reading lists, API keys, saved views.
 
-    Counts only; see :func:`_get_list_stats` for the lists and
-    :func:`_get_saved_view_stats` for the saved views. API keys are counted
+    Counts only; see :func:`_get_list_stats` for the lists,
+    :func:`_get_saved_view_stats` for the saved views and
+    :func:`_get_page_bookmark_stats` for page bookmarks. API keys are counted
     and nothing else: never a name, a prefix, a digest or a timestamp. "Used"
     is whether ``last_used_at`` is set, never its value.
     """
     device_keys = UserApiKey.objects.filter(scope=ApiKeyScope.DEVICE.value)
     universal_keys = UserApiKey.objects.filter(scope=ApiKeyScope.UNIVERSAL.value)
     return {
-        "bookmark_count": Bookmark.objects.count(),
+        "read_state_count": ReadState.objects.count(),
         **_get_list_stats(),
         "device_key_count": device_keys.count(),
         "device_key_user_count": device_keys.values("user").distinct().count(),
@@ -251,6 +266,7 @@ def get_usage_stats() -> dict[str, Any]:
             last_used_at__isnull=False
         ).count(),
         **_get_saved_view_stats(),
+        **_get_page_bookmark_stats(),
     }
 
 

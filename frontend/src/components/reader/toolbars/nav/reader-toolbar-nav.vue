@@ -15,6 +15,7 @@
         :step="step"
         :track-color="trackColor"
         :reverse="isReadInReverse"
+        :marks="bookmarkMarks"
         @update:model-value="onSliderUpdate($event)"
       />
       <ReaderNavButton :value="max" :two-pages="twoPages" />
@@ -32,6 +33,7 @@ import ReaderBookChangeNavButton from "@/components/reader/toolbars/nav/reader-b
 import ReaderNavButton from "@/components/reader/toolbars/nav/reader-nav-button.vue";
 import { useReaderKeyUp } from "@/components/reader/use-reader-keyup";
 import { useReaderStore } from "@/stores/reader";
+import { useReaderBookmarksStore } from "@/stores/reader-bookmarks";
 
 const PREV = "prev";
 const NEXT = "next";
@@ -58,6 +60,13 @@ export default {
         return `${pk}:${this.step}:${this.isReadInReverse}`;
       },
       maxPage: (state) => state.books?.current?.maxPage || 0,
+    }),
+    ...mapState(useReaderBookmarksStore, {
+      bookmarkMarks: (state) =>
+        state.labelledBookmarks.map(({ page, pageLabel }) => ({
+          value: page,
+          label: pageLabel,
+        })),
     }),
     twoPages() {
       return this.activeSettings?.twoPages ?? false;

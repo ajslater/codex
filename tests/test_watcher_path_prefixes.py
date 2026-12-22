@@ -4,7 +4,7 @@ Watcher path matching must respect directory boundaries.
 Both the deleted-directory expansion and the library attributor matched a
 bare string prefix, so any two paths where one name starts with the other
 ("Burrowman" / "Burrowman Beyond") were treated as parent and child. Expanding a
-delete that way destroys a sibling tree's comics — and their bookmarks —
+delete that way destroys a sibling tree's comics — and their read states —
 while the files are still on disk.
 """
 

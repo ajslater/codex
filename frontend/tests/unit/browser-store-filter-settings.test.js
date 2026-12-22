@@ -26,7 +26,12 @@ describe("browser store filter settings", () => {
 
   it("sends only the filters in use", () => {
     const store = storeWith({
-      filters: { bookmark: "", characters: [], genres: [5], readingLists: [3] },
+      filters: {
+        readState: "",
+        characters: [],
+        genres: [5],
+        readingLists: [3],
+      },
       q: "burrowman",
     });
 
@@ -38,7 +43,7 @@ describe("browser store filter settings", () => {
 
   it("drops the filters key when no filter is in use", () => {
     const store = storeWith({
-      filters: { bookmark: "", characters: [], genres: [], readingLists: [] },
+      filters: { readState: "", characters: [], genres: [], readingLists: [] },
       q: "",
     });
 
@@ -47,17 +52,17 @@ describe("browser store filter settings", () => {
 
   it("prunes the same way for metadata loads", () => {
     const store = storeWith({
-      filters: { bookmark: "UNREAD", characters: [], genres: [] },
+      filters: { readState: "UNREAD", characters: [], genres: [] },
       q: "",
     });
 
     expect(store.metadataSettings).toStrictEqual({
-      filters: { bookmark: "UNREAD" },
+      filters: { readState: "UNREAD" },
     });
   });
 
   it("counts selected lists as a selected, clearable filter", () => {
-    const store = storeWith({ filters: { bookmark: "", readingLists: [] } });
+    const store = storeWith({ filters: { readState: "", readingLists: [] } });
     expect(store.isDynamicFiltersSelected).toBe(false);
     expect(store.isFiltersClearable).toBe(false);
 
@@ -68,7 +73,7 @@ describe("browser store filter settings", () => {
 
   it("does not count the Any/All switch as a filter, but sends it", () => {
     const store = storeWith({
-      filters: { bookmark: "", characters: [], matchAll: ["characters"] },
+      filters: { readState: "", characters: [], matchAll: ["characters"] },
     });
     expect(store.isDynamicFiltersSelected).toBe(false);
     expect(store.isFiltersClearable).toBe(false);
@@ -78,7 +83,9 @@ describe("browser store filter settings", () => {
   });
 
   it("counts a picked reading list kind like any filter", () => {
-    const store = storeWith({ filters: { bookmark: "", readingListKind: [] } });
+    const store = storeWith({
+      filters: { readState: "", readingListKind: [] },
+    });
     expect(store.isDynamicFiltersSelected).toBe(false);
     expect(store.isFiltersClearable).toBe(false);
     expect(store.filterOnlySettings).toStrictEqual({});

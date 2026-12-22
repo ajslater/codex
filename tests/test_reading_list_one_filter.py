@@ -135,7 +135,7 @@ class OldBackupTests(_ListsFixture):
                 user=self.other, show=SettingsBrowserShow.objects.get_or_create()[0]
             )
         )
-        row = {"bookmark": "", "story_arcs": json.dumps(["Shared", "Gone"])}
+        row = {"read_state": "", "story_arcs": json.dumps(["Shared", "Gone"])}
         _restore_one_filter(row, filters.browser, RestoreReport())
         filters.refresh_from_db()
         assert filters.reading_lists == [self.shared.pk]

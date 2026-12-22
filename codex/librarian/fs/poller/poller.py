@@ -158,13 +158,13 @@ class LibraryPollerThread(NamedThread, WorkerStatusMixin):
         and stayed that way until the next true delete/add cycle. The
         ``_is_move_compatible`` guard suppresses the corruption that
         produced. A cross-remount rename no longer costs the comic its
-        bookmarks either — ``_pair_by_signature`` pairs it by name, size
+        read states either — ``_pair_by_signature`` pairs it by name, size
         and mtime — but the row keeps its old inode until this refresh
         reconciles it on the following poll.
 
         Refresh in-place: rewrite ``stat`` only, do not bump
         ``updated_at``. The file's content is unchanged from the
-        user's perspective; the bookmark/cover-cache "freshness"
+        user's perspective; the read state/cover-cache "freshness"
         invariants must hold.
 
         The payload goes through ``_stat_payload`` because the stored
@@ -219,7 +219,7 @@ class LibraryPollerThread(NamedThread, WorkerStatusMixin):
 
         A genuinely *new* file written to a stamped path lands here too,
         and clearing the stamp is the right answer for it as well: the pk
-        and its bookmarks belong to that path, and the import that
+        and its read states belong to that path, and the import that
         follows overwrites the metadata anyway.
 
         Scoped by ``library``, as its neighbour ``_refresh_stale_stats``

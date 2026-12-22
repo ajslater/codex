@@ -397,7 +397,7 @@ describe("create and delete", () => {
     API.deleteList.mockResolvedValue({});
     const store = await loaded();
     const browserStore = useBrowserStore();
-    browserStore.settings.filters = { bookmark: "", readingLists: [2, 1] };
+    browserStore.settings.filters = { readState: "", readingLists: [2, 1] };
     browserStore.setSettings = vi.fn();
     expect(await store.deleteList(1)).toBe(true);
     expect(browserStore.setSettings).toHaveBeenCalledExactlyOnceWith({

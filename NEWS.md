@@ -6,6 +6,29 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.9.0 - Page Bookmarks
+
+### ✨ Added
+
+- Logged-in users can bookmark pages in the reader, name the bookmarks and jump
+  between them.
+
+### ♻️ Changed
+
+- Larger reader toolbar and page bar buttons, and browser page bar buttons. On
+  phones, the reader's Tags and Reading Lists are in its sidebar.
+- Bookmarks are renamed read states. Old OPDS links and backups still work.
+
+### 🐛 Fixed
+
+- User data backups now include reader settings.
+- The reader's shortcut help no longer swaps the page keys, and the two page key
+  always toggles.
+- Removing a folder with its own reader settings no longer fails or changes your
+  default reader settings.
+- A page request with `read_state=false` no longer records reading progress.
+- Escape closes an open reader menu without also closing the book.
+
 ## v2.8.8
 
 ### 🐛 Fixed

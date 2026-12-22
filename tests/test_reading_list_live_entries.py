@@ -137,7 +137,7 @@ class AddTests(LiveEntriesFixture):
         assert self.order(self.mine).count(dd1.pk) == 1
         entry = ReadingListEntry.objects.get(reading_list=self.mine, comic=dd1)
         assert entry.manual
-        assert entry.live_source_id is None  # pyright: ignore[reportAttributeAccessIssue]
+        assert entry.live_source_id is None
 
     def test_an_insert_inside_a_block_goes_before_it(self) -> None:
         """Position 2 is inside Dashdemon, so the issue goes in at 1."""
@@ -178,7 +178,7 @@ class ReorderTests(LiveEntriesFixture):
         assert response.status_code == _OK, response.content
         order = self.order(imported)
         assert order[-2:] == self.pks(self.more)
-        assert order[-3] == first.comic_id  # pyright: ignore[reportAttributeAccessIssue]
+        assert order[-3] == first.comic_id
 
 
 class OneStepTests(LiveEntriesFixture):

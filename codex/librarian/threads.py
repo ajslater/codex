@@ -158,7 +158,7 @@ class AggregateMessageQueuedThread(QueuedThread, ABC):
         # adjustments. Slightly cheaper than ``time.time`` on most
         # platforms (clock_gettime(CLOCK_MONOTONIC) vs gettimeofday)
         # — the bigger win is correctness on the flush-timing path
-        # in subclasses like BookmarkThread / NotifierThread.
+        # in subclasses like ClerkThread / NotifierThread.
         self._last_send = monotonic()
         super().__init__(*args, **kwargs)
 

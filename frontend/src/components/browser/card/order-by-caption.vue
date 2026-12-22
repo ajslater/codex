@@ -16,7 +16,7 @@ import { useBrowserStore } from "@/stores/browser";
 const STAR_SORT_BY = new Set(["community_rating"]);
 const DATE_SORT_BY = new Set(["date"]);
 const TIME_SORT_BY = new Set([
-  "bookmark_updated_at",
+  "last_read_at",
   "created_at",
   "metadata_mtime",
   "updated_at",

@@ -2,7 +2,7 @@
 Visibility of scanner-stamped (pending-delete) rows.
 
 A row whose path a scan could not find carries ``missing_since`` and is
-kept for a retention window instead of being deleted, so its bookmarks
+kept for a retention window instead of being deleted, so its read states
 survive a filesystem outage. It must be hidden from every browsing
 surface for that window, staff included -- an admin acts on these rows
 through the Pending Deletes panel, which reads the unfiltered admin
@@ -15,9 +15,9 @@ and asserts what moves.
 Two deliberate asymmetries are pinned here rather than left to be
 rediscovered:
 
-* **Writes land, reads hide.** A bookmark PATCH resolves its target
+* **Writes land, reads hide.** A read state PATCH resolves its target
   through the same filtered queryset the browser uses. Left hidden, the
-  queryset is empty, ``update_bookmarks`` normalizes nothing, and the
+  queryset is empty, ``update_read_states`` normalizes nothing, and the
   view returns a bare 200 with the write silently dropped -- the reader
   would be back where it started once the stamp cleared.
 * **The reader keeps the book open.** Hiding a stamped comic from the
@@ -36,12 +36,12 @@ from django.test import Client, TestCase
 from django.utils import timezone
 
 from codex.models import (
-    Bookmark,
     Comic,
     Folder,
     Imprint,
     Library,
     Publisher,
+    ReadState,
     Series,
     Volume,
 )
@@ -195,12 +195,12 @@ class MissingVisibilityTestCase(TestCase):
         _stamp(Comic, self.comics[0].pk)
         assert Comic.objects.filter(pk=self.comics[0].pk).exists()
 
-    def test_a_bookmark_survives_the_stamp(self) -> None:
+    def test_a_read_state_survives_the_stamp(self) -> None:
         """The read progress the feature exists to protect."""
-        Bookmark.objects.create(user=self.plain, comic=self.comics[0], page=140)
+        ReadState.objects.create(user=self.plain, comic=self.comics[0], page=140)
         _stamp(Comic, self.comics[0].pk)
-        bookmark = Bookmark.objects.get(user=self.plain, comic=self.comics[0])
-        assert bookmark.page == 140  # noqa: PLR2004
+        read_state = ReadState.objects.get(user=self.plain, comic=self.comics[0])
+        assert read_state.page == 140  # noqa: PLR2004
 
     def test_a_container_narrows_in_lockstep(self) -> None:
         """
@@ -264,7 +264,7 @@ class MissingVisibilityTestCase(TestCase):
         _stamp(Comic, self.comics[0].pk)
         assert self._search("C1") == 0
 
-    def test_a_bookmark_write_still_lands_on_a_stamped_comic(self) -> None:
+    def test_a_read_state_write_still_lands_on_a_stamped_comic(self) -> None:
         """
         D7: writes land, reads hide.
 
@@ -277,14 +277,14 @@ class MissingVisibilityTestCase(TestCase):
         comic = self.comics[0]
         _stamp(Comic, comic.pk)
         response = self.client.patch(
-            f"/api/v4/browse/comics/{comic.pk}/bookmark",
+            f"/api/v4/browse/comics/{comic.pk}/read-state",
             data=json.dumps({"page": 140}),
             content_type="application/json",
         )
         assert response.status_code == _HTTP_OK, response.content
-        bookmark = Bookmark.objects.filter(user=self.plain, comic=comic).first()
-        assert bookmark is not None, "the write was silently dropped"
-        assert bookmark.page == 140  # noqa: PLR2004
+        read_state = ReadState.objects.filter(user=self.plain, comic=comic).first()
+        assert read_state is not None, "the write was silently dropped"
+        assert read_state.page == 140  # noqa: PLR2004
 
     def test_the_reader_still_opens_a_stamped_comic(self) -> None:
         """

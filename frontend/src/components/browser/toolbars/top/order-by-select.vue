@@ -16,7 +16,7 @@ import ToolbarSelect from "@/components/toolbar-select.vue";
 import { useBrowserStore } from "@/stores/browser";
 
 const REVERSE_BY_DEFAULT = new Set([
-  "bookmark_updated_at",
+  "last_read_at",
   "child_count",
   "created_at",
   "community_rating",

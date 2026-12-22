@@ -92,7 +92,7 @@ const DATETIME_COLUMNS = new Set([
   "created_at",
   "updated_at",
   "metadata_mtime",
-  "bookmark_updated_at",
+  "last_read_at",
 ]);
 /*
  * Columns whose stored value is an enum code (ltr / rtl / …) and

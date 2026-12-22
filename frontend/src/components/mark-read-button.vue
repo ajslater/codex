@@ -13,7 +13,7 @@
 </template>
 
 <script>
-import { mdiBookmarkCheckOutline, mdiBookmarkMinusOutline } from "@mdi/js";
+import { mdiBookCheckOutline, mdiBookMinusOutline } from "@mdi/js";
 import { mapActions, mapState } from "pinia";
 
 import ConfirmDialog from "@/components/confirm-dialog.vue";
@@ -51,9 +51,7 @@ export default {
       return this.item?.ids?.length > 0 && !this.item.ids.includes(0);
     },
     icon() {
-      return this.item.finished
-        ? mdiBookmarkMinusOutline
-        : mdiBookmarkCheckOutline;
+      return this.item.finished ? mdiBookMinusOutline : mdiBookCheckOutline;
     },
     confirmText() {
       if (!this.confirm) {
@@ -75,9 +73,9 @@ export default {
     },
   },
   methods: {
-    ...mapActions(useBrowserStore, ["setBookmarkFinished"]),
+    ...mapActions(useBrowserStore, ["setFinished"]),
     toggleRead: function () {
-      this.setBookmarkFinished(this.item, !this.item.finished);
+      this.setFinished(this.item, !this.item.finished);
     },
   },
 };

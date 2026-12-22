@@ -133,7 +133,7 @@ class NoPlaceholderTests(PlaceholderFixture):
 
     def test_a_filter_has_none(self) -> None:
         """A filtered list leaves its missing issues out."""
-        data = self._page(1, filters=json.dumps({"bookmark": "UNREAD"}))
+        data = self._page(1, filters=json.dumps({"read_state": "UNREAD"}))
         assert not data.get("missingEntries")
 
     def test_a_search_has_none(self) -> None:

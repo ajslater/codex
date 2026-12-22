@@ -1,0 +1,128 @@
+# Managed by devenv (copy/ci). Edit it there, not in a child repo.
+#
+# The ghcr.io release of the project's Docker image: the Dockerfile's last
+# stage, built natively for amd64 and arm64 from python-dist and pushed as
+# <version>-<arch>, then joined into one index tagged <version>, and latest
+# for a final version. The Dockerfile takes the build args VERSION and WHEEL,
+# the wheel's file name in dist/. bin/docker-release.sh annotates the index
+# with the image's own org.opencontainers.image.* labels. The standard ci.yml
+# calls it when [tool.devenv.ci] has docker-release = true:
+#
+#   docker:
+#     needs: ci
+#     if: >-
+#       ${{ !cancelled() && needs.ci.result == 'success'
+#       && needs.ci.outputs.deploy == 'true' && needs.ci.outputs.docker == 'true' }}
+#     uses: ./.github/workflows/devenv-docker.yml
+#     with:
+#       version: ${{ needs.ci.outputs.version }}
+#       final: ${{ needs.ci.outputs.final == 'true' }}
+#     permissions: { contents: read, packages: write }
+name: devenv docker
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version to release, devenv-check's version output.
+        type: string
+        required: true
+      final:
+        description: true for a final X.Y.Z version, which is also tagged latest.
+        type: boolean
+        default: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  build:
+    name: Build Image (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # A cold build without the gha cache.
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Download dist artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-dist
+          path: dist/
+
+      - name: Wheel
+        id: wheel
+        run: |
+          shopt -s nullglob
+          wheels=(dist/*.whl)
+          if ((${#wheels[@]} != 1)); then
+            echo "::error::python-dist holds ${#wheels[@]} wheels, not one"
+            exit 1
+          fi
+          echo "wheel=${wheels[0]#dist/}" >>"$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          # No target: the Dockerfile's last stage is the release image.
+          platforms: linux/${{ matrix.arch }}
+          push: true
+          build-args: |
+            VERSION=${{ inputs.version }}
+            WHEEL=${{ steps.wheel.outputs.wheel }}
+          tags: ${{ env.IMAGE }}:${{ inputs.version }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=build-${{ matrix.arch }}
+          cache-to: type=gha,scope=build-${{ matrix.arch }},mode=max
+
+  manifest:
+    name: Image Manifest
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: bin
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Create and push the manifest
+        env:
+          VERSION: ${{ inputs.version }}
+          FINAL: ${{ inputs.final }}
+        run: bin/docker-release.sh manifest

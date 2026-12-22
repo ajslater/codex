@@ -219,13 +219,13 @@ export default {
       }
       if (this.md.page !== undefined) {
         /*
-         * Show if any bookmark at all.
+         * Show if any read state at all.
          * +1 to page for math with pageCount
          */
-        const humanBookmark = NUMBER_FORMAT.format(this.md.page + 1);
+        const humanPage = NUMBER_FORMAT.format(this.md.page + 1);
         pages += this.$vuetify.display.smAndDown
-          ? `${humanBookmark} / `
-          : `Read ${humanBookmark} of `;
+          ? `${humanPage} / `
+          : `Read ${humanPage} of `;
       }
       const humanPages = NUMBER_FORMAT.format(this.md.pageCount);
       pages += `${humanPages} page`;

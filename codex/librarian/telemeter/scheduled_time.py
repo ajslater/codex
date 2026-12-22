@@ -56,7 +56,7 @@ def mark_telemeter_attempt() -> None:
     :func:`_get_scheduled_time` decides whether to schedule by comparing
     the week's slot against ``updated_at``, so ``updated_at`` has to move
     the moment the task is *queued*. The send itself records its own
-    attempt, but it runs on a throwaway thread ``BookmarkThread`` spawns
+    attempt, but it runs on a throwaway thread ``ClerkThread`` spawns
     and never joins, and it only gets to that write after roughly thirty
     count queries plus up to a five second network timeout. Waiting for
     it left the slot unspent, so every pass of the cron loop recomputed

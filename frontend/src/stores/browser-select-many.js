@@ -216,13 +216,9 @@ export const useBrowserSelectManyStore = defineStore("browserSelectMany", {
         const pks = _collectPks(items);
         const params = { collection: collection, ids: pks };
         promises.push(
-          API.updateCollectionBookmarks(
-            params,
-            browserStore.filterOnlySettings,
-            {
-              finished,
-            },
-          ),
+          API.updateReadState(params, browserStore.filterOnlySettings, {
+            finished,
+          }),
         );
       }
       await Promise.all(promises);

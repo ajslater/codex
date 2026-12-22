@@ -12,7 +12,6 @@ from django.db.models.fields import DateTimeField, PositiveSmallIntegerField
 from codex.collection import READER_REPRINT_COLLECTION, Collection
 from codex.models import (
     AgeRating,
-    Bookmark,
     BrowserCollectionModel,
     Character,
     Comic,
@@ -32,6 +31,7 @@ from codex.models import (
     Publisher,
     ReadingList,
     ReadingListSource,
+    ReadState,
     Reprint,
     ScanInfo,
     Series,
@@ -185,7 +185,7 @@ METADATA_MODELS = (
     Universe,
 )
 STATS_USAGE_MODELS = (
-    Bookmark,
+    ReadState,
     ReadingList,
     ReadingListSource,
     UserApiKey,

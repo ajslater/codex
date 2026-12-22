@@ -245,7 +245,7 @@ class FilterStatsTestCase(TestCase):
         _filters(
             _browser(user, client=_API, name=""),
             reading_lists=[reading_list.pk],
-            bookmark="UNREAD",
+            read_state="UNREAD",
         )
         _filters(
             _browser(user, client=_API, name="saved"),
@@ -256,7 +256,7 @@ class FilterStatsTestCase(TestCase):
 
         stats = get_per_user_stats()
         assert stats["browser_filter_users"] == {
-            "bookmark": 1,
+            "read_state": 1,
             "characters": 2,
             "reading_lists": 1,
         }

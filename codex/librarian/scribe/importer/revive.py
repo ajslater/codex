@@ -2,13 +2,13 @@
 Clear the pending-delete stamp from paths a scan just observed.
 
 A row whose file vanished is kept for a retention window instead of
-being deleted, so its bookmarks survive a filesystem outage. Something
+being deleted, so its read states survive a filesystem outage. Something
 has to notice when the file comes back, and the importer will never do
 it on its own: ``missing_since`` is excluded from
 ``BULK_UPDATE_COMIC_FIELDS`` and absent from ``BULK_UPDATE_FOLDER_FIELDS``
 precisely so an unrelated re-import cannot clear a live stamp. A
 returning file therefore gets its row updated in place -- pk and
-bookmarks intact -- and stays stamped, stays invisible, and is reaped a
+read states intact -- and stays stamped, stays invisible, and is reaped a
 day later with the file sitting right there on disk.
 
 The poller has its own answer (``_unstamp_revived``): it re-walks the

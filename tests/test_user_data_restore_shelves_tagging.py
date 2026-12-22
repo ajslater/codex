@@ -89,7 +89,7 @@ class OldShelfRestoreTests(_SidecarRestoreCase):
 
         want = ReadingList.objects.get(user=seed["user"], name=_SEED_SHELF_NAME)
         (entry,) = ReadingListEntry.objects.filter(reading_list=want)
-        assert (entry.comic_id, entry.manual) == (None, True)  # pyright: ignore[reportAttributeAccessIssue]
+        assert (entry.comic_id, entry.manual) == (None, True)
         assert (entry.series_name, entry.issue, entry.year) == ("Civil War", "2", 2006)
 
         later_path.touch()
@@ -114,7 +114,7 @@ class OldShelfRestoreTests(_SidecarRestoreCase):
         )
         assert rematch(want) == 1
         entry.refresh_from_db()
-        assert entry.comic_id == comic.pk  # pyright: ignore[reportAttributeAccessIssue]
+        assert entry.comic_id == comic.pk
 
 
 class TaggingDefaultsRoundTripTests(_SidecarRestoreCase):

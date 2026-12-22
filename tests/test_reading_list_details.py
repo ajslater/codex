@@ -15,11 +15,11 @@ from django.contrib.auth.models import User
 from django.test import Client
 
 from codex.models import (
-    Bookmark,
     Genre,
     ReadingList,
     ReadingListEntry,
     ReadingListSource,
+    ReadState,
 )
 from codex.models.readinglist import ReadingListMatchTier, ReadingListSourceKind
 from codex.views.readinglists.details import _readable, continue_blocked
@@ -74,8 +74,8 @@ class ListDetailsFixture(ReadingListFixture):
                 if comic
                 else ReadingListMatchTier.NONE,
             )
-        Bookmark.objects.create(user=self.user, comic=c1, page=9, finished=True)
-        Bookmark.objects.create(user=self.user, comic=c2, page=4, finished=False)
+        ReadState.objects.create(user=self.user, comic=c1, page=9, finished=True)
+        ReadState.objects.create(user=self.user, comic=c2, page=4, finished=False)
         self.client = Client()
         self.client.force_login(self.user)
 
@@ -125,7 +125,7 @@ class ListDetailsTests(ListDetailsFixture):
         assert details["next"] == {"pk": None, "name": "Secret Invasion"}
 
     def test_continue_is_the_first_unfinished_issue(self) -> None:
-        """#1 is read; the next is #2 at its bookmarked page."""
+        """#1 is read; the next is #2 at the page it was left on."""
         details = self._details()
         assert details["continue"] == {"pk": self.comics[1].pk, "page": 4}
 
@@ -155,7 +155,7 @@ class ContinueEndpointTests(ListDetailsFixture):
     def test_nothing_when_all_are_read(self) -> None:
         """A finished list has nowhere to continue."""
         for comic in self.comics:
-            Bookmark.objects.update_or_create(
+            ReadState.objects.update_or_create(
                 user=self.user, comic=comic, defaults={"finished": True}
             )
         response = self.client.get(
@@ -226,7 +226,7 @@ class ContinueBlockedTests(ListDetailsFixture):
 
     def test_every_issue_read(self) -> None:
         for comic in self.comics:
-            Bookmark.objects.update_or_create(
+            ReadState.objects.update_or_create(
                 user=self.user, comic=comic, defaults={"finished": True}
             )
         assert self._blocked() == (None, "all_read")

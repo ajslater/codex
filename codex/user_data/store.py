@@ -1,15 +1,14 @@
 """
 Sidecar SQLite store.
 
-A thread-local, lazily-opened SQLite connection to ``user_data.sqlite``
-in ``CODEX_CONFIG_DIR``. Each process opens its own connection on first
-write. SQLite WAL mode handles cross-process concurrency; per-row
-writes are sub-millisecond on local disk, so signal handlers write
-in-line rather than enqueuing onto a drain thread.
+A thread-local, lazily-opened SQLite connection to one sidecar database.
+A snapshot fills an in-memory store and writes it out as a dated,
+compressed SQL dump (:func:`codex.user_data.dump.snapshot_sidecar`); a
+restore opens the backup it reads as a file. ``schema.sql`` is applied on
+open, so an older backup gains the tables and columns it lacks, empty.
 
-The store raises on I/O errors. Callers (signal handlers) wrap calls
-in ``try/except`` and log; sidecar failures never propagate into the
-main request or librarian path. See :mod:`codex.user_data.signals`.
+The store raises on I/O errors. The dump logs a row that fails and skips
+it; see :mod:`codex.user_data.dump`.
 """
 
 from __future__ import annotations
@@ -41,11 +40,15 @@ if TYPE_CHECKING:
 # other filter columns (a development build wrote one bare kind);
 # settings_filters.match_all is a JSON list of filter names.
 # 7: settings_browser.opds_start.
+# 8: settings_reader.
+# 9: bookmarks → read_states; settings_filters.bookmark and
+# settings_defaults.bookmark → read_state.
+# 10: page_bookmarks.
 #
 # A record only: each layout a sidecar is written with stamps a row, and
 # nothing reads them. A restore decides what a backup holds from its own
 # tables and columns, so a backup of any version restores what it has.
-SCHEMA_VERSION: Final[int] = 7
+SCHEMA_VERSION: Final[int] = 10
 _SCHEMA_PATH: Final[Path] = Path(__file__).with_name("schema.sql")
 
 # Matches main DB pragmas. ``foreign_keys=OFF`` is deliberate: the

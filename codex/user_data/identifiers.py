@@ -163,7 +163,7 @@ def watched_path_pks(model, path: str) -> tuple[int, ...]:
 
     ``WatchedPath`` is unique on ``(library, path)``, not on ``path``, so
     nested or overlapping library roots hold the same file under two
-    libraries. The sidecar keys bookmarks and comic and folder items on
+    libraries. The sidecar keys read states and comic and folder items on
     the path alone -- one file on disk -- and cannot say which library a
     row came from, so taking the arbitrary first match dropped the user's
     data in whichever library they actually browse. Restore into all of

@@ -88,11 +88,11 @@ export function filterShowGatedDefaults(cols, show) {
 }
 
 /*
- * A bookmark filter at the site default reads as "not filtered": Clear
+ * A read state filter at the site default reads as "not filtered": Clear
  * All Filters has nothing to clear. ``undefined`` and ``null`` are unset.
  */
 // Filters that hold one value rather than a list.
-const SCALAR_FILTERS = Object.freeze(new Set(["bookmark"]));
+const SCALAR_FILTERS = Object.freeze(new Set(["readState"]));
 /*
  * The filters set to match all ticked values, not any. A setting kept with
  * the filters, but it filters nothing itself.
@@ -109,9 +109,9 @@ const NOT_TICKED_FILTERS = Object.freeze(
  */
 const FILTER_RELOAD_WAIT = 200;
 
-export function isDefaultBookmarkFilter(bookmark) {
-  const siteDefault = useAuthStore().defaults?.browser?.bookmark ?? "";
-  return [null, siteDefault, undefined].includes(bookmark);
+export function isDefaultReadStateFilter(readState) {
+  const siteDefault = useAuthStore().defaults?.browser?.readState ?? "";
+  return [null, siteDefault, undefined].includes(readState);
 }
 
 // The registry's column set for a collection, show-gated.
@@ -294,7 +294,7 @@ export const useBrowserStore = defineStore("browser", {
   state: () => ({
     choices: {
       static: Object.freeze({
-        bookmark: BROWSER_CHOICES.BOOKMARK_FILTER,
+        readState: BROWSER_CHOICES.READ_STATE_FILTER,
         collectionNames: TOP_COLLECTION,
         settingsCollection: BROWSER_CHOICES.SETTINGS_COLLECTION,
         readingDirection: READING_DIRECTION,
@@ -408,14 +408,14 @@ export const useBrowserStore = defineStore("browser", {
       return this._maxLenChoices(BROWSER_CHOICES.ORDER_BY);
     },
     filterByChoicesMaxLen() {
-      return this._maxLenChoices(BROWSER_CHOICES.BOOKMARK_FILTER);
+      return this._maxLenChoices(BROWSER_CHOICES.READ_STATE_FILTER);
     },
     isAuthorized() {
       return useAuthStore().isAuthorized;
     },
     isDynamicFiltersSelected(state) {
       /*
-       * "Dynamic" = anything beyond the bookmark choice. Every other
+       * "Dynamic" = anything beyond the read state choice. Every other
        * filter is a list, so a non-empty one lights the multi-filter
        * indicator.
        */
@@ -427,10 +427,10 @@ export const useBrowserStore = defineStore("browser", {
       return false;
     },
     isFiltersClearable(state) {
-      const isDefaultBookmarkValueSelected = isDefaultBookmarkFilter(
-        state.settings.filters.bookmark,
+      const isDefaultReadStateSelected = isDefaultReadStateFilter(
+        state.settings.filters.readState,
       );
-      return !isDefaultBookmarkValueSelected || this.isDynamicFiltersSelected;
+      return !isDefaultReadStateSelected || this.isDynamicFiltersSelected;
     },
     lowestShownCollection(state) {
       let lowestCollection = "root";
@@ -816,7 +816,7 @@ export const useBrowserStore = defineStore("browser", {
     seedSiteDefaults(defaults) {
       if (!defaults || this.browserSettingsLoaded) return false;
       const {
-        bookmark,
+        readState,
         orderBy,
         tableColumns: _tableColumns,
         ...seed
@@ -827,7 +827,7 @@ export const useBrowserStore = defineStore("browser", {
           ...seed,
           // Automatic sort: the settings GET fills in the collection's sort.
           orderBy: orderBy || BROWSER_DEFAULTS.orderBy,
-          filters: { ...state.settings.filters, bookmark },
+          filters: { ...state.settings.filters, readState },
         };
       });
       return true;
@@ -951,11 +951,11 @@ export const useBrowserStore = defineStore("browser", {
         await this.loadBrowserPage(undefined, true);
       }
     },
-    async setBookmarkFinished(params, finished) {
+    async setFinished(params, finished) {
       if (!this.isAuthorized) {
         return;
       }
-      await API.updateCollectionBookmarks(params, this.filterOnlySettings, {
+      await API.updateReadState(params, this.filterOnlySettings, {
         finished,
       });
       this.loadBrowserPage(getTimestamp());

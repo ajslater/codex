@@ -21,7 +21,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Final, override
+from typing import TYPE_CHECKING, Any, Final, cast, override
 
 from django.core.exceptions import FieldDoesNotExist
 from django.db.models import CharField, Count, F, Min, Q, Sum, Value
@@ -46,13 +46,15 @@ from codex.views.browser.columns import (
 from codex.views.const import MODEL_REL_MAP
 
 if TYPE_CHECKING:
+    from django.db.models import ManyToManyField, Model
+
     from codex.views.auth import ComicACL
 
 _READING_LISTS: Final = "reading_lists"
 
 # Intersection cells describe what is live. A scanner-stamped comic --
 # one whose path a scan could not find and which is being kept for its
-# bookmarks -- is excluded from both the per-cell numerator and the
+# read states -- is excluded from both the per-cell numerator and the
 # ``_isect_comic_count`` denominator. Filtering one side alone inverts
 # the failure and is easy to miss: a stamped comic left in the
 # denominator blanks a cell that every live child agrees on.
@@ -185,10 +187,10 @@ _SCALAR_FIELD_PATHS: MappingProxyType[str, str] = MappingProxyType(
         "metadata_mtime": "metadata_mtime",
         "created_at": "created_at",
         "updated_at": "updated_at",
-        # ``bookmark_updated_at`` is intentionally absent: it's not a
-        # Comic field but a per-user-filtered ``Max(bookmark__updated_at)``
+        # ``last_read_at`` is intentionally absent: it's not a
+        # Comic field but a per-user-filtered ``Max(readstate__updated_at)``
         # aggregate. The annotate pipeline attaches it directly to collection
-        # rows in table view (see ``_annotate_bookmark_updated_at``); the
+        # rows in table view (see ``_annotate_last_read_at``); the
         # cell display then falls through to ``getattr`` in ``_emit_column``.
         # FK-to-name columns (Comic FK → related model.name).
         "country": "country__name",
@@ -542,6 +544,13 @@ _SIMPLE_M2M_BATCH_FIELDS: frozenset[str] = frozenset(
 )
 
 
+def _comic_m2m(name: str) -> "tuple[ManyToManyField, type[Model]]":
+    """Return a Comic many-to-many field and its through model."""
+    field = cast("ManyToManyField", Comic._meta.get_field(name))
+    # The stubs allow a name here; the app registry has resolved it by now.
+    return field, cast("type[Model]", field.remote_field.through)
+
+
 def _build_simple_m2m_intersection_query(
     col: str, comic_to_collection: str, collection_pks: list[int], acl: "ComicACL"
 ):
@@ -559,9 +568,8 @@ def _build_simple_m2m_intersection_query(
     live-comic clause uses, so this counts exactly the comics
     ``_compute_batched_scalars`` counted for the denominator.
     """
-    field = Comic._meta.get_field(col)
-    through = field.remote_field.through  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
-    rel_name = field.m2m_reverse_field_name()  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-attribute]
+    field, through = _comic_m2m(col)
+    rel_name = field.m2m_reverse_field_name()
     return (
         through.objects.filter(
             _LIVE_COMIC_REL,
@@ -790,14 +798,10 @@ def _build_simple_m2m_intersection_sort_sql(
     correlation = _comic_correlation_sql(collection_model, acl)
     if field_name is None or correlation is None:
         return None
-    field = Comic._meta.get_field(field_name)
-    through = field.remote_field.through  # pyright: ignore[reportAttributeAccessIssue] # ty: ignore[missing-attribute]
+    field, through = _comic_m2m(field_name)
     through_table = through._meta.db_table
-    m2m_id_col = f"{field.m2m_reverse_field_name()}_id"  # pyright: ignore[reportAttributeAccessIssue] # ty: ignore[missing-attribute]
-    related_model = field.related_model
-    if related_model is None:
-        return None
-    target_table = related_model._meta.db_table
+    m2m_id_col = f"{field.m2m_reverse_field_name()}_id"
+    target_table = field.related_model._meta.db_table
     extra_join = correlation.extra_join
     where = correlation.where
     total_count = correlation.total_count
@@ -1109,8 +1113,7 @@ def _comic_correlation_sql(
     acl_sql, acl_params = acl.sql("c")
     total_acl_sql, total_acl_params = acl.sql("c2")
     if collection_model is Folder:
-        folders_field = Comic._meta.get_field("folders")
-        through = folders_field.remote_field.through  # pyright: ignore[reportAttributeAccessIssue] # ty: ignore[missing-attribute]
+        _, through = _comic_m2m("folders")
         through_table = through._meta.db_table
         collection_table = Folder._meta.db_table
         extra_join = f"INNER JOIN {through_table} cf ON cf.comic_id = c.id"

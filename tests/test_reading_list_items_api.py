@@ -309,7 +309,7 @@ class VisibilityTests(ItemsFixture):
         assert self.order(self.mine) == []
 
     def test_a_target_whose_file_is_missing_is_kept(self) -> None:
-        """A comic pending delete may still be added, as bookmarks are."""
+        """A comic pending delete may still be added, as read states are."""
         c1 = self.comics[0]
         Comic.objects.filter(pk=c1.pk).update(missing_since=timezone.now())
         body = _data(self.patch_items(self.mine, {"add": {"comics": [c1.pk]}}))

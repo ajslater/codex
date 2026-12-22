@@ -15,7 +15,7 @@ from unittest.mock import patch
 import pytest
 from django.test import TestCase
 
-from codex.librarian.bookmark.tasks import CodexLatestVersionTask
+from codex.librarian.clerk.tasks import CodexLatestVersionTask
 from codex.models.admin import Timestamp
 from codex.startup import init_admin_flags, init_timestamps
 from codex.version import is_outdated

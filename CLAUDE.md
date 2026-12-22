@@ -18,7 +18,8 @@ negotiable and not waivable for debugging.
 
 ## Commands
 
-Commands are from @\~/.claude/rules/devenv.md
+<!-- prettier-ignore -->
+@~/.claude/rules/devenv.md
 
 ### Local Commands
 
@@ -39,11 +40,11 @@ make build-choices  # Generate choices JSON from Django enums
 Django app served by Granian (ASGI). Key subsystems:
 
 - **`models/`** — ORM models: Comic, Series, Publisher, Imprint, Library,
-  Bookmark, Shelf, Identifier. SQLite with WAL mode.
+  ReadState, Bookmark, ReadingList, Identifier. SQLite with WAL mode.
 - **`views/`** — DRF ViewSets organized by feature: `browser/` (comic listings),
   `reader/` (page serving), `admin/` (CRUD), `opds/` (syndication).
-- **`urls/`** — API at `/api/v4/`. Sub-routers: `/auth/`, `/c/` (reader),
-  `/<collection>/` (browser), `/admin/`.
+- **`urls/`** — API at `/api/v4/`. Sub-routers: `/admin/`, `/auth/`, `/browse/`,
+  `/comics/`, `/reader/`, `/reading-lists/`.
 - **`serializers/`** — DRF serializers for browser, reader, and admin responses.
 - **`librarian/`** — Multiprocessing background daemon with dedicated threads:
     - `CoverThread` — Generate/cache comic covers
@@ -51,7 +52,7 @@ Django app served by Granian (ASGI). Key subsystems:
     - `LibraryPollerThread` / `LibraryWatcherThread` — Filesystem monitoring
       (polling + inotify)
     - `CronThread` — Scheduled tasks (auto-import, cleanup)
-    - `BookmarkThread` — Persist user reading positions
+    - `ClerkThread` — Persist user reading positions
     - `NotifierThread` — Broadcast status via WebSockets
 - **`websockets/`** — Django Channels consumers. Groups: `ALL` (everyone),
   `ADMIN` (staff). Broadcasts librarian task progress.
@@ -70,7 +71,7 @@ Vue 3 + Vite + Vuetify 4 SPA.
 - **`src/components/`** — Organized by view: `browser/`, `reader/`, `admin/`,
   `metadata/`, `settings/`.
 - **`src/plugins/`** — Vue Router, Vuetify, drag-scroll.
-- **Routes:** `/` (home), `/:collection/:pks/:page` (browser), `/c/:pk/:page`
+- **Routes:** `/` (home), `/:collection/:parentIds` (browser), `/read/:pk`
   (reader), `/admin` (dashboard).
 - **Build output:** Vite builds to `/codex/static_build/`, then `collectstatic`
   copies to `/codex/static/`.
@@ -79,7 +80,7 @@ Vue 3 + Vite + Vuetify 4 SPA.
 
 Multi-stage build with targets:
 
-1. **`builder-base`**: Python 3.14 + Node 26 + build tools
+1. **`builder-base`**: Python 3.15 + Node 26 + build tools
 2. **`bun-source`**: only supplies the bun binaries
 3. **`codex-ci`**: builder-base + dev deps + full source (used in CI for
    lint/test/build)
@@ -90,37 +91,45 @@ Multi-stage build with targets:
 
 ### CI (`.github/workflows/ci.yml`)
 
-`ci.yml` composes devenv's CI building blocks (the `devenv-*` workflows and
-actions, copied in by `make update-devenv`; edit them in devenv, not here) with
-codex's own jobs: `ci` -> `build` -> `deploy` -> `deploy-hub` -> `release`.
+`ci.yml` is devenv's managed copy, like the `devenv-*` workflows and actions and
+`bin/ci_config.py` and `bin/docker-release.sh` beside it: `make update-devenv`
+copies them in, so edit them in devenv, not here. Codex's settings live in
+`pyproject.toml`'s `[tool.devenv.ci]`: `target = "codex-ci"`,
+`docker-release = true` and the check matrix Lint, Test Frontend, Test Python
+and Build Dist. The jobs run `ci` -> `docker` -> `pypi` and `docker-hub` side by
+side -> `release`.
 
-- **`ci`** calls `devenv-check.yml` with `ci-target: codex-ci` and the matrix
-  Lint, Test Frontend, Test Python and Build Dist. Inside it:
-    - a gate runs the Release Preflight on main pushes and PRs into main, and on
-      a main push reuses the `python-dist` of an earlier run that passed on the
-      same git tree;
+- **`ci`** calls `devenv-check.yml`. Inside it:
+    - a gate reads `[tool.devenv.ci]`, runs the Release Preflight on main pushes
+      and PRs into main, and on a main push reuses the `python-dist` of an
+      earlier run that passed on the same git tree;
     - one image job builds `codex-ci` and pushes it by digest;
-    - a fail-fast matrix pulls that image and runs each combo's `make` targets;
+    - a fail-fast matrix pulls that image and runs each check's `make` targets;
     - **"CI / Lint, Test & Build Dist"** is the required status check on main.
 
-    `ci`'s outputs (`deploy`, `release`, `version`, `final`) are the only
-    trigger logic later jobs use.
+    `ci`'s outputs (`deploy`, `release`, `version`, `final`, `docker`) are the
+    only trigger logic later jobs use.
 
-- **`build`** makes the per-arch images, **`deploy`** the GHCR manifest and then
-  the PyPI upload (through `devenv-pypi`), **`deploy-hub`** the deprecated
-  Docker Hub image (final releases only), and **`release`** runs
+- **`docker`** (`devenv-docker.yml`) builds the `Dockerfile`'s last stage per
+  arch with the build args `VERSION` and `WHEEL` and pushes the ghcr.io
+  manifest. **`pypi`** then uploads to PyPI through `devenv-pypi`, and
+  **`docker-hub`** (`devenv-docker-hub.yml`, final releases only) mirrors the
+  image to the deprecated docker.io repository from `hub.Dockerfile`, with the
+  `DOCKER_USER` and `DOCKER_PASS` secrets. **`release`** runs
   `devenv-release.yml` to tag, publish the GitHub Release and merge main into
-  develop. Every later `if` is `!cancelled()` plus explicit
-  `needs.X.result == 'success'`.
-- `tests/test_ci_workflow.py` guards how codex wires the blocks; devenv tests
-  the blocks themselves. CI never runs actionlint, so run `make lint` on macOS
+  develop; its `announce` job posts a final release's NEWS section to the
+  Discord webhook in the `DISCORD_RELEASES_WEBHOOK` secret.
+- devenv tests the workflows. `tests/test_ci_config.py` guards codex's side: the
+  `target` stage, `compose.yaml`'s matching target, and the `VERSION` and
+  `WHEEL` build args. CI never runs actionlint, so run `make lint` on macOS
   after editing workflows.
 
 ### Makefile Structure
 
-`/Makefile` includes fragments from `/cfg/*.mk`. These are managed by the
-sibling `cfg` boilerplate system. Key fragments: `codex.mk`, `django.mk`,
-`frontend.mk`, `python.mk`, `docker.mk`, `ci.mk`.
+`/Makefile` includes fragments from `/cfg/*.mk`. devenv ships the feature
+fragments (`common.mk`, `python.mk`, `django.mk`, `frontend.mk`, `docker.mk`,
+`ci.mk`) and `make update-devenv` overwrites them, so change those in devenv.
+`codex.mk` is codex's own and holds its project-specific targets.
 
 ### Key Libraries
 
@@ -144,21 +153,20 @@ sibling `cfg` boilerplate system. Key fragments: `codex.mk`, `django.mk`,
   `bin/release-tag.sh` to tag, publish the GitHub Release from NEWS.md and merge
   main into develop. Finish a failed release with _Re-run failed jobs_ or
   `bin/release-tag.sh` locally (`--dry-run` first). The repo variable
-  `RELEASE_AUTOMATION=off` disables both. A positional VERSION is now only an
-  assertion that pyproject.toml agrees.
+  `RELEASE_AUTOMATION=off` disables both. A positional VERSION only asserts that
+  pyproject.toml agrees.
 - **Every new librarian job needs a priority.** When adding a `ScribeTask`
   (including any `JanitorTask`), register its class in `_SCRIBE_TASK_PRIORITY`
   (`codex/librarian/scribe/priority.py`) — and, for janitor jobs, in
-  `_JANITOR_METHOD_MAP` + `_NIGHTLY_TASK` (`.../janitor/janitor.py`). A task
+  `_JANITOR_METHOD_MAP` + `_NIGHTLY_TASKS` (`.../janitor/janitor.py`). A task
   missing from the priority tuple makes `get_task_priority` raise
   `ValueError: tuple.index(x): x not in tuple` when it's queued, so the job
   never runs. `tests/test_scribe_priority.py` guards the janitor subset.
 
 ## Linting & Testing
 
-Uses @\~/.claude/rules/devenv.md Also use
-@\~/.claude/rules/python-quality-pass.md and
-@\~/.claude/rules/js-vue-quality-pass.md
+For a quality pass, use the `python-quality-pass` and `js-vue-quality-pass`
+skills.
 
 - **Python:** pytest with Django test runner. Results in `test-results/pytest/`.
 - **Frontend:** vitest. Results in `test-results/`.

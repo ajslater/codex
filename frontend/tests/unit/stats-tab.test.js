@@ -89,7 +89,7 @@ const STATS = {
     browserMatchAllUsers: { seriesGroups: 1 },
   },
   usage: {
-    bookmarkCount: 1,
+    readStateCount: 1,
     personalListCount: 2,
     personalListUserCount: 1,
     personalListEntryCount: 9,
@@ -111,7 +111,7 @@ const STATS = {
     apiKeySet: true,
     bannerTextSet: false,
     browserDefaultCollection: "publishers",
-    browserDefaultBookmarkFilter: "UNREAD",
+    browserDefaultReadStateFilter: "UNREAD",
     settingsDefaultsCustomized: true,
     browserMaxObjPerPage: 100,
     ageRatingDefault: "Everyone",
@@ -176,7 +176,7 @@ describe("AdminStatsTab", () => {
   test.each([
     {
       title: "labels the site defaults keys",
-      first: "Default Bookmark Filter",
+      first: "Default Read State Filter",
       second: "Site Defaults Customized",
     },
     {
@@ -200,7 +200,7 @@ describe("AdminStatsTab", () => {
   test("renders new v2 sections with readable labels", () => {
     const text = mountTab().text();
     expect(text).toContain("Read Only");
-    expect(text).toContain("Bookmarks");
+    expect(text).toContain("Read States");
     expect(text).toContain("Single Sign On");
     expect(text).toContain("Reverse Proxy Subpath");
     expect(text).toContain("Metron Credentials");
@@ -300,6 +300,6 @@ describe("AdminStatsTab", () => {
     // /admin/stats?platform=... returns only the requested sections.
     const wrapper = mountTab({ platform: STATS.platform });
     expect(wrapper.text()).toContain("arm64");
-    expect(wrapper.text()).not.toContain("Bookmarks");
+    expect(wrapper.text()).not.toContain("Read States");
   });
 });

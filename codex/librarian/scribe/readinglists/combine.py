@@ -596,7 +596,7 @@ def rematch(reading_list: ReadingList, matcher: ListMatcher | None = None) -> in
         for entry, match in zip(missing, matches, strict=True)
         if apply_match(entry, match)
     ]
-    found = [entry for entry in changed if entry.comic_id is not None]  # pyright: ignore[reportAttributeAccessIssue]
+    found = [entry for entry in changed if entry.comic_id is not None]
     with transaction.atomic():
         ReadingListEntry.objects.bulk_update(
             changed, (*_MATCH_FIELDS, "updated_at"), batch_size=_BATCH

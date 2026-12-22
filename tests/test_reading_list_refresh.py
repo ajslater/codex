@@ -157,7 +157,7 @@ class RecombineLockTests(ReadingListFixture):
 
     One transaction around the save and the recombine took SQLite's write
     lock at the save and held it through the combine and the matcher,
-    1.9 to 2.5 seconds on a 3,000-issue list, while every bookmark write
+    1.9 to 2.5 seconds on a 3,000-issue list, while every read state write
     waited.
     """
 

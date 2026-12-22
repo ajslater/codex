@@ -469,6 +469,8 @@ class AdminOnlineTagPromptResponseView(AdminAPIView):
             case "choose" if payload:
                 with contextlib.suppress(ValueError):
                     payload = int(payload)
+            case _:
+                pass
         return payload
 
     def post(self, request, fingerprint):
