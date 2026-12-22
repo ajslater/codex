@@ -63,9 +63,9 @@ export default {
     }),
     ...mapState(useReaderBookmarksStore, {
       bookmarkMarks: (state) =>
-        state.labelledBookmarks.map(({ page, label }) => ({
+        state.labelledBookmarks.map(({ page, pageLabel }) => ({
           value: page,
-          label,
+          label: pageLabel,
         })),
     }),
     twoPages() {

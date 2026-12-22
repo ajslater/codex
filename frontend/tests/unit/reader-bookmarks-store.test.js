@@ -128,6 +128,24 @@ describe("reader bookmarks store", () => {
     });
   });
 
+  describe("labels", () => {
+    it("calls a bookmark by its name, or its page when it has none", async () => {
+      const store = await loaded([
+        { page: 2, name: "" },
+        { page: 5, name: "Splash" },
+      ]);
+      expect(store.labelledBookmarks).toStrictEqual([
+        { page: 2, name: "", label: "Page 2", pageLabel: "Page 2" },
+        {
+          page: 5,
+          name: "Splash",
+          label: "Splash",
+          pageLabel: "Page 5 · Splash",
+        },
+      ]);
+    });
+  });
+
   describe("writes", () => {
     it("adds, renames and removes, keeping each answer", async () => {
       const store = await loaded([]);

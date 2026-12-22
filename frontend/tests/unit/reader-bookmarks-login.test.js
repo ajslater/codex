@@ -29,10 +29,10 @@ const BOOKMARKS = Object.freeze([
   { page: 2, name: "" },
   { page: 5, name: "Splash" },
 ]);
-// A bookmark with no name is called what the bookmark menu calls it.
+// A mark shows no page number of its own, so its label starts with the page.
 const MARKS = Object.freeze([
   { value: 2, label: "Page 2" },
-  { value: 5, label: "Splash" },
+  { value: 5, label: "Page 5 · Splash" },
 ]);
 
 const wrappers = [];

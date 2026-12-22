@@ -32,11 +32,16 @@ export const useReaderBookmarksStore = defineStore("readerBookmarks", {
       return new Set(this.bookmarksByPage.keys());
     },
     // The bookmarks with what each is called: its page, when it has no name.
+    // ``pageLabel`` is for a place that does not show the page beside it.
     labelledBookmarks(state) {
-      return state.bookmarks.map((bookmark) => ({
-        ...bookmark,
-        label: bookmark.name || `Page ${bookmark.page}`,
-      }));
+      return state.bookmarks.map((bookmark) => {
+        const page = `Page ${bookmark.page}`;
+        return {
+          ...bookmark,
+          label: bookmark.name || page,
+          pageLabel: [page, bookmark.name].filter(Boolean).join(" · "),
+        };
+      });
     },
     /*
      * The pages on screen: the current page, and in two-page mode the one
