@@ -50,3 +50,4 @@ version.sh
 !Dockerfile
 !dist
 !docker/debian.sources
+!hub.Dockerfile
