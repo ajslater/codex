@@ -1,11 +1,11 @@
 """
-Migration 0068 makes a new ``codex_bookmark`` table for page bookmarks.
+Migration 0066 makes a new ``codex_bookmark`` table for page bookmarks.
 
-The name was the read state table's until 0067 renamed it, so this starts
-before 0067, at 0065, with read states under the old name. Forward to 0068,
-the read states are intact under ``codex_readstate`` and the new table takes
-page bookmarks; back to 0065, the page bookmarks are gone and the read
-states are the old ``codex_bookmark`` rows again.
+The name was the read state table's until the same migration renamed that, so
+this starts at 0065 with read states under the old name. Forward, the read
+states are intact under ``codex_readstate`` and the new table takes page
+bookmarks; back to 0065, the page bookmarks are gone and the read states are
+the old ``codex_bookmark`` rows again.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -17,7 +17,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
 _START: Final = [("codex", "0065_settingsbrowser_opds_start")]
-_AFTER: Final = [("codex", "0068_bookmark")]
+_AFTER: Final = [("codex", "0066_post_v2_8_8_schema")]
 _SESSION_KEY: Final = "bookmarkmigrationsessionkey"
 _READ_STATE_FIELDS: Final = ("user_id", "session_id", "comic_id", "page", "finished")
 # Each column of the new table, and whether it may be null.

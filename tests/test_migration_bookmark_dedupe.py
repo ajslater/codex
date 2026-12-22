@@ -11,7 +11,7 @@ row, and rows owned by nobody at all.
 Duplicates cannot be seeded once the constraints exist, so these drop
 them for the duration of each test and put them back.
 
-0067 renamed the model ``ReadState``; the rows and the merge are the same, so
+0066 renamed the model ``ReadState``; the rows and the merge are the same, so
 these seed ``ReadState`` rows and hand the migration a registry where its
 ``Bookmark`` is ``ReadState``.
 """

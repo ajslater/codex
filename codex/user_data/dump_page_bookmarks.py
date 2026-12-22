@@ -7,7 +7,7 @@ user's name, the comic's path and the page, so it binds again to a rebuilt
 database.
 
 The table is ``page_bookmarks``: the sidecar name ``bookmarks`` is the read
-states of a backup written before 0067, and keeps that meaning.
+states of a backup written before 0066, and keeps that meaning.
 
 The restore lives in :mod:`codex.user_data.restore_page_bookmarks`.
 """

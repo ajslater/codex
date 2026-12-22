@@ -678,7 +678,7 @@ _SORT_KEY_RENAMES: Final[dict[str, str]] = {
     "shelved": "reading_lists",
     # Story arcs and reading lists are one concept: Reading Lists.
     "story_arcs": "reading_lists",
-    # Bookmarks became read states (0067).
+    # Bookmarks became read states (0066).
     "bookmark_updated_at": "last_read_at",
 }
 

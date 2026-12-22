@@ -21,7 +21,7 @@ _FV: Final = "FV"
 
 
 class _SettingsDefaultsManager0055:
-    """0055 writes the read state filter as ``bookmark``; 0067 renamed it."""
+    """0055 writes the read state filter as ``bookmark``; 0066 renamed it."""
 
     @staticmethod
     def update_or_create(*, defaults: Mapping[str, Any], **kwargs):
