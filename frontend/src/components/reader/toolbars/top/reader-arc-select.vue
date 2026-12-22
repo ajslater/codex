@@ -1,41 +1,51 @@
 <template>
-  <ToolbarSelect
-    :model-value="arc"
-    class="arcSelect"
-    select-label="reading order"
-    hide-label
-    :items="items"
-    :disabled="!items || items.length <= 1"
-    @update:model-value="onUpdate"
-  >
+  <div class="arcSelectBox" :title="tooltip">
     <!--
-      Vuetify 4: ``#item`` slot scope is ``{ internalItem, props }``;
-      the custom ``prependIcon`` / ``subtitle`` / ``appendIcon`` fields
-      attached to each entry by the ``items`` computed below come off
-      ``internalItem.raw``. Pre-V4 the slot exposed the raw object
-      directly so ``item.prependIcon`` worked; after the upgrade those
-      reads silently resolved to ``undefined``.
+      The tooltip is on a box around the select: Vuetify gives a select's
+      title to its inner input, which the pointer passes through, as it does
+      the whole select when disabled.
     -->
-    <template #item="{ internalItem, props }">
-      <v-list-item
-        v-bind="props"
-        density="compact"
-        variant="plain"
-        :prepend-icon="internalItem.raw.prependIcon"
-        :subtitle="internalItem.raw.subtitle"
-        :append-icon="internalItem.raw.appendIcon"
-      />
-    </template>
-    <template #selection="{ props }">
-      <v-icon
-        :icon="prependIcon(arc.collection)"
-        size="large"
-        v-bind="props"
-        class="arcSelectIcon"
-      />
-      <span id="arcPos"> {{ arc.index }} / {{ arc.count }} </span>
-    </template>
-  </ToolbarSelect>
+    <ToolbarSelect
+      :model-value="arc"
+      class="arcSelect"
+      :select-label="label"
+      hide-label
+      :items="items"
+      :disabled="!items || items.length <= 1"
+      @update:model-value="onUpdate"
+    >
+      <template #prepend-item>
+        <v-list-subheader class="arcMenuHeader">{{ label }}</v-list-subheader>
+      </template>
+      <!--
+        Vuetify 4: ``#item`` slot scope is ``{ internalItem, props }``;
+        the custom ``prependIcon`` / ``subtitle`` / ``appendIcon`` fields
+        attached to each entry by the ``items`` computed below come off
+        ``internalItem.raw``. Pre-V4 the slot exposed the raw object
+        directly so ``item.prependIcon`` worked; after the upgrade those
+        reads silently resolved to ``undefined``.
+      -->
+      <template #item="{ internalItem, props }">
+        <v-list-item
+          v-bind="props"
+          density="compact"
+          variant="plain"
+          :prepend-icon="internalItem.raw.prependIcon"
+          :subtitle="internalItem.raw.subtitle"
+          :append-icon="internalItem.raw.appendIcon"
+        />
+      </template>
+      <template #selection="{ props }">
+        <v-icon
+          :icon="prependIcon(arc.collection)"
+          size="large"
+          v-bind="props"
+          class="arcSelectIcon"
+        />
+        <span id="arcPos"> {{ arc.index }} / {{ arc.count }} </span>
+      </template>
+    </ToolbarSelect>
+  </div>
 </template>
 <script>
 import {
@@ -78,6 +88,11 @@ export default {
   components: {
     ToolbarSelect,
   },
+  data() {
+    return {
+      label: "Reading Order",
+    };
+  },
   computed: {
     ...mapState(useReaderStore, {
       arc: (state) => state.arc,
@@ -116,6 +131,16 @@ export default {
       }
       return items;
     },
+    tooltip() {
+      // Named in the words of the checked row.
+      const item = this.items.find(({ appendIcon }) => appendIcon);
+      if (!item) {
+        return this.label;
+      }
+      const { title, subtitle } = item;
+      const name = title ? `${title} (${subtitle})` : subtitle;
+      return `${this.label}: ${name}`;
+    },
     arcInfo() {
       if (!this.arcs || !this.arc) {
         return {};
@@ -150,8 +175,20 @@ export default {
 /* Layered: these rules beat Vuetify's component CSS by position,
  * and lose to a `color`/utility prop, which is the intended order. */
 @layer codex-components {
+  .arcSelectBox {
+    display: flex;
+  }
+
   .arcSelect {
     min-width: 79px;
+  }
+
+  /* As the bookmark menu's header, whose list is compact. */
+  .arcMenuHeader {
+    min-height: 32px;
+    font-variant: small-caps;
+    font-weight: bold;
+    color: rgb(var(--v-theme-text-disabled));
   }
 
   #arcPos {

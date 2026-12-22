@@ -3,7 +3,6 @@
     v-bind="$attrs"
     :label="hideLabel ? undefined : selectLabel"
     :aria-label="selectLabel"
-    :title="hideLabel ? selectLabel : undefined"
     class="toolbarSelect"
     density="compact"
     full-width
@@ -35,8 +34,9 @@ export default {
       type: String,
       default: "",
     },
-    // No caption floating above the field: the name is its tooltip and
-    // accessible label only.
+    // No caption floating above the field: the name is its accessible label
+    // only. A tooltip goes on an element around this one, since Vuetify puts
+    // a select's title where the pointer never reaches it.
     hideLabel: {
       type: Boolean,
       default: false,
