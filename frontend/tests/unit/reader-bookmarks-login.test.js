@@ -29,7 +29,11 @@ const BOOKMARKS = Object.freeze([
   { page: 2, name: "" },
   { page: 5, name: "Splash" },
 ]);
-const PAGES = Object.freeze([2, 5]);
+// A bookmark with no name is called what the bookmark menu calls it.
+const MARKS = Object.freeze([
+  { value: 2, label: "Page 2" },
+  { value: 5, label: "Splash" },
+]);
 
 const wrappers = [];
 
@@ -109,7 +113,7 @@ describe("the top toolbar", () => {
 
 describe("the page slider", () => {
   test.each([
-    ["a logged-in user", USER, PAGES],
+    ["a logged-in user", USER, MARKS],
     ["a visitor", undefined, []],
   ])("the marks of %s", async (_name, user, marks) => {
     const wrapper = mountReaderPart(ReaderToolbarNav, {

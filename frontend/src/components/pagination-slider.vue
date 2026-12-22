@@ -28,8 +28,16 @@
       v-for="mark of markPositions"
       :key="mark.value"
       class="sliderMark"
+      :class="{ sliderMarkLabelled: mark.label }"
       :style="{ insetInlineStart: mark.position }"
-    />
+    >
+      <v-tooltip
+        v-if="mark.label"
+        activator="parent"
+        location="top"
+        :text="mark.label"
+      />
+    </span>
   </Teleport>
 </template>
 
@@ -42,8 +50,10 @@ export default {
     max: { type: Number, default: 100 },
     reverse: { type: Boolean, default: false },
     /*
-     * Values to mark on the track, seen without hovering: a value between
-     * two ticks still gets its own mark. Left out, the slider draws none.
+     * ``[{value, label}]`` to mark on the track, seen without hovering: a
+     * value between two ticks still gets its own mark. A label is optional,
+     * and shows while the mouse is over its mark. Left out, the slider draws
+     * no marks.
      */
     marks: { type: Array, default: undefined },
   },
@@ -57,11 +67,11 @@ export default {
         return [];
       }
       return this.marks
-        .filter((value) => value >= this.min && value <= this.max)
-        .map((value) => {
+        .filter(({ value }) => value >= this.min && value <= this.max)
+        .map(({ value, label }) => {
           const percent = ((value - this.min) / span) * 100;
           const position = this.reverse ? 100 - percent : percent;
-          return { value, position: `${position}%` };
+          return { value, label, position: `${position}%` };
         });
     },
   },
@@ -125,6 +135,21 @@ export default {
     background-color: rgb(var(--v-theme-primary));
     transform: translate(-50%, -50%);
     pointer-events: none;
+  }
+
+  // A mouse finds a labelled mark in an area wider than the mark, but no wider
+  // than it needs: the ticks beneath show their number on hover too. A press
+  // here bubbles to the slider, so it still moves the thumb.
+  @media (hover: hover) {
+    .sliderMarkLabelled {
+      pointer-events: auto;
+    }
+
+    .sliderMarkLabelled::before {
+      content: "";
+      position: absolute;
+      inset: -4px;
+    }
   }
 
   [dir="rtl"] .sliderMark {

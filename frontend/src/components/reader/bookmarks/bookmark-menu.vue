@@ -68,17 +68,17 @@ export default {
   },
   computed: {
     ...mapState(useReaderBookmarksStore, [
-      "bookmarks",
+      "labelledBookmarks",
       "markedPages",
       "visiblePages",
     ]),
     // The editor's shape: the page is the key, and stands before the name.
     items() {
-      return this.bookmarks.map(({ page, name }) => ({
+      return this.labelledBookmarks.map(({ page, name, label }) => ({
         pk: page,
         name,
         lead: page,
-        label: name || `Page ${page}`,
+        label,
       }));
     },
   },

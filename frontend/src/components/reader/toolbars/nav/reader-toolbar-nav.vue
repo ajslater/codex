@@ -15,7 +15,7 @@
         :step="step"
         :track-color="trackColor"
         :reverse="isReadInReverse"
-        :marks="bookmarkPages"
+        :marks="bookmarkMarks"
         @update:model-value="onSliderUpdate($event)"
       />
       <ReaderNavButton :value="max" :two-pages="twoPages" />
@@ -62,7 +62,11 @@ export default {
       maxPage: (state) => state.books?.current?.maxPage || 0,
     }),
     ...mapState(useReaderBookmarksStore, {
-      bookmarkPages: (state) => state.bookmarks.map(({ page }) => page),
+      bookmarkMarks: (state) =>
+        state.labelledBookmarks.map(({ page, label }) => ({
+          value: page,
+          label,
+        })),
     }),
     twoPages() {
       return this.activeSettings?.twoPages ?? false;

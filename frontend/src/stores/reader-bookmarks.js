@@ -31,6 +31,13 @@ export const useReaderBookmarksStore = defineStore("readerBookmarks", {
     markedPages() {
       return new Set(this.bookmarksByPage.keys());
     },
+    // The bookmarks with what each is called: its page, when it has no name.
+    labelledBookmarks(state) {
+      return state.bookmarks.map((bookmark) => ({
+        ...bookmark,
+        label: bookmark.name || `Page ${bookmark.page}`,
+      }));
+    },
     /*
      * The pages on screen: the current page, and in two-page mode the one
      * beside it, by the rule ``horizontal-pages.vue`` draws them with.
