@@ -1,5 +1,9 @@
 <template>
-  <ScaleForScroll>
+  <ScaleForScroll
+    :vertical-page="storePage"
+    @zoom-start="onZoomStart"
+    @zoom-end="onZoomEnd"
+  >
     <v-virtual-scroll
       id="verticalScroll"
       :key="isReadInReverse"
@@ -11,12 +15,14 @@
     >
       <template #default="{ item }">
         <BookPage :book="book" :page="item" class="verticalPage" />
-        <div
-          v-intersect.quiet="intersectOptions"
-          class="pageTracker"
-          :class="{ pageTrackerToolbars: showToolbars }"
-          :data-page="item"
-        />
+        <div class="pageTrackerRail">
+          <div
+            v-intersect.quiet="intersectOptions"
+            class="pageTracker"
+            :class="{ pageTrackerToolbars: showToolbars }"
+            :data-page="item"
+          />
+        </div>
       </template>
     </v-virtual-scroll>
   </ScaleForScroll>
@@ -135,6 +141,14 @@ export default {
     onScroll() {
       this._throttledScrollImpl();
     },
+    onZoomStart() {
+      // The pages move under the trackers, which is not reading on.
+      this.intersectorOn = false;
+      this.programmaticScroll = true;
+    },
+    onZoomEnd() {
+      this.programmaticScroll = false;
+    },
     _scrollImpl() {
       if (this.programmaticScroll) {
         return;
@@ -198,18 +212,30 @@ export default {
     display: block;
   }
 
+  // As wide as its page. Once the pages are zoomed on screen, also at least
+  // the window's width times the zoom, see scale-for-scroll.vue.
   :deep(.v-virtual-scroll__item) {
     position: relative;
+    width: max-content;
+    min-width: calc(100% * var(--codex-reader-stage, 1));
   }
 
   $pageTrackerBaseHeight: calc(100vh - env(safe-area-inset-bottom));
 
-  .pageTracker {
+  .pageTrackerRail {
     position: absolute;
     top: 0;
-    //left: 2.5%;
+    left: 0;
     z-index: 15;
     width: 100%;
+  }
+
+  // Stays in the window when a wide page is scrolled sideways, or no page
+  // would show enough of its tracker to become the current one.
+  .pageTracker {
+    position: sticky;
+    left: 0;
+    width: 100vw;
     // viewport height - toolbars - mobile buffer.
     height: calc($pageTrackerBaseHeight * 0.95);
   }

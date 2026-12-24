@@ -1,18 +1,20 @@
 <template>
   <ScaleForScroll class="noWrap">
-    <BookPage
-      v-if="showPageOne"
-      ref="pageOne"
-      :book="book"
-      :page="pageOne"
-      class="horizontalPage"
-    />
-    <BookPage
-      v-if="showPageTwo"
-      :book="book"
-      :page="pageTwo"
-      class="horizontalPage"
-    />
+    <div class="zoomStage">
+      <BookPage
+        v-if="showPageOne"
+        ref="pageOne"
+        :book="book"
+        :page="pageOne"
+        class="horizontalPage"
+      />
+      <BookPage
+        v-if="showPageTwo"
+        :book="book"
+        :page="pageTwo"
+        class="horizontalPage"
+      />
+    </div>
   </ScaleForScroll>
 </template>
 
@@ -71,5 +73,13 @@ export default {
 
 .horizontalPage {
   display: inline-block;
+}
+
+// As wide as its pages. Once they are zoomed on screen, also at least the
+// window's size times the zoom, see scale-for-scroll.vue.
+.zoomStage {
+  width: max-content;
+  min-width: calc(100% * var(--codex-reader-stage, 1));
+  min-height: calc(100vh * var(--codex-reader-stage));
 }
 </style>

@@ -7,11 +7,11 @@
     :style="style"
     v-bind="$attrs"
     @error="$emit('error', $event)"
-    @load="$emit('load', $event)"
+    @load="onLoad"
   />
 </template>
 <script>
-import { mapActions, mapState } from "pinia";
+import { mapActions } from "pinia";
 
 import { useReaderStore } from "@/stores/reader";
 export default {
@@ -21,25 +21,17 @@ export default {
     src: { type: String, required: true },
   },
   emits: ["load", "error"],
+  data() {
+    return {
+      naturalWidth: 0,
+    };
+  },
   computed: {
-    ...mapState(useReaderStore, {
-      scale: (state) => state.clientSettings.scale,
-    }),
     style() {
-      // Magic for transform: scale() not positioning elements right.
-      const s = {};
-      if (this.scale == 1) {
-        return s;
-      }
-      const img = this.$el;
-      if (!img?.naturalWidth) {
-        return s;
-      }
-      const left = img.naturalWidth / 2;
-      s.transformOrigin = `${left}px top`;
-      // Scale the image.
-      s.transform = `scale(${this.scale})`;
-      return s;
+      // Original size zooms from the file's own width, known once loaded.
+      return this.naturalWidth
+        ? { "--codex-page-width": `${this.naturalWidth}px` }
+        : {};
     },
     bookSettings() {
       return this.getBookSettings(this.book);
@@ -50,16 +42,20 @@ export default {
   },
   methods: {
     ...mapActions(useReaderStore, ["getBookSettings"]),
+    onLoad(event) {
+      this.naturalWidth = event.target.naturalWidth;
+      this.$emit("load", event);
+    },
   },
 };
 </script>
 
 <style scoped lang="scss">
 /*
-.img {
-  transition: transform 0.5s ease-in-out;
-}
-*/
+ * Each fit is a size at 100% times the reader's zoom, which
+ * scale-for-scroll.vue sets.
+ */
+$scale: var(--codex-reader-scale, 1);
 
 .fitToScreen,
 .fitToScreenTwo,
@@ -73,27 +69,30 @@ export default {
 .fitToHeight,
 .fitToHeightTwo,
 .fitToHeightVertical {
-  height: 100vh;
+  height: calc(100vh * $scale);
+}
+
+.fitToScreen,
+.fitToScreenVertical {
+  max-width: calc(100vw * $scale);
 }
 
 .fitToScreenTwo {
-  max-width: 50vw;
+  max-width: calc(50vw * $scale);
 }
 
 .fitToWidth,
-.fitToWidthVertical,
-.fitToScreen,
-.fitToScreenVertical {
-  width: 100vw;
+.fitToWidthVertical {
+  width: calc(100vw * $scale);
 }
 
 .fitToWidthTwo {
-  width: 50vw;
+  width: calc(50vw * $scale);
 }
 
 .fitToOrig,
 .fitToOrigTwo,
 .fitToOrigVertical {
-  object-fit: none;
+  width: calc(var(--codex-page-width) * $scale);
 }
 </style>

@@ -33,7 +33,20 @@ import { mapActions, mapState } from "pinia";
 
 import BookChangeActivator from "@/components/reader/book-change-activator.vue";
 import Pager from "@/components/reader/pager/pager.vue";
-import { useReaderStore } from "@/stores/reader";
+import {
+  nextZoomStep,
+  previousZoomStep,
+} from "@/components/reader/pager/zoom-steps";
+import { useReaderKeyUp } from "@/components/reader/use-reader-keyup";
+import { SCALE_DEFAULT, useReaderStore } from "@/stores/reader";
+
+const ZOOM_KEYS = Object.freeze({
+  "+": nextZoomStep,
+  // The unshifted + key
+  "=": nextZoomStep,
+  "-": previousZoomStep,
+  0: () => SCALE_DEFAULT,
+});
 
 export default {
   name: "BooksWindow",
@@ -51,6 +64,7 @@ export default {
       bookChange: (state) => state.bookChange,
       currentBookPk: (state) => state.books?.current?.pk || 0,
       bookRoutes: (state) => state.routes.books,
+      scale: (state) => state.clientSettings.scale,
       transition: (state) => state.globalSettings.pageTransition,
     }),
   },
@@ -61,6 +75,9 @@ export default {
       }
     },
   },
+  created() {
+    useReaderKeyUp(this._keyUpListener);
+  },
   beforeMount() {
     this.setBookChangeFlag();
     this.loadBooks({});
@@ -69,8 +86,16 @@ export default {
     ...mapActions(useReaderStore, [
       "loadBooks",
       "setBookChangeFlag",
+      "setScale",
       "toggleToolbars",
     ]),
+    _keyUpListener(event, { isModified }) {
+      // Ctrl and Cmd with these keys are the browser's own zoom.
+      const zoom = isModified ? undefined : ZOOM_KEYS[event.key];
+      if (zoom) {
+        this.setScale(zoom(this.scale));
+      }
+    },
     click() {
       this.toggleToolbars();
       this.setBookChangeFlag();

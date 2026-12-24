@@ -6,6 +6,18 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.9.1
+
+### ✨ Added
+
+- Zoom the reader with the `+`, `-` and `0` keys, and zoom out with shift and a
+  double-click.
+
+### ♻️ Changed
+
+- Double-click zooms the reader in smaller steps from the fitted page, around
+  the point you click.
+
 ## v2.9.0 - Page Bookmarks
 
 ### ✨ Added
