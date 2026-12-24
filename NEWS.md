@@ -12,6 +12,7 @@ border-radius: 128px;
 
 - Zoom the reader with the `+`, `-` and `0` keys, and zoom out with shift and a
   double-click.
+- A zoom slider in the reader sidebar.
 
 ### ♻️ Changed
 

@@ -85,6 +85,9 @@ export default {
         x: window.innerWidth / 2,
         y: window.innerHeight / 2,
       };
+      // A dragged slider zooms again before the last hold is over. Measuring
+      // anew each time would add up the rounding of every scroll.
+      if (!this._zoomPoint && this._anchors) return this._anchors;
       this._zoomPoint = undefined;
       const content = findContent(this.$el, point);
       if (!content) return [];
@@ -113,10 +116,12 @@ export default {
           ? { x: this.$el, y: document.scrollingElement }
           : { x: this.$el.firstElementChild, y: this.$el.firstElementChild };
       this.$emit("zoomStart");
-      const hold = holdAnchors(this.$el, scroller, anchors, () =>
-        this.$emit("zoomEnd"),
-      );
+      const hold = holdAnchors(this.$el, scroller, anchors, () => {
+        this._anchors = undefined;
+        this.$emit("zoomEnd");
+      });
       this._hold = hold;
+      this._anchors = anchors;
       this.$nextTick(hold.start);
     },
     clearSelection() {

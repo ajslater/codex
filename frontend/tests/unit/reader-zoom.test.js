@@ -150,6 +150,30 @@ describe("ScaleForScroll anchor", () => {
     expect((x - rect.left) / rect.width).toBeCloseTo(before);
   });
 
+  test("a dragged slider does not add up the rounding of each scroll", async () => {
+    const wrapper = mountScaler();
+    const el = layOut(wrapper);
+    const root = wrapper.element;
+    let scrollLeft = 0;
+    // A browser scrolls by whole pixels.
+    Object.defineProperty(root, "scrollLeft", {
+      get: () => scrollLeft,
+      set(value) {
+        scrollLeft = Math.floor(value);
+      },
+    });
+    const x = window.innerWidth / 2;
+    const before = (x - PAGE.left) / PAGE.width;
+
+    for (let percent = 105; percent <= 400; percent += 5) {
+      useReaderStore().setScale(percent / 100);
+      await flushPromises();
+    }
+
+    const rect = el.getBoundingClientRect();
+    expect(Math.abs(rect.left + before * rect.width - x)).toBeLessThan(2);
+  });
+
   test("a zoom with no page on screen does not scroll", async () => {
     const wrapper = mountScaler({ slot: "<div class='page'></div>" });
 
