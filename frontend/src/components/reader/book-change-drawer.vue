@@ -108,7 +108,8 @@ export default {
   height: 100%;
 }
 
-$iconSize: 25%;
+// A third of the drawer keeps the arrow 31px wide on a 375px phone.
+$iconSize: calc(100% / 3);
 
 .bookChangeIcon {
   top: 50%;

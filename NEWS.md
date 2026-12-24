@@ -6,6 +6,17 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.9.1
+
+### ♻️ Changed
+
+- The reader's page-turn zones are narrower, a quarter of the width on each
+  side.
+
+### 🐛 Fixed
+
+- Pinching the page, or moving a pinch-zoomed page, no longer turns it.
+
 ## v2.9.0 - Page Bookmarks
 
 ### ✨ Added
