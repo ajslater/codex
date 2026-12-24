@@ -26,8 +26,8 @@
     "text-case": "^1.2.11",
     "vue": "^3.5.48",
     "vue-pdf-embed": "^2.1.7",
-    "vue-router": "^5.7.6",
-    "vuetify": "^4.4.1",
+    "vue-router": "^5.7.7",
+    "vuetify": "^4.4.2",
     "xior": "^0.8.5"
   },
   "devDependencies": {
@@ -42,7 +42,7 @@
     "rollup-plugin-visualizer": "^7.3.0",
     "sass": "^2.3.0",
     "toml": "^5.0.1",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vite-plugin-checker": "^1.1.0",
     "vite-plugin-dynamic-base": "^1.4.1",
     "vite-plugin-run": "^0.9.1",
