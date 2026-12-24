@@ -111,13 +111,8 @@ describe("ScaleForScroll double-click", () => {
     );
   });
 
-  test("the reset icon returns to 100%", async () => {
-    const wrapper = mountScaler({ scale: 2 });
-
-    await wrapper.find(".resetIcon").trigger("click");
-
-    expect(useReaderStore().clientSettings.scale).toBe(1);
-    expect(wrapper.find(".resetIcon").exists()).toBe(false);
+  test("nothing is drawn over the zoomed page", () => {
+    expect(mountScaler({ scale: 2 }).element.children).toHaveLength(1);
   });
 });
 

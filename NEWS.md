@@ -19,6 +19,11 @@ border-radius: 128px;
 - Double-click zooms the reader in smaller steps from the fitted page, around
   the point you click.
 
+### 🔥 Removed
+
+- The zoom reset icon over the page. Reset zoom in the reader sidebar or with
+  the `0` key.
+
 ## v2.9.0 - Page Bookmarks
 
 ### ✨ Added

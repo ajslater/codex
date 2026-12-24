@@ -6,14 +6,10 @@
     @dblclick="onDoubleClick"
   >
     <slot />
-    <v-icon v-if="showReset" class="resetIcon" @click.stop="scaleReset">
-      {{ mdiMagnifyMinusOutline }}
-    </v-icon>
   </div>
 </template>
 
 <script>
-import { mdiMagnifyMinusOutline } from "@mdi/js";
 import { mapActions, mapState } from "pinia";
 
 import {
@@ -40,7 +36,6 @@ export default {
   emits: ["click", "zoomStart", "zoomEnd"],
   data() {
     return {
-      mdiMagnifyMinusOutline,
       /*
        * True once the pages on screen were zoomed. Their stage then grows
        * with the scale, margins included, so any point can be scrolled back
@@ -54,9 +49,6 @@ export default {
     ...mapState(useReaderStore, {
       scale: (state) => state.clientSettings.scale,
     }),
-    showReset() {
-      return this.scale != SCALE_DEFAULT;
-    },
     style() {
       const cursor = this.scale == SCALE_DEFAULT ? "zoom-in" : "all-scroll";
       return {
@@ -138,9 +130,6 @@ export default {
       this._zoomPoint = { x: event.clientX, y: event.clientY };
       this.setScale(scale);
     },
-    scaleReset() {
-      this.setScale(SCALE_DEFAULT);
-    },
   },
 };
 </script>
@@ -150,21 +139,5 @@ export default {
   overflow: scroll;
   // one finger horizontal scrolling for mobile safari
   -webkit-overflow-scrolling: touch;
-}
-
-.resetIcon {
-  position: fixed;
-  bottom: calc(env(safe-area-inset-bottom) + 45px);
-  right: 50%;
-  transform: translate(50%, 0);
-  z-index: 200;
-  font-size: 50px;
-  color: rgb(var(--v-theme-text-primary));
-  filter: drop-shadow(1px 1px 1px black);
-  opacity: 0.666;
-}
-
-.resetIcon:hover {
-  opacity: 1;
 }
 </style>
