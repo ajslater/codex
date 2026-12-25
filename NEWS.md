@@ -6,6 +6,13 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.9.2
+
+### 🐛 Fixed
+
+- Shift and `-` zooms the reader out from the main keyboard, not only the
+  numpad.
+
 ## v2.9.1
 
 ### ✨ Added
