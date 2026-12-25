@@ -130,6 +130,7 @@ describe("watchPinch", () => {
 
   beforeEach(() => {
     handlers = {
+      isBrowserZoomed: vi.fn(() => false),
       onStart: vi.fn(() => 1),
       onMove: vi.fn(),
       onEnd: vi.fn(),
@@ -233,6 +234,31 @@ describe("watchPinch", () => {
 
     touch("touchend", []);
     expect(touch("gesturechange", [])).toBe(false);
+  });
+
+  it("leaves everything to a browser whose own view is zoomed", () => {
+    const [first] = fingers(100);
+    handlers.isBrowserZoomed.mockReturnValue(true);
+
+    touch("touchstart", [first]);
+    touch("touchstart", fingers(100));
+    expect(touch("gesturestart", [])).toBe(false);
+    expect(touch("touchmove", fingers(80))).toBe(false);
+
+    // The view is back at its own size, the fingers still down.
+    handlers.isBrowserZoomed.mockReturnValue(false);
+    expect(touch("touchmove", fingers(60))).toBe(false);
+    expect(touch("gesturechange", [])).toBe(false);
+    expect(touch("touchend", [first])).toBe(false);
+    touch("touchstart", fingers(60));
+    expect(touch("touchmove", fingers(50))).toBe(false);
+    expect(touch("touchend", [])).toBe(false);
+    expect(handlers.onStart).not.toHaveBeenCalled();
+
+    // The next pinch zooms the pages again.
+    touch("touchstart", fingers(100));
+    expect(touch("touchmove", fingers(150))).toBe(true);
+    expect(handlers.onMove).toHaveBeenCalledOnce();
   });
 
   it("stops", () => {

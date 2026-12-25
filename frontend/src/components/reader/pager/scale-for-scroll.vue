@@ -31,6 +31,7 @@ import {
   nextZoomStep,
   previousZoomStep,
 } from "@/components/reader/pager/zoom-steps";
+import { usePinchZoomed } from "@/components/reader/use-pinch-zoomed";
 import { SCALE_DEFAULT, useReaderStore } from "@/stores/reader";
 
 // The pager keeps the pages around the one on screen, in window items of
@@ -49,6 +50,10 @@ export default {
     verticalPage: { type: Number, default: undefined },
   },
   emits: ["click", "zoomStart", "zoomEnd"],
+  setup() {
+    // The browser's own view, not the pages.
+    return { isPinchZoomed: usePinchZoomed() };
+  },
   data() {
     return {
       /*
@@ -91,6 +96,7 @@ export default {
   mounted() {
     // The page-turn zones lie over the pages but are not inside this element.
     this._stopPinch = watchPinch(this.$el.closest("#booksWindow"), {
+      isBrowserZoomed: () => this.isPinchZoomed,
       onStart: this.onPinchStart,
       onMove: this.onPinchMove,
       onEnd: this.onPinchEnd,
@@ -171,7 +177,8 @@ export default {
     },
     onTouchEnd(event) {
       const point = this._doubleTaps.end(event);
-      if (!point) return;
+      // In a zoomed view the double-tap is the browser's, to zoom back.
+      if (!point || this.isPinchZoomed) return;
       this.zoomAround(
         this.findAnchorsAt(point),
         this.scale === SCALE_DEFAULT ? DOUBLE_TAP_SCALE : SCALE_DEFAULT,

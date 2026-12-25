@@ -67,6 +67,16 @@ function makePinia(scale) {
   });
 }
 
+function mountBooksWindow() {
+  const pinia = makePinia(1.5);
+  const store = useReaderStore();
+  vi.spyOn(store, "loadBooks").mockResolvedValue();
+  vi.spyOn(store, "setBookChangeFlag").mockReturnValue();
+  return track(
+    shallowMount(BooksWindow, { global: { plugins: [pinia, vuetify] } }),
+  );
+}
+
 function mountScaler({ scale = 1, slot } = {}) {
   const booksWindow = document.createElement("div");
   booksWindow.id = "booksWindow";
@@ -132,6 +142,7 @@ afterEach(() => {
   }
   wrappers.length = 0;
   document.querySelector("#booksWindow")?.remove();
+  vi.unstubAllGlobals();
   document.scrollingElement.scrollTop = 0;
 });
 
@@ -333,6 +344,23 @@ describe("ScaleForScroll double-tap", () => {
     expect(setScale).toHaveBeenCalledExactlyOnceWith(expected);
   });
 
+  test("is the browser's while its own view is zoomed", async () => {
+    const viewport = Object.assign(new EventTarget(), { scale: 2 });
+    vi.stubGlobal("visualViewport", viewport);
+    const wrapper = mountScaler();
+    layOut(wrapper);
+    const setScale = vi.spyOn(useReaderStore(), "setScale");
+
+    doubleTap(wrapper, { x: 700, y: 400 });
+    await wrapper.trigger("dblclick");
+    expect(setScale).not.toHaveBeenCalled();
+
+    viewport.scale = 1;
+    viewport.dispatchEvent(new Event("resize"));
+    doubleTap(wrapper, { x: 700, y: 400 });
+    expect(setScale).toHaveBeenCalledExactlyOnceWith(2);
+  });
+
   test("keeps the tapped point under the finger", async () => {
     const wrapper = mountScaler();
     const el = layOut(wrapper);
@@ -406,15 +434,27 @@ describe("ImgPage", () => {
   });
 });
 
+describe("BooksWindow", () => {
+  test("lets the browser zoom its own view back, not in", async () => {
+    // Opened with the view zoomed already, from another page.
+    const viewport = Object.assign(new EventTarget(), { scale: 2 });
+    vi.stubGlobal("visualViewport", viewport);
+    const wrapper = mountBooksWindow();
+    expect(wrapper.classes()).toContain("browserZoomed");
+
+    viewport.scale = 1;
+    viewport.dispatchEvent(new Event("resize"));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.classes()).not.toContain("browserZoomed");
+  });
+});
+
 describe("BooksWindow zoom keys", () => {
   let store;
 
   beforeEach(() => {
-    const pinia = makePinia(1.5);
+    mountBooksWindow();
     store = useReaderStore();
-    vi.spyOn(store, "loadBooks").mockResolvedValue();
-    vi.spyOn(store, "setBookChangeFlag").mockReturnValue();
-    track(shallowMount(BooksWindow, { global: { plugins: [pinia, vuetify] } }));
   });
 
   test.each([

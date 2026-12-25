@@ -1,6 +1,7 @@
 <template>
   <v-window
     id="booksWindow"
+    :class="{ browserZoomed: isPinchZoomed }"
     direction="vertical"
     :model-value="currentBookPk"
     :reverse="isBTT"
@@ -37,6 +38,7 @@ import {
   nextZoomStep,
   previousZoomStep,
 } from "@/components/reader/pager/zoom-steps";
+import { usePinchZoomed } from "@/components/reader/use-pinch-zoomed";
 import { useReaderKeyUp } from "@/components/reader/use-reader-keyup";
 import { SCALE_DEFAULT, useReaderStore } from "@/stores/reader";
 
@@ -53,6 +55,9 @@ export default {
   components: {
     BookChangeActivator,
     Pager,
+  },
+  setup() {
+    return { isPinchZoomed: usePinchZoomed() };
   },
   computed: {
     ...mapState(useReaderStore, ["isBTT"]),
@@ -121,6 +126,12 @@ export default {
     /* The browser scrolls the pages. A pinch zooms only the pages, not the
      * browser's view, see scale-for-scroll.vue. */
     touch-action: pan-x pan-y;
+
+    /* Its view can be zoomed from a toolbar, or before the comic opens. The
+     * pages fill the screen, so they must let it be zoomed back. */
+    &.browserZoomed {
+      touch-action: auto;
+    }
   }
 
   :deep(.windowItem) {

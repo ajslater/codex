@@ -115,18 +115,23 @@ export function previewPinch(stage) {
 Calls back for each pinch over `root`; returns a function that stops.
 
 `onStart` gets the middle of the fingers and returns the zoom to start from, or
-nothing to leave the pinch alone. `onMove` and `onEnd` get the pinch.
+nothing to leave the pinch alone. `onMove` and `onEnd` get the pinch. While
+`isBrowserZoomed` returns true every pinch is the browser's.
 */
-export function watchPinch(root, { onStart, onMove, onEnd }) {
+export function watchPinch(root, { isBrowserZoomed, onStart, onMove, onEnd }) {
   let fingers = 0;
   let pinch;
-  // Both last until every finger is up.
+  // These last until every finger is up.
   let isPinched = false;
   let isRefused = false;
+  let isBrowsers = false;
 
   const onTouchStart = ({ touches }) => {
+    // Not asked again until the next touch. The pinch that brings the browser
+    // back to its full view is the browser's to the end.
+    if (!fingers || touches.length === 1) isBrowsers = isBrowserZoomed();
     fingers = touches.length;
-    if (fingers !== 2 || pinch || isRefused) return;
+    if (fingers !== 2 || pinch || isRefused || isBrowsers) return;
     const scale = onStart(measure(touches));
     if (scale === undefined) return;
     pinch = startPinch(touches, scale);
@@ -161,7 +166,7 @@ export function watchPinch(root, { onStart, onMove, onEnd }) {
   // Safari's own pinch. One on a trackpad has no finger on the screen and
   // stays the browser's zoom.
   const onGesture = (event) => {
-    if (fingers) event.preventDefault();
+    if (fingers && !isBrowsers) event.preventDefault();
   };
 
   const listeners = {
