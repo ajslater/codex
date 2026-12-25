@@ -159,10 +159,3 @@ export default {
   },
 };
 </script>
-<style scoped lang="scss">
-#readerToolbarNav {
-  padding-left: 0px; // given to button;
-  padding-right: 0px; // given to button.
-  padding-bottom: env(safe-area-inset-top);
-}
-</style>

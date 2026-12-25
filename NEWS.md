@@ -6,6 +6,13 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.9.1
+
+### 🐛 Fixed
+
+- Toolbars, the sidebar and their buttons keep clear of the notch or island in
+  every view.
+
 ## v2.9.0 - Page Bookmarks
 
 ### ✨ Added

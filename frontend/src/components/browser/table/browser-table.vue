@@ -525,7 +525,8 @@ export default {
    * visible while scrolled. thead cells get a higher z-index to keep
    * them above scrolled tbody content at both axes.
    */
-  $checkbox-width: 36px;
+  $checkbox-padding: max(8px, var(--codex-safe-left));
+  $checkbox-width: calc(28px + #{$checkbox-padding});
 
   .browserTableCheckboxCell {
     position: sticky;
@@ -533,7 +534,7 @@ export default {
     z-index: 1;
     background-color: rgb(var(--v-theme-surface));
     width: $checkbox-width;
-    padding: 0 0 0 8px !important;
+    padding: 0 0 0 $checkbox-padding !important;
     text-align: center;
   }
 

@@ -229,18 +229,20 @@ export default {
 }
 
 #readerToolbarTop {
-  padding-left: 0px; // given to button;
-  padding-right: 0px; // given to button.
+  // The buttons at each end have their own gutter.
+  padding-top: var(--codex-safe-top);
+  padding-left: var(--codex-safe-left);
+  padding-right: var(--codex-safe-right);
 }
 
 .closeBook {
-  padding-left: max(18px, calc(env(safe-area-inset-left) / 2));
+  padding-left: 18px;
   color: rgb(var(--v-theme-text-primary));
 }
 
 .readerTitle {
-  padding-left: calc(env(safe-area-inset-left) / 2);
-  padding-right: calc(env(safe-area-inset-left) / 2);
+  padding-left: 0px;
+  padding-right: 0px;
   text-align: center;
   white-space: nowrap;
   overflow-y: scroll;
@@ -341,7 +343,7 @@ export default {
 @media #{map.get(vuetify.$display-breakpoints, 'sm-and-down')} {
   .closeBook {
     font-size: small;
-    padding-left: max(10px, calc(env(safe-area-inset-left) / 2));
+    padding-left: 10px;
   }
 }
 </style>

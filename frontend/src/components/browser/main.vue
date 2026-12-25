@@ -301,10 +301,11 @@ $banner-height: 20px;
     // specificity, so an ID-level default would beat every class-level
     // override. The var() fallback is the default.
     padding-top: calc(
-      #{$browse-pane-padding-top} + var(--browse-extra-select-many, 0px) +
-        var(--browse-extra-search, 0px) + var(--browse-extra-banner, 0px)
+      #{$browse-pane-padding-top} + var(--codex-safe-top) +
+        var(--browse-extra-select-many, 0px) + var(--browse-extra-search, 0px) +
+        var(--browse-extra-banner, 0px)
     );
-    padding-bottom: max($card-margin, env(safe-area-inset-bottom));
+    padding-bottom: max($card-margin, var(--codex-safe-bottom));
     overflow: hidden;
   }
 
@@ -323,8 +324,8 @@ $banner-height: 20px;
   #browsePaneRefreshContainer {
     flex: 1;
     min-height: 0;
-    padding-left: max($card-margin, env(safe-area-inset-left));
-    padding-right: max($card-margin, env(safe-area-inset-right));
+    padding-left: max($card-margin, var(--codex-safe-left));
+    padding-right: max($card-margin, var(--codex-safe-right));
     overflow-x: clip; // prevents horizontal scrollbar on Firefox
     overflow-y: auto;
     overscroll-behavior-y: contain;
@@ -392,12 +393,12 @@ $banner-height: 20px;
     $small-card-margin: 16px;
 
     #browsePane {
-      padding-bottom: max($small-card-margin, env(safe-area-inset-bottom));
+      padding-bottom: max($small-card-margin, var(--codex-safe-bottom));
     }
 
     #browsePaneRefreshContainer {
-      padding-left: max($small-card-margin, env(safe-area-inset-left));
-      padding-right: max($small-card-margin, env(safe-area-inset-right));
+      padding-left: max($small-card-margin, var(--codex-safe-left));
+      padding-right: max($small-card-margin, var(--codex-safe-right));
     }
 
     #browsePaneRefreshContainer > :deep(.v-pull-to-refresh__scroll-container) {

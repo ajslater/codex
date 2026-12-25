@@ -1,6 +1,7 @@
 <template>
   <v-navigation-drawer
     v-model="open"
+    class="settingsDrawer"
     disable-route-watcher
     location="right"
     touchless
@@ -94,7 +95,13 @@ export default {
 /* Layered: these rules beat Vuetify's component CSS by position,
  * and lose to a `color`/utility prop, which is the intended order. */
 @layer codex-components {
+  // Wider by the inset, so what is in it keeps its room.
+  .settingsDrawer {
+    width: calc(256px + var(--codex-safe-right)) !important;
+  }
+
   .settingsDrawerContainer {
+    padding-right: var(--codex-safe-right);
     position: relative !important;
     display: flex;
     flex-direction: column;
@@ -107,7 +114,8 @@ export default {
   }
 
   .settingsHeader {
-    padding-top: 10px;
+    margin-right: calc(-1 * var(--codex-safe-right));
+    padding-top: max(10px, var(--codex-safe-top));
     padding-left: 15px;
     padding-bottom: 10px;
     background-color: rgb(var(--v-theme-surface-light));
@@ -134,7 +142,8 @@ export default {
   }
 
   #bottomFooter {
-    padding-bottom: calc(5px + env(safe-area-inset-bottom) / 2);
+    padding-right: max(16px, var(--codex-safe-right));
+    padding-bottom: max(5px, var(--codex-safe-bottom));
   }
 }
 </style>

@@ -202,7 +202,7 @@ export default {
     position: relative;
   }
 
-  $pageTrackerBaseHeight: calc(100vh - env(safe-area-inset-bottom));
+  $pageTrackerBaseHeight: calc(100vh - var(--codex-safe-bottom));
 
   .pageTracker {
     position: absolute;
@@ -215,7 +215,9 @@ export default {
   }
 
   .pageTrackerToolbars {
-    height: calc(($pageTrackerBaseHeight - 154px - 32px) * 0.95) !important;
+    height: calc(
+      ($pageTrackerBaseHeight - var(--codex-safe-top) - 154px - 32px) * 0.95
+    ) !important;
   }
 }
 </style>
