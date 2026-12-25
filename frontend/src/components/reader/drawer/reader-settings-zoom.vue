@@ -1,6 +1,15 @@
 <template>
   <div class="settingsSubHeader">Zoom</div>
   <div class="zoomRow" @keyup="onKeyUp">
+    <v-btn
+      aria-label="Reset zoom"
+      class="zoomReset"
+      :disabled="isDefault"
+      :icon="mdiMagnifyMinusOutline"
+      title="Reset zoom"
+      variant="text"
+      @click="onReset"
+    />
     <v-slider
       aria-label="Zoom"
       class="zoomSlider"
@@ -16,15 +25,6 @@
     >
       <template #thumb-label="{ modelValue }">{{ modelValue }}%</template>
     </v-slider>
-    <v-btn
-      aria-label="Reset zoom"
-      class="zoomReset"
-      :disabled="isDefault"
-      :icon="mdiMagnifyMinusOutline"
-      title="Reset zoom"
-      variant="text"
-      @click="onReset"
-    />
   </div>
 </template>
 
@@ -119,7 +119,10 @@ export default {
     align-items: center;
     // Room above the track for the percentage.
     padding-top: 20px;
-    padding-left: 15px;
+    // The reset button's icon starts at the sidebar's 15px gutter.
+    padding-left: 3px;
+    // Room past the end of the track for half of the percentage.
+    padding-right: 20px;
   }
 
   .zoomSlider {

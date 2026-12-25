@@ -136,6 +136,13 @@ describe("ReaderSettingsZoom slider", () => {
 });
 
 describe("ReaderSettingsZoom reset", () => {
+  test("sits to the left of the slider", () => {
+    const { wrapper, slider } = mountZoom();
+    const [first, second] = wrapper.find(".zoomRow").element.children;
+    expect(first.classList.contains("zoomReset")).toBe(true);
+    expect(second).toBe(slider.element);
+  });
+
   test("returns the zoom to 100%, where it is disabled", async () => {
     const { wrapper, store } = mountZoom({ scale: 2.35 });
     const reset = wrapper.find(".zoomReset");
