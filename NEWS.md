@@ -6,6 +6,13 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.9.1
+
+### 🐛 Fixed
+
+- Browsers that cannot name their timezone, or send a malformed one, no longer
+  cause failing requests or server errors.
+
 ## v2.9.0 - Page Bookmarks
 
 ### ✨ Added
