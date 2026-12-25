@@ -8,8 +8,14 @@ border-radius: 128px;
 
 ## v2.9.1
 
+### ♻️ Changed
+
+- The reader's page-turn zones are narrower, a quarter of the width on each
+  side.
+
 ### 🐛 Fixed
 
+- Pinching the page, or moving a pinch-zoomed page, no longer turns it.
 - Browsers that cannot name their timezone, or send a malformed one, no longer
   cause failing requests or server errors.
 

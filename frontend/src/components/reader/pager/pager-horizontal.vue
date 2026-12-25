@@ -32,6 +32,7 @@ import { mapActions, mapState } from "pinia";
 
 import HorizontalPages from "@/components/reader/pager/horizontal-pages.vue";
 import PageChangeLink from "@/components/reader/pager/page-change-link.vue";
+import { usePinchZoomed } from "@/components/reader/use-pinch-zoomed";
 import { useReaderStore } from "@/stores/reader";
 import { range } from "@/util";
 
@@ -46,6 +47,9 @@ export default {
   },
   props: {
     book: { type: Object, required: true },
+  },
+  setup() {
+    return { isPinchZoomed: usePinchZoomed() };
   },
   data() {
     return {
@@ -95,10 +99,27 @@ export default {
        * which are no-ops here because all items are ``disabled``.
        * Matching ArrowRight → ``next`` and ArrowLeft → ``prev``
        * lets ``routeToDirection`` normalize for RTL the same way.
+       *
+       * The touch directive follows a single finger, so a pinch or a pan of
+       * a pinch-zoomed page can look like a swipe to it.
        */
+      let hadTwoFingers = false;
+      const turn = (direction) => {
+        if (!hadTwoFingers && !this.isPinchZoomed) {
+          this.routeToDirection(direction);
+        }
+      };
       return {
-        left: () => this.routeToDirection("next"),
-        right: () => this.routeToDirection("prev"),
+        start: ({ originalEvent }) => {
+          // As v-window's own start handler, which this one replaces.
+          originalEvent.stopPropagation();
+          hadTwoFingers = originalEvent.touches.length > 1;
+        },
+        move: ({ originalEvent }) => {
+          hadTwoFingers ||= originalEvent.touches.length > 1;
+        },
+        left: () => turn("next"),
+        right: () => turn("prev"),
       };
     },
   },
