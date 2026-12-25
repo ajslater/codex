@@ -461,6 +461,7 @@ describe("BooksWindow zoom keys", () => {
     ["+", 1.75],
     ["=", 1.75],
     ["-", 1.25],
+    ["_", 1.25],
     ["0", 1],
     ["9", 1.5],
   ])("%s sets the scale to %s", (key, expected) => {
@@ -472,6 +473,7 @@ describe("BooksWindow zoom keys", () => {
     ["+", "ctrlKey"],
     ["=", "metaKey"],
     ["-", "ctrlKey"],
+    ["_", "ctrlKey"],
     ["0", "metaKey"],
   ])("%s with %s is left to the browser", (key, modifier) => {
     press(key, { [modifier]: true });
