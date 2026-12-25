@@ -1,11 +1,5 @@
 <template>
-  <div
-    :id="`page${page}`"
-    :key="ts"
-    :data-page="page"
-    class="page"
-    :style="style"
-  >
+  <div :id="`page${page}`" :key="ts" :data-page="page" class="page">
     <ErrorPage
       v-if="error"
       :two-pages="twoPages"
@@ -27,7 +21,6 @@
       <component
         :is="component"
         v-show="!showProgress || loaded"
-        ref="pageComponent"
         :book="book"
         :page="1"
         :src="src"
@@ -85,25 +78,10 @@ export default {
   },
   computed: {
     ...mapState(useReaderStore, {
-      scale: (state) => state.clientSettings?.scale,
       pdfRenderMode: (state) => state.clientSettings?.pdfRenderMode || "auto",
     }),
     isPDF() {
       return this.book.fileType === "PDF";
-    },
-    style() {
-      // Magic for transform: scale() not sizing elements right.
-      const s = {};
-      if (this.usingPDFDoc || this.scale == 1) {
-        return s;
-      }
-      const img = this.$refs.pageComponent?.$el;
-      if (!img?.naturalHeight) {
-        return s;
-      }
-      s.height = img.naturalHeight * this.scale + "px";
-      s.width = img.naturalWidth * this.scale + "px";
-      return s;
     },
     src() {
       const mtime = Math.max(this.book.mtime, this.ts);

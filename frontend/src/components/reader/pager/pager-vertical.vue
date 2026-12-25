@@ -1,5 +1,9 @@
 <template>
-  <ScaleForScroll>
+  <ScaleForScroll
+    :vertical-page="storePage"
+    @zoom-start="onZoomStart"
+    @zoom-end="onZoomEnd"
+  >
     <v-virtual-scroll
       id="verticalScroll"
       :key="isReadInReverse"
@@ -11,12 +15,14 @@
     >
       <template #default="{ item }">
         <BookPage :book="book" :page="item" class="verticalPage" />
-        <div
-          v-intersect.quiet="intersectOptions"
-          class="pageTracker"
-          :class="{ pageTrackerToolbars: showToolbars }"
-          :data-page="item"
-        />
+        <div class="pageTrackerRail">
+          <div
+            v-intersect.quiet="intersectOptions"
+            class="pageTracker"
+            :class="{ pageTrackerToolbars: showToolbars }"
+            :data-page="item"
+          />
+        </div>
       </template>
     </v-virtual-scroll>
   </ScaleForScroll>
@@ -40,6 +46,14 @@ const TIMEOUT = 250;
  * 90% of the work without any visible lag.
  */
 const SCROLL_THROTTLE_MS = 100;
+// The part of a page's tracker that is in the window once it is being read.
+const TRACKED_RATIO = 0.75;
+
+function isTracked(tracker) {
+  const { top, bottom, height } = tracker.getBoundingClientRect();
+  const shown = Math.min(bottom, window.innerHeight) - Math.max(top, 0);
+  return shown >= height * TRACKED_RATIO;
+}
 
 export default {
   name: "PagerVertical",
@@ -60,7 +74,7 @@ export default {
       programmaticScroll: false,
       intersectOptions: {
         handler: this.onIntersect,
-        options: { threshold: [0.75] },
+        options: { threshold: [TRACKED_RATIO] },
       },
     };
   },
@@ -132,8 +146,29 @@ export default {
         this.setActivePage(page, false);
       }
     },
+    catchUpPage(el) {
+      // A pinch around another page than the current one can leave that page on
+      // screen. Its tracker came into view while the trackers were off.
+      const pages = [...el.querySelectorAll(".pageTracker")]
+        .filter((tracker) => isTracked(tracker))
+        .map((tracker) => +tracker.dataset.page);
+      if (pages.length && !pages.includes(this.storePage)) {
+        this.setActivePage(pages[0], false);
+      }
+    },
     onScroll() {
-      this._throttledScrollImpl();
+      if (!this._isZooming) this._throttledScrollImpl();
+    },
+    onZoomStart() {
+      this._isZooming = true;
+      // The pages move under the trackers, which is not reading on.
+      this.intersectorOn = false;
+      this.programmaticScroll = true;
+    },
+    onZoomEnd() {
+      this._isZooming = false;
+      this.programmaticScroll = false;
+      this._wasZoomed = true;
     },
     _scrollImpl() {
       if (this.programmaticScroll) {
@@ -142,6 +177,10 @@ export default {
       this.intersectorOn = true;
       const el = this.$refs.verticalScroll?.$el;
       if (!el) return;
+      if (this._wasZoomed) {
+        this._wasZoomed = false;
+        this.catchUpPage(el);
+      }
       const scrollTop = el.scrollTop;
       if (this.storePage === 0 && scrollTop === 0) {
         this.setBookChangeFlag("prev");
@@ -194,22 +233,39 @@ export default {
 /* Layered: these rules beat Vuetify's component CSS by position,
  * and lose to a `color`/utility prop, which is the intended order. */
 @layer codex-components {
+  #verticalScroll {
+    // Set again here because this element scrolls, see books-window.vue.
+    touch-action: var(--codex-reader-touch-action, auto);
+  }
+
   .verticalPage {
     display: block;
   }
 
+  // As wide as its page. Once the pages are zoomed on screen, also at least
+  // the window's width times the zoom, see scale-for-scroll.vue.
   :deep(.v-virtual-scroll__item) {
     position: relative;
+    width: max-content;
+    min-width: calc(100% * var(--codex-reader-stage, 1));
   }
 
   $pageTrackerBaseHeight: calc(100vh - var(--codex-safe-bottom));
 
-  .pageTracker {
+  .pageTrackerRail {
     position: absolute;
     top: 0;
-    //left: 2.5%;
+    left: 0;
     z-index: 15;
     width: 100%;
+  }
+
+  // Stays in the window when a wide page is scrolled sideways, or no page
+  // would show enough of its tracker to become the current one.
+  .pageTracker {
+    position: sticky;
+    left: 0;
+    width: 100vw;
     // viewport height - toolbars - mobile buffer.
     height: calc($pageTrackerBaseHeight * 0.95);
   }

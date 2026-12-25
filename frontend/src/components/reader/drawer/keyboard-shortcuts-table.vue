@@ -108,8 +108,16 @@
         <td>Show comic's tags</td>
       </tr>
       <tr>
-        <td><v-hotkey keys="double-click" /></td>
-        <td>Zoom page</td>
+        <td>Double-click, <v-hotkey keys="plus" /></td>
+        <td>Zoom in</td>
+      </tr>
+      <tr>
+        <td><v-hotkey keys="shift" /> + double-click, <v-hotkey keys="-" /></td>
+        <td>Zoom out</td>
+      </tr>
+      <tr>
+        <td><v-hotkey keys="0" /></td>
+        <td>Reset zoom</td>
       </tr>
     </tbody>
   </v-table>

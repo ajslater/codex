@@ -3,6 +3,7 @@
   <DownloadPanel />
   <v-divider />
   <ReaderSettingsScope />
+  <ReaderSettingsZoom />
   <ReaderSettingsReader />
   <v-divider />
   <ReaderKeyboardShortcutsPanel />
@@ -13,6 +14,7 @@ import ReaderKeyboardShortcutsPanel from "@/components/reader/drawer/keyboard-sh
 import ReaderComicActions from "@/components/reader/drawer/reader-comic-actions.vue";
 import ReaderSettingsReader from "./reader-settings-reader.vue";
 import ReaderSettingsScope from "./reader-settings-scope.vue";
+import ReaderSettingsZoom from "./reader-settings-zoom.vue";
 
 export default {
   name: "ReaderSettingsPanel",
@@ -22,6 +24,7 @@ export default {
     ReaderKeyboardShortcutsPanel,
     ReaderSettingsReader,
     ReaderSettingsScope,
+    ReaderSettingsZoom,
   },
 };
 </script>

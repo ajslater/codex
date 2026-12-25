@@ -1,7 +1,8 @@
 /**
 Whether the page is pinch-zoomed, as a ref.
 
-Used by: page-change-link.vue, book-change-activator.vue, pager-horizontal.vue
+Used by: books-window.vue, page-change-link.vue, book-change-activator.vue,
+pager-horizontal.vue, scale-for-scroll.vue
 
 A pinch magnifies the visual viewport and leaves the layout alone, so the
 page-turn zones grow with it, and a one-finger pan looks like a swipe.

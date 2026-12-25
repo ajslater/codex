@@ -163,6 +163,7 @@ describe("Reader sidebar order", () => {
       "DownloadPanel",
       "v-divider",
       "ReaderSettingsScope",
+      "ReaderSettingsZoom",
       "ReaderSettingsReader",
       "v-divider",
       "ReaderKeyboardShortcutsPanel",

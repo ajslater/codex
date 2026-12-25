@@ -138,6 +138,32 @@ describe("useReaderKeyUp", () => {
     expect(listener).toHaveBeenCalledOnce();
   });
 
+  test.each([
+    ["Ctrl", { ctrlKey: true }],
+    ["Cmd", { metaKey: true }],
+  ])(
+    "a key pressed with %s is modified though it is let go first",
+    (_name, held) => {
+      press("keydown", document.body, "Equal", held);
+      press("keyup", document.body, "Equal");
+      tap(document.body, "Equal");
+
+      expect(listener.mock.calls.map(([, info]) => info)).toStrictEqual([
+        { isModified: true },
+        { isModified: false },
+      ]);
+    },
+  );
+
+  test("a keyup macOS dropped does not mark the next press", () => {
+    press("keydown", document.body, "Equal", { metaKey: true });
+    tap(document.body, "Equal");
+
+    expect(listener).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      isModified: false,
+    });
+  });
+
   test("stopping the scope removes the listeners", () => {
     scope.stop();
     tap(document.body, "ArrowRight");

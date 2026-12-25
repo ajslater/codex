@@ -357,10 +357,7 @@ export const useReaderStore = defineStore("reader", {
     },
     fitToClass(bookSettings) {
       const classes = {};
-      const fitTo =
-        this.clientSettings.scale > SCALE_DEFAULT
-          ? FIT_TO_CLASSES.O
-          : FIT_TO_CLASSES[bookSettings.fitTo];
+      const fitTo = FIT_TO_CLASSES[bookSettings.fitTo];
       if (fitTo) {
         let fitToClass = "fitTo";
         fitToClass += capitalCase(fitTo);
@@ -748,8 +745,11 @@ export const useReaderStore = defineStore("reader", {
         console.error(error);
       }
     },
+    setScale(scale) {
+      // Pages read the scale themselves, so a zoom keeps the book settings.
+      this.clientSettings.scale = scale;
+    },
     setSettingsClient(updates) {
-      // fitToClass bakes the scale into each cached book's settings.
       this.$patch((state) => {
         state.clientSettings = {
           ...state.clientSettings,

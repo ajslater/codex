@@ -15,6 +15,7 @@
 import { mapActions, mapState } from "pinia";
 
 import { usePinchZoomed } from "@/components/reader/use-pinch-zoomed";
+import { useTouchZoomed } from "@/components/reader/use-touch-zoomed";
 import { useReaderStore } from "@/stores/reader";
 
 export default {
@@ -23,7 +24,10 @@ export default {
     direction: { type: String, required: true },
   },
   setup() {
-    return { isPinchZoomed: usePinchZoomed() };
+    return {
+      isPinchZoomed: usePinchZoomed(),
+      isTouchZoomed: useTouchZoomed(),
+    };
   },
   head() {
     return this.prefetchLinks(this.params, this.computedDirection);
@@ -39,7 +43,7 @@ export default {
       return this.normalizeDirection(this.direction);
     },
     show() {
-      if (this.isPinchZoomed) return false;
+      if (this.isPinchZoomed || this.isTouchZoomed) return false;
       return this.computedDirection === "prev"
         ? !this.isFirstPage
         : !this.isLastPage;
