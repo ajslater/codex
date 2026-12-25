@@ -43,7 +43,7 @@
     "sass": "^2.3.0",
     "toml": "^5.0.1",
     "vite": "^8.4.6",
-    "vite-plugin-checker": "^1.1.0",
+    "vite-plugin-checker": "^1.2.0",
     "vite-plugin-dynamic-base": "^1.4.1",
     "vite-plugin-run": "^0.9.1",
     "vite-plugin-vuetify": "^2.1.3",

@@ -58,7 +58,7 @@
     "@fsouza/prettierd": "^0.29.0",
     "@prettier/plugin-xml": "^3.4.2",
     "@stylistic/eslint-plugin": "^6.1.1",
-    "@vitest/eslint-plugin": "^1.6.28",
+    "@vitest/eslint-plugin": "^1.6.29",
     "eslint": "^10.17.0",
     "eslint_d": "^15.1.2",
     "eslint-config-prettier": "^10.2.0",
