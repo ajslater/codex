@@ -8,6 +8,10 @@ border-radius: 128px;
 
 ## v2.9.1
 
+### ♻️ Changed
+
+- The browser's covers use the whole width of a phone held sideways.
+
 ### 🐛 Fixed
 
 - Toolbars, the sidebar and their buttons keep clear of the notch or island in

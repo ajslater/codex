@@ -324,8 +324,9 @@ $banner-height: 20px;
   #browsePaneRefreshContainer {
     flex: 1;
     min-height: 0;
-    padding-left: max($card-margin, var(--codex-safe-left));
-    padding-right: max($card-margin, var(--codex-safe-right));
+    // No safe area inset: the covers scroll clear of the notch.
+    padding-left: $card-margin;
+    padding-right: $card-margin;
     overflow-x: clip; // prevents horizontal scrollbar on Firefox
     overflow-y: auto;
     overscroll-behavior-y: contain;
@@ -397,8 +398,8 @@ $banner-height: 20px;
     }
 
     #browsePaneRefreshContainer {
-      padding-left: max($small-card-margin, var(--codex-safe-left));
-      padding-right: max($small-card-margin, var(--codex-safe-right));
+      padding-left: $small-card-margin;
+      padding-right: $small-card-margin;
     }
 
     #browsePaneRefreshContainer > :deep(.v-pull-to-refresh__scroll-container) {
