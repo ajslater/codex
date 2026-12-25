@@ -71,16 +71,18 @@ export default {
 @use "sass:map";
 
 #browserToolbarTop {
-  padding-top: calc(5px + env(safe-area-inset-top));
+  padding-top: max(5px, var(--codex-safe-top));
   padding-bottom: 5px;
-  padding-left: max(18px, calc(env(safe-area-inset-left) / 2));
-  padding-right: 0px; // given to the settings drawer button
+  padding-left: max(18px, var(--codex-safe-left));
+  padding-right: var(
+    --codex-safe-right
+  ); // the settings button has its own gutter
 }
 
 @media #{map.get(vuetify.$display-breakpoints, 'xs')} {
   #browserToolbarTop {
-    padding-top: env(safe-area-inset-top);
-    padding-left: max(10px, calc(env(safe-area-inset-left) / 2));
+    padding-top: var(--codex-safe-top);
+    padding-left: max(10px, var(--codex-safe-left));
   }
 }
 </style>

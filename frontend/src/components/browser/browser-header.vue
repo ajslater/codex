@@ -40,17 +40,18 @@ export default {
   width: 100vw;
 }
 
+// Only the top toolbar touches the top edge, and it pads that itself.
 .codexHeadToolbar {
-  padding-top: calc(5px + env(safe-area-inset-top));
-  padding-left: calc(10px + env(safe-area-inset-left) / 4);
-  padding-right: calc(10px + env(safe-area-inset-right) / 4);
+  padding-top: 5px;
+  padding-left: max(10px, var(--codex-safe-left));
+  padding-right: max(10px, var(--codex-safe-right));
 }
 
 @media #{map.get(vuetify.$display-breakpoints, 'sm-and-down')} {
   .codexHeadToolbar {
-    padding-top: env(safe-area-inset-top);
-    padding-left: calc(5px + env(safe-area-inset-left) / 4);
-    padding-right: calc(5px + env(safe-area-inset-right) / 4);
+    padding-top: 0px;
+    padding-left: max(5px, var(--codex-safe-left));
+    padding-right: max(5px, var(--codex-safe-right));
   }
 }
 </style>

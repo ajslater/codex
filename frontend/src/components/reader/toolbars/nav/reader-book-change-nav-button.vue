@@ -56,10 +56,10 @@ export default {
 </script>
 <style scoped lang="scss">
 .bookChangeNavButtonLeft {
-  padding-left: max(15px, calc(env(safe-area-inset-left) / 3));
+  padding-left: 15px;
 }
 
 .bookChangeNavButtonRight {
-  padding-right: max(15px, calc(env(safe-area-inset-right) / 3));
+  padding-right: 15px;
 }
 </style>
