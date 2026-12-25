@@ -66,7 +66,7 @@ export default {
  * and lose to a `color`/utility prop, which is the intended order. */
 @layer codex-components {
   #settingsDrawerButton {
-    padding-right: max(10px, calc(env(safe-area-inset-right) / 2));
+    padding-right: 10px;
     /*
      * Vuetify 4.2 clips .v-btn (fix(variant) #22992). The admin librarian
      * progress ring is larger than the compact button box on xs, so without

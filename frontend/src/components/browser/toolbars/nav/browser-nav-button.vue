@@ -95,9 +95,9 @@ export default {
   transform: scaleX(-1);
 }
 .leftButton {
-  padding-left: calc(10px + env(safe-area-inset-left));
+  padding-left: 10px;
 }
 .rightButton {
-  padding-right: calc(10px + env(safe-area-inset-right));
+  padding-right: 10px;
 }
 </style>

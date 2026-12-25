@@ -20,6 +20,27 @@
  */
 
 @layer codex-base {
+  /*
+   * The device's safe area: how far a notch, an island or a home bar reaches
+   * in from each edge. Everything reads these and never env() itself, so a
+   * desktop browser can stand in for a phone by overriding them here.
+   *
+   * A bar, a drawer or a button that stays put pads the edge it touches by
+   * the whole inset. Pages and covers may pass under it, since they scroll
+   * clear.
+   */
+  :root {
+    --codex-safe-top: env(safe-area-inset-top, 0px);
+    --codex-safe-right: env(safe-area-inset-right, 0px);
+    --codex-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --codex-safe-left: env(safe-area-inset-left, 0px);
+  }
+
+  /* The banner sits on top of a header and clears the inset for its bars. */
+  #banner ~ * {
+    --codex-safe-top: 0px;
+  }
+
   html {
     overflow-y: auto;
   }

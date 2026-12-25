@@ -72,7 +72,7 @@ export default {
 
 .resetIcon {
   position: fixed;
-  bottom: calc(env(safe-area-inset-bottom) + 45px);
+  bottom: calc(var(--codex-safe-bottom) + 45px);
   right: 50%;
   transform: translate(50%, 0);
   z-index: 200;

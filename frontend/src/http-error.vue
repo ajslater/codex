@@ -58,10 +58,10 @@ export default {
 @use "sass:map";
 
 #httpError {
-  padding-top: max(20px, env(safe-area-inset-top));
-  padding-left: max(20px, env(safe-area-inset-left));
-  padding-right: max(20px, env(safe-area-inset-right));
-  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  padding-top: max(20px, var(--codex-safe-top));
+  padding-left: max(20px, var(--codex-safe-left));
+  padding-right: max(20px, var(--codex-safe-right));
+  padding-bottom: max(20px, var(--codex-safe-bottom));
 }
 
 #httpCode,

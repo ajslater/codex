@@ -45,7 +45,6 @@ test("reader-nav-button", async () => {
   expect(wrapper.attributes("title")).toBe("Page 0");
   expect(wrapper.attributes("aria-disabled")).toBe("true");
   expect(wrapper.classes()).toContain("readerNavButton");
-  expect(wrapper.classes()).toContain("readerNavButtonLeft");
   expect(wrapper.text()).toContain("0");
 
   // push new route

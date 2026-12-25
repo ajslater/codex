@@ -2857,7 +2857,7 @@ export default {
     align-items: center;
     padding: 12px 0;
     position: sticky;
-    top: 0;
+    top: var(--codex-safe-top);
     z-index: 1;
     background-color: rgb(var(--v-theme-surface));
   }

@@ -52,7 +52,7 @@ export default {
 <style scoped lang="scss">
 $task-width: 256px;
 $header-top: 92px;
-$header-top-margin: calc($header-top + 24px);
+$header-top-margin: calc($header-top + 24px + var(--codex-safe-top));
 
 /* Layered: these rules beat Vuetify's component CSS by position,
  * and lose to a `color`/utility prop, which is the intended order. */
@@ -67,9 +67,9 @@ $header-top-margin: calc($header-top + 24px);
 
   .tabItemContainer {
     width: 100%;
-    padding-left: max(10px, env(safe-area-inset-left));
-    padding-right: max(10px, env(safe-area-inset-right));
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding-left: max(10px, var(--codex-safe-left));
+    padding-right: max(10px, var(--codex-safe-right));
+    padding-bottom: max(10px, var(--codex-safe-bottom));
   }
 
   #noLibraries {
