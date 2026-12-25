@@ -233,6 +233,11 @@ export default {
 /* Layered: these rules beat Vuetify's component CSS by position,
  * and lose to a `color`/utility prop, which is the intended order. */
 @layer codex-components {
+  #verticalScroll {
+    // Set again here because this element scrolls, see books-window.vue.
+    touch-action: var(--codex-reader-touch-action, auto);
+  }
+
   .verticalPage {
     display: block;
   }

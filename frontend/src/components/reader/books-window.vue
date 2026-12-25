@@ -124,13 +124,18 @@ export default {
 @layer codex-components {
   #booksWindow {
     /* The browser scrolls the pages. A pinch zooms only the pages, not the
-     * browser's view, see scale-for-scroll.vue. */
-    touch-action: pan-x pan-y;
+     * browser's view, see scale-for-scroll.vue.
+     *
+     * Safari forgets an ancestor's touch-action inside any element that
+     * scrolls, so each scroller that holds pages sets this value again. */
+    --codex-reader-touch-action: pan-x pan-y;
+
+    touch-action: var(--codex-reader-touch-action);
 
     /* Its view can be zoomed from a toolbar, or before the comic opens. The
      * pages fill the screen, so they must let it be zoomed back. */
     &.browserZoomed {
-      touch-action: auto;
+      --codex-reader-touch-action: auto;
     }
   }
 
