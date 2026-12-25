@@ -28,10 +28,16 @@ class TimestampField(IntegerField):
 
 
 def validate_timezone(data):
-    """Validate Timezone."""
+    """
+    Validate Timezone.
+
+    Besides an unknown zone, ``ZoneInfo`` raises ``ValueError`` for a name
+    that is no path inside the zone database or no zone file, and ``OSError``
+    for one the file system refuses.
+    """
     try:
         ZoneInfo(data)
-    except ZoneInfoNotFoundError as exc:
+    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:
         raise ValidationError from exc
     return data
 
