@@ -14,6 +14,14 @@ _URL: Final = "/api/v4/auth/timezone"
 _PROFILE_URL: Final = "/api/v4/auth/profile"
 _SESSION_KEY: Final = "django_timezone"
 _TZ: Final = "America/Los_Angeles"
+# Each makes ``zoneinfo`` raise something other than "no such zone".
+_MALFORMED_TIMEZONES: Final = (
+    "../UTC",  # outside the zone database
+    "/usr/share/zoneinfo/UTC",  # an absolute path
+    "zone.tab",  # a file in the database that is no zone
+    "Not\x00AZone",  # a NUL byte
+    "x" * 300,  # longer than a file name may be
+)
 _TEST_PASSWORD: Final = "test-pw-hush-S106"  # noqa: S105
 _HTTP_OK: Final = 200
 _HTTP_NO_CONTENT: Final = 204
@@ -69,6 +77,15 @@ class TimezoneViewTests(TestCase):
         response = self._put(self.client, "Not/AZone")
         assert response.status_code == _HTTP_BAD_REQUEST
         assert _SESSION_KEY not in self.client.session
+
+    def test_malformed_timezone_rejected(self) -> None:
+        """A name ``zoneinfo`` refuses to look up is a 400 too."""
+        _set_non_users(on=True)
+        for timezone in _MALFORMED_TIMEZONES:
+            with self.subTest(timezone=timezone):
+                response = self._put(self.client, timezone)
+                assert response.status_code == _HTTP_BAD_REQUEST
+                assert _SESSION_KEY not in self.client.session
 
     def test_profile_no_longer_takes_timezone(self) -> None:
         """The timezone has one write path; profile PATCH ignores it."""

@@ -5,14 +5,14 @@
  * folder or arc settings over the global settings, derives the reading
  * direction flags and the fit class, and caches the result per book. Every
  * action that changes an input to that mask must drop the cache, or the
- * pages keep drawing with the old settings. ``fitToClass`` reads the zoom
- * scale, so a zoom is one of those inputs.
+ * pages keep drawing with the old settings. The zoom scale is not one of
+ * those inputs: the pages multiply their fitted size by it.
  */
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as READER_API from "@/api/v4/reader";
-import { SCALE_DEFAULT, useReaderStore } from "@/stores/reader";
+import { useReaderStore } from "@/stores/reader";
 
 const book = (settings = {}) => ({ pk: 3, maxPage: 10, settings });
 
@@ -108,50 +108,27 @@ describe("reader store fitToClass", () => {
   });
 
   it.each([
+    ["one page", {}, "fitToScreen"],
+    ["two pages", { twoPages: true }, "fitToScreenTwo"],
+    ["vertical pages", { readingDirection: "ttb" }, "fitToScreenVertical"],
+    ["one original page", { fitTo: "O" }, "fitToOrig"],
+    ["two original pages", { fitTo: "O", twoPages: true }, "fitToOrigTwo"],
     [
-      "fits to the setting at the default scale",
-      SCALE_DEFAULT,
-      {},
-      "fitToScreen",
-    ],
-    [
-      "shows the original size setting at the default scale",
-      SCALE_DEFAULT,
-      { fitTo: "O" },
-      "fitToOrig",
-    ],
-    [
-      "shows two pages at the original size setting",
-      SCALE_DEFAULT,
-      { fitTo: "O", twoPages: true },
-      "fitToOrigTwo",
-    ],
-    [
-      "shows vertical pages at the original size setting",
-      SCALE_DEFAULT,
+      "vertical original pages",
       { fitTo: "O", readingDirection: "ttb" },
       "fitToOrigVertical",
     ],
-    ["shows the original size zoomed in", SCALE_DEFAULT + 0.5, {}, "fitToOrig"],
-    [
-      "shows two original pages zoomed in",
-      SCALE_DEFAULT + 0.5,
-      { twoPages: true },
-      "fitToOrigTwo",
-    ],
-    [
-      "shows vertical original pages zoomed in",
-      SCALE_DEFAULT + 0.5,
-      { readingDirection: "ttb" },
-      "fitToOrigVertical",
-    ],
-  ])("%s", (_label, scale, settings, fitToClass) => {
+  ])("fits %s to the setting at every zoom", (_label, settings, fitToClass) => {
     const store = readerOn(book(settings));
-    store.clientSettings.scale = scale;
 
-    expect(store.getBookSettings(store.books.current).fitToClass).toStrictEqual(
-      { [fitToClass]: true },
-    );
+    for (const scale of [1, 1.5, 4]) {
+      store.bookSettings = {};
+      store.setScale(scale);
+
+      expect(
+        store.getBookSettings(store.books.current).fitToClass,
+      ).toStrictEqual({ [fitToClass]: true });
+    }
   });
 });
 
@@ -221,7 +198,7 @@ describe("reader store book settings cache", () => {
     ["clearGlobalSettings", (reader) => reader.clearGlobalSettings()],
     [
       "setSettingsClient",
-      (reader) => reader.setSettingsClient({ scale: SCALE_DEFAULT + 0.5 }),
+      (reader) => reader.setSettingsClient({ pdfRenderMode: "pdf" }),
     ],
   ])("is dropped by %s", async (_action, act) => {
     const cached = store.getBookSettings(current);
@@ -231,16 +208,13 @@ describe("reader store book settings cache", () => {
     expect(store.getBookSettings(current)).not.toBe(cached);
   });
 
-  it("switches the fit class when the reader zooms", () => {
-    expect(store.getBookSettings(current).fitToClass).toStrictEqual({
-      fitToScreen: true,
-    });
+  it("is kept when the reader zooms", () => {
+    const cached = store.getBookSettings(current);
 
-    store.setSettingsClient({ scale: SCALE_DEFAULT + 0.5 });
+    store.setScale(1.5);
 
-    expect(store.getBookSettings(current).fitToClass).toStrictEqual({
-      fitToOrig: true,
-    });
+    expect(store.clientSettings.scale).toBe(1.5);
+    expect(store.getBookSettings(current)).toBe(cached);
   });
 });
 

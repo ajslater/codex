@@ -1,6 +1,7 @@
 <template>
   <v-window
     id="booksWindow"
+    :class="{ browserZoomed: isPinchZoomed }"
     direction="vertical"
     :model-value="currentBookPk"
     :reverse="isBTT"
@@ -33,13 +34,30 @@ import { mapActions, mapState } from "pinia";
 
 import BookChangeActivator from "@/components/reader/book-change-activator.vue";
 import Pager from "@/components/reader/pager/pager.vue";
-import { useReaderStore } from "@/stores/reader";
+import {
+  nextZoomStep,
+  previousZoomStep,
+} from "@/components/reader/pager/zoom-steps";
+import { usePinchZoomed } from "@/components/reader/use-pinch-zoomed";
+import { useReaderKeyUp } from "@/components/reader/use-reader-keyup";
+import { SCALE_DEFAULT, useReaderStore } from "@/stores/reader";
+
+const ZOOM_KEYS = Object.freeze({
+  "+": nextZoomStep,
+  // The unshifted + key
+  "=": nextZoomStep,
+  "-": previousZoomStep,
+  0: () => SCALE_DEFAULT,
+});
 
 export default {
   name: "BooksWindow",
   components: {
     BookChangeActivator,
     Pager,
+  },
+  setup() {
+    return { isPinchZoomed: usePinchZoomed() };
   },
   computed: {
     ...mapState(useReaderStore, ["isBTT"]),
@@ -51,6 +69,7 @@ export default {
       bookChange: (state) => state.bookChange,
       currentBookPk: (state) => state.books?.current?.pk || 0,
       bookRoutes: (state) => state.routes.books,
+      scale: (state) => state.clientSettings.scale,
       transition: (state) => state.globalSettings.pageTransition,
     }),
   },
@@ -61,6 +80,9 @@ export default {
       }
     },
   },
+  created() {
+    useReaderKeyUp(this._keyUpListener);
+  },
   beforeMount() {
     this.setBookChangeFlag();
     this.loadBooks({});
@@ -69,8 +91,16 @@ export default {
     ...mapActions(useReaderStore, [
       "loadBooks",
       "setBookChangeFlag",
+      "setScale",
       "toggleToolbars",
     ]),
+    _keyUpListener(event, { isModified }) {
+      // Ctrl and Cmd with these keys are the browser's own zoom.
+      const zoom = isModified ? undefined : ZOOM_KEYS[event.key];
+      if (zoom) {
+        this.setScale(zoom(this.scale));
+      }
+    },
     click() {
       this.toggleToolbars();
       this.setBookChangeFlag();
@@ -92,6 +122,23 @@ export default {
 /* Layered: these rules beat Vuetify's component CSS by position,
  * and lose to a `color`/utility prop, which is the intended order. */
 @layer codex-components {
+  #booksWindow {
+    /* The browser scrolls the pages. A pinch zooms only the pages, not the
+     * browser's view, see scale-for-scroll.vue.
+     *
+     * Safari forgets an ancestor's touch-action inside any element that
+     * scrolls, so each scroller that holds pages sets this value again. */
+    --codex-reader-touch-action: pan-x pan-y;
+
+    touch-action: var(--codex-reader-touch-action);
+
+    /* Its view can be zoomed from a toolbar, or before the comic opens. The
+     * pages fill the screen, so they must let it be zoomed back. */
+    &.browserZoomed {
+      --codex-reader-touch-action: auto;
+    }
+  }
+
   :deep(.windowItem) {
     /* keeps clickable area full screen when image is small */
     min-height: 100vh;

@@ -55,7 +55,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "GPL-3.0-only"
 name = "codex"
-version = "2.9.0"
+version = "2.9.1"
 
 [[project.authors]]
 name = "AJ Slater"
@@ -83,7 +83,7 @@ dev = [
   "pypi-cleanup~=0.1.10",
   "toml-cli~=0.7",
 ]
-build = ["resvg-py~=0.5.0"]
+build = ["resvg-py~=0.6.0"]
 lint = [
   "basedpyright~=1.38",
   "codespell~=2.4",

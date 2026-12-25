@@ -45,6 +45,6 @@ export default {
 // settingsSubHeader defined in styles/global.scss
 .readerCodexListItem {
   padding-left: 15px;
-  padding-right: env(safe-area-inset-right);
+  padding-right: 0px;
 }
 </style>

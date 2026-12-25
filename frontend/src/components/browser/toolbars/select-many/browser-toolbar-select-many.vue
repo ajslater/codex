@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="selectManyWrapper">
     <v-slide-y-transition>
       <v-toolbar
         v-if="active"
@@ -239,9 +239,14 @@ export default {
 @use "vuetify/styles/settings/variables" as vuetify;
 @use "sass:map";
 
+.selectManyWrapper {
+  container-type: inline-size;
+}
+
 #selectManyToolbar {
-  padding-left: max(18px, calc(env(safe-area-inset-left) / 2));
-  padding-right: max(10px, calc(env(safe-area-inset-right) / 2));
+  // Its wrapper is a header toolbar and clears the safe area.
+  padding-left: 18px;
+  padding-right: 10px;
   border-radius: 4px;
 }
 
@@ -293,6 +298,17 @@ export default {
 }
 
 @media #{map.get(vuetify.$display-breakpoints, 'sm')} {
+  .actionLabel {
+    display: none;
+  }
+
+  .actionButtons {
+    gap: 8px;
+  }
+}
+
+// A wide window whose safe area leaves this bar no room for the labels.
+@container (max-width: 819.98px) {
   .actionLabel {
     display: none;
   }

@@ -27,10 +27,8 @@ export const logout = () => HTTP.post("/auth/logout");
 export const getProfile = () => HTTP.get("/auth/profile");
 export const updateProfile = (profile) => HTTP.patch("/auth/profile", profile);
 
-export const updateTimezone = () =>
-  HTTP.put("/auth/timezone", {
-    timezone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
-  });
+export const updateTimezone = (timezone) =>
+  HTTP.put("/auth/timezone", { timezone });
 
 export const updatePassword = (credentials) =>
   HTTP.post("/auth/password/change", credentials);

@@ -21,6 +21,19 @@ const PAST_THE_THROTTLE_WINDOW_MS = 1000;
 
 const wrappers = [];
 
+function addTracker(el, page, top) {
+  const tracker = document.createElement("div");
+  tracker.className = "pageTracker";
+  tracker.dataset.page = page;
+  const height = window.innerHeight * 0.95;
+  tracker.getBoundingClientRect = () => ({
+    top,
+    height,
+    bottom: top + height,
+  });
+  el.append(tracker);
+}
+
 function mountPager(readingDirection) {
   const scrollToIndex = vi.fn();
   const pinia = createTestingPinia({
@@ -54,6 +67,24 @@ function mountPager(readingDirection) {
   });
   wrappers.push(wrapper);
   return { wrapper, scrollToIndex };
+}
+
+function scrollAfter({ zoomed, trackers }) {
+  const { wrapper } = mountPager("ttb");
+  const setActivePage = vi.spyOn(wrapper.vm, "setActivePage").mockReturnValue();
+  for (const [page, top] of trackers) {
+    addTracker(wrapper.vm.$refs.verticalScroll.$el, page, top);
+  }
+  if (zoomed) {
+    wrapper.vm.onZoomStart();
+    wrapper.vm._scrollImpl();
+    expect(setActivePage).not.toHaveBeenCalled();
+    wrapper.vm.onZoomEnd();
+    expect(setActivePage).not.toHaveBeenCalled();
+  }
+  wrapper.vm._scrollImpl();
+  wrapper.vm._scrollImpl();
+  return { setActivePage, page: wrapper.vm.storePage };
 }
 
 afterEach(() => {
@@ -131,5 +162,61 @@ describe("PagerVertical scroll throttling", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+/*
+ * A pinch can bring another page than the current one to the window. The
+ * trackers are off meanwhile, so the page number catches up with the reader's
+ * next scroll, and only then: a zoom is not reading on.
+ */
+describe("PagerVertical after a zoom", () => {
+  test("a scroll turns to the page on screen", () => {
+    const { setActivePage } = scrollAfter({
+      zoomed: true,
+      trackers: [
+        [5, -900],
+        [6, -10],
+      ],
+    });
+
+    expect(setActivePage).toHaveBeenCalledExactlyOnceWith(6, false);
+  });
+
+  test("the scrolling of the zoom itself is not the reader's", () => {
+    const { wrapper } = mountPager("ttb");
+    const throttled = vi
+      .spyOn(wrapper.vm, "_throttledScrollImpl")
+      .mockReturnValue();
+    wrapper.vm.onZoomStart();
+    wrapper.vm.onScroll();
+    expect(throttled).not.toHaveBeenCalled();
+
+    wrapper.vm.onZoomEnd();
+    wrapper.vm.onScroll();
+    expect(throttled).toHaveBeenCalledOnce();
+  });
+
+  test("a scroll without a zoom before it does not", () => {
+    const { setActivePage } = scrollAfter({
+      zoomed: false,
+      trackers: [[6, -10]],
+    });
+
+    expect(setActivePage).not.toHaveBeenCalled();
+  });
+
+  test("the current page stays while it is on screen", () => {
+    const { page } = scrollAfter({ zoomed: false, trackers: [] });
+
+    const { setActivePage } = scrollAfter({
+      zoomed: true,
+      trackers: [
+        [page + 1, -100],
+        [page, 0],
+      ],
+    });
+
+    expect(setActivePage).not.toHaveBeenCalled();
   });
 });

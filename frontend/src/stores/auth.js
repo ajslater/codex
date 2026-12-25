@@ -261,12 +261,21 @@ export const useAuthStore = defineStore("auth", {
       }
     },
     async setTimezone() {
-      if (this.adminFlags.nonUsers || this.user) {
-        try {
-          await API.updateTimezone();
-        } catch (error) {
-          console.error(error);
-        }
+      if (!this.adminFlags.nonUsers && !this.user) {
+        return;
+      }
+      /*
+       * A browser that cannot name its zone has nothing to send, and the
+       * session keeps the server's timezone.
+       */
+      const timezone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (!timezone) {
+        return;
+      }
+      try {
+        await API.updateTimezone(timezone);
+      } catch (error) {
+        console.error(error);
       }
     },
     async loadApiUrls() {

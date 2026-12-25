@@ -203,8 +203,8 @@ export default {
 
 .closeButton {
   position: fixed;
-  top: 0px;
-  right: 0px;
+  top: var(--codex-safe-top);
+  right: var(--codex-safe-right);
   opacity: 0.5;
 }
 
@@ -228,10 +228,10 @@ export default {
 
 #metadataContainer,
 #placeholderContainer {
-  padding-top: max(20px, env(safe-area-inset-top));
-  padding-left: max(20px, env(safe-area-inset-left));
-  padding-right: max(20px, env(safe-area-inset-right));
-  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  padding-top: max(20px, var(--codex-safe-top));
+  padding-left: max(20px, var(--codex-safe-left));
+  padding-right: max(20px, var(--codex-safe-right));
+  padding-bottom: max(20px, var(--codex-safe-bottom));
 }
 
 .placeholder {

@@ -27,9 +27,9 @@ export default {
  * and lose to a `color`/utility prop, which is the intended order. */
 @layer codex-components {
   #banner {
-    padding-top: max(env(safe-area-inset-top), 5px);
-    padding-left: env(safe-area-inset-left);
-    padding-right: env(safe-area-inset-right);
+    padding-top: max(var(--codex-safe-top), 5px);
+    padding-left: var(--codex-safe-left);
+    padding-right: var(--codex-safe-right);
     width: 100%;
     text-align: center;
   }

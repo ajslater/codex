@@ -3,7 +3,7 @@ Document keyup listener for the reader's keyboard shortcuts that ignores keys
 meant for a dialog or menu open over the reader.
 
 Used by: reader-toolbar-top.vue, reader-toolbar-nav.vue,
-reader-settings-scope.vue, bookmark-button.vue
+reader-settings-scope.vue, bookmark-button.vue, books-window.vue
 */
 import { useEventListener } from "@vueuse/core";
 
@@ -26,9 +26,13 @@ Vuetify closes an overlay on Escape keydown and focuses its activator, so by
 keyup neither the target nor the overlay's state shows the key was the
 overlay's. Decide on keydown instead; the capture phase still sees keydowns
 the overlay stops.
+
+`listener` also gets `{ isModified }`: whether Ctrl or Cmd was held when the key
+went down. By keyup the user may have let go of it first.
 */
 export function useReaderKeyUp(listener) {
   const overlayKeys = new Set();
+  const modifiedKeys = new Set();
   useEventListener(
     document,
     "keydown",
@@ -42,14 +46,21 @@ export function useReaderKeyUp(listener) {
       } else {
         overlayKeys.delete(event.code);
       }
+      if (event.ctrlKey || event.metaKey) {
+        modifiedKeys.add(event.code);
+      } else {
+        modifiedKeys.delete(event.code);
+      }
     },
     { capture: true },
   );
   useEventListener(document, "keyup", (event) => {
     const isPressedInOverlay = overlayKeys.delete(event.code);
+    const isModified =
+      modifiedKeys.delete(event.code) || event.ctrlKey || event.metaKey;
     if (isPressedInOverlay || isInOverlay(event.target)) {
       return;
     }
-    listener(event);
+    listener(event, { isModified });
   });
 }

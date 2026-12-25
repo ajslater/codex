@@ -112,12 +112,12 @@ export default {
    */
   .pdfDoc.fitToScreen :deep(canvas),
   .pdfDoc.fitToScreenVertical :deep(canvas) {
-    max-width: 100vw;
+    max-width: calc(100vw * var(--codex-reader-scale, 1));
     object-fit: contain;
   }
 
   .pdfDoc.fitToScreenTwo :deep(canvas) {
-    max-width: 50vw;
+    max-width: calc(50vw * var(--codex-reader-scale, 1));
     object-fit: contain;
   }
 }
