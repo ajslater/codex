@@ -4,6 +4,8 @@
  * ``findAnchor`` notes which part of which page is at a point before the
  * zoom; ``holdAnchors`` scrolls that part back to the point after it.
  */
+import { steadyVirtualScroll } from "@/components/reader/pager/virtual-scroll";
+
 const PAGE_CONTENT = ".page > :first-child";
 // Vuetify's virtual scroll and the PDF renderer resize over several frames.
 const SETTLED_FRAMES = 3;
@@ -59,11 +61,14 @@ export function holdAnchors(root, scroller, anchors, onEnd) {
   let settled = 0;
   let deadline = 0;
   let isEnded = false;
+  let isPicked = false;
+  let virtual;
 
   const end = () => {
     if (isEnded) return;
     isEnded = true;
     cancelAnimationFrame(frame);
+    virtual?.end();
     for (const name of USER_SCROLL_EVENTS) {
       removeEventListener(name, end, { capture: true });
     }
@@ -80,20 +85,33 @@ export function holdAnchors(root, scroller, anchors, onEnd) {
       end();
       return;
     }
+    virtual?.free();
     let isMoved = false;
     for (const anchor of anchors) {
       isMoved = scrollToAnchor(anchor, scroller[anchor.axis]) || isMoved;
     }
     settled = !isMoved && isResized() ? settled + 1 : 0;
-    if (settled > SETTLED_FRAMES || performance.now() > deadline) {
+    const isSettled = settled > SETTLED_FRAMES;
+    if (performance.now() > deadline || (isSettled && (isPicked || !virtual))) {
       end();
-    } else {
+    } else if (isSettled) {
+      // The zoomed pages may leave room for more. Drawn above the anchor, those
+      // move it, so they are held for too.
+      isPicked = true;
+      settled = 0;
+      virtual.pick();
       frame = requestAnimationFrame(hold);
+    } else {
+      // Asked for first, to run before what the virtual scroll asks for.
+      frame = requestAnimationFrame(hold);
+      virtual?.steady();
     }
   };
   const start = () => {
     if (isEnded) return;
     deadline = performance.now() + TIMEOUT_MS;
+    // Only the vertical reader scrolls both ways in one element.
+    if (scroller.x === scroller.y) virtual = steadyVirtualScroll(scroller.y);
     for (const name of USER_SCROLL_EVENTS) {
       addEventListener(name, end, { capture: true, passive: true });
     }

@@ -46,6 +46,14 @@ const TIMEOUT = 250;
  * 90% of the work without any visible lag.
  */
 const SCROLL_THROTTLE_MS = 100;
+// The part of a page's tracker that is in the window once it is being read.
+const TRACKED_RATIO = 0.75;
+
+function isTracked(tracker) {
+  const { top, bottom, height } = tracker.getBoundingClientRect();
+  const shown = Math.min(bottom, window.innerHeight) - Math.max(top, 0);
+  return shown >= height * TRACKED_RATIO;
+}
 
 export default {
   name: "PagerVertical",
@@ -66,7 +74,7 @@ export default {
       programmaticScroll: false,
       intersectOptions: {
         handler: this.onIntersect,
-        options: { threshold: [0.75] },
+        options: { threshold: [TRACKED_RATIO] },
       },
     };
   },
@@ -138,16 +146,29 @@ export default {
         this.setActivePage(page, false);
       }
     },
+    catchUpPage(el) {
+      // A pinch around another page than the current one can leave that page on
+      // screen. Its tracker came into view while the trackers were off.
+      const pages = [...el.querySelectorAll(".pageTracker")]
+        .filter((tracker) => isTracked(tracker))
+        .map((tracker) => +tracker.dataset.page);
+      if (pages.length && !pages.includes(this.storePage)) {
+        this.setActivePage(pages[0], false);
+      }
+    },
     onScroll() {
-      this._throttledScrollImpl();
+      if (!this._isZooming) this._throttledScrollImpl();
     },
     onZoomStart() {
+      this._isZooming = true;
       // The pages move under the trackers, which is not reading on.
       this.intersectorOn = false;
       this.programmaticScroll = true;
     },
     onZoomEnd() {
+      this._isZooming = false;
       this.programmaticScroll = false;
+      this._wasZoomed = true;
     },
     _scrollImpl() {
       if (this.programmaticScroll) {
@@ -156,6 +177,10 @@ export default {
       this.intersectorOn = true;
       const el = this.$refs.verticalScroll?.$el;
       if (!el) return;
+      if (this._wasZoomed) {
+        this._wasZoomed = false;
+        this.catchUpPage(el);
+      }
       const scrollTop = el.scrollTop;
       if (this.storePage === 0 && scrollTop === 0) {
         this.setBookChangeFlag("prev");

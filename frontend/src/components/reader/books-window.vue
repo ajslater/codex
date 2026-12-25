@@ -117,6 +117,12 @@ export default {
 /* Layered: these rules beat Vuetify's component CSS by position,
  * and lose to a `color`/utility prop, which is the intended order. */
 @layer codex-components {
+  #booksWindow {
+    /* The browser scrolls the pages. A pinch zooms only the pages, not the
+     * browser's view, see scale-for-scroll.vue. */
+    touch-action: pan-x pan-y;
+  }
+
   :deep(.windowItem) {
     /* keeps clickable area full screen when image is small */
     min-height: 100vh;

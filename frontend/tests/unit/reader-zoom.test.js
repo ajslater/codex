@@ -21,6 +21,14 @@ const SCALE_PROPERTY = "--codex-reader-scale";
 
 const wrappers = [];
 
+function doubleTap(wrapper, at) {
+  const { element } = wrapper.find("img");
+  for (let tap = 0; tap < 2; tap++) {
+    touch(element, "touchstart", [at]);
+    touch(element, "touchend", [], [at]);
+  }
+}
+
 // Lays the page out as the browser would: its size follows the scale last
 // drawn, and it moves against the scroll.
 function layOut(wrapper) {
@@ -60,9 +68,12 @@ function makePinia(scale) {
 }
 
 function mountScaler({ scale = 1, slot } = {}) {
+  const booksWindow = document.createElement("div");
+  booksWindow.id = "booksWindow";
+  document.body.append(booksWindow);
   return track(
     mount(ScaleForScroll, {
-      attachTo: document.body,
+      attachTo: booksWindow,
       slots: { default: slot ?? "<div class='page'><img /></div>" },
       global: {
         plugins: [makePinia(scale), vuetify],
@@ -80,6 +91,36 @@ function press(key, init = {}) {
   }
 }
 
+const toTouch = ({ x, y }, identifier) => ({
+  identifier,
+  clientX: x,
+  clientY: y,
+});
+
+// Two fingers one above the other, `apart` around a point.
+const fingers = ({ x, y }, apart) => [
+  { x, y: y - apart / 2 },
+  { x, y: y + apart / 2 },
+];
+
+function pinch(target, ...steps) {
+  const [[start, apart], ...moves] = steps;
+  touch(target, "touchstart", fingers(start, apart));
+  for (const [at, distance] of moves) {
+    touch(target, "touchmove", fingers(at, distance));
+  }
+}
+
+// `touches` is every finger on the screen after the event.
+function touch(target, type, touches, changed = touches) {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.assign(event, {
+    touches: touches.map((at, index) => toTouch(at, index)),
+    changedTouches: changed.map((at, index) => toTouch(at, index)),
+  });
+  target.dispatchEvent(event);
+}
+
 function track(wrapper) {
   wrappers.push(wrapper);
   return wrapper;
@@ -90,6 +131,7 @@ afterEach(() => {
     wrapper.unmount();
   }
   wrappers.length = 0;
+  document.querySelector("#booksWindow")?.remove();
   document.scrollingElement.scrollTop = 0;
 });
 
@@ -189,6 +231,156 @@ describe("ScaleForScroll anchor", () => {
     dispatchEvent(new Event("wheel"));
 
     expect(wrapper.emitted("zoomStart")).toHaveLength(1);
+    expect(wrapper.emitted("zoomEnd")).toHaveLength(1);
+  });
+});
+
+describe("ScaleForScroll pinch", () => {
+  // 90% across the page and 80% down it.
+  const START = Object.freeze({ x: 940, y: 720 });
+  let setScale;
+
+  const mountPinched = (options) => {
+    const wrapper = mountScaler(options);
+    setScale = vi.spyOn(useReaderStore(), "setScale");
+    return { wrapper, el: layOut(wrapper), stage: wrapper.find(".page") };
+  };
+  const lift = (target) => touch(target, "touchend", [], fingers(START, 100));
+
+  test("draws the page while the fingers move and zooms once they lift", async () => {
+    const { wrapper, el, stage } = mountPinched();
+    const end = { x: 900, y: 700 };
+
+    // On the books window, as one on a page-turn zone is.
+    const { parentElement: booksWindow } = wrapper.element;
+    pinch(booksWindow, [START, 100], [START, 150], [end, 200]);
+    await vi.waitFor(() =>
+      expect(stage.element.style.transform).toContain("scale(2)"),
+    );
+    expect(setScale).not.toHaveBeenCalled();
+    expect(wrapper.element.style.getPropertyValue(SCALE_PROPERTY)).toBe("1");
+    expect(wrapper.emitted("zoomStart")).toHaveLength(1);
+
+    touch(booksWindow, "touchend", fingers(end, 200).slice(0, 1));
+    touch(booksWindow, "touchend", []);
+    expect(stage.element.style.transform).toBe("");
+    await flushPromises();
+
+    expect(setScale).toHaveBeenCalledExactlyOnceWith(2);
+    const rect = el.getBoundingClientRect();
+    expect(rect.width).toBe(1200);
+    expect(rect.left + rect.width * 0.9).toBeCloseTo(end.x);
+    expect(rect.top + rect.height * 0.8).toBeCloseTo(end.y);
+  });
+
+  test("that ends where it began changes nothing", async () => {
+    const { wrapper, stage } = mountPinched({ scale: 2 });
+    wrapper.element.scrollLeft = 300;
+
+    pinch(stage.element, [START, 100], [START, 180], [START, 100]);
+    lift(stage.element);
+    await flushPromises();
+
+    expect(setScale).not.toHaveBeenCalled();
+    expect(wrapper.element.scrollLeft).toBe(300);
+    expect(stage.element.style.transform).toBe("");
+    expect(wrapper.emitted("zoomEnd")).toHaveLength(1);
+  });
+
+  test("by two fingers that move together scrolls the page with them", async () => {
+    const { wrapper, stage } = mountPinched({ scale: 2 });
+    wrapper.element.scrollLeft = 300;
+
+    pinch(stage.element, [START, 100], [{ x: 900, y: 650 }, 100]);
+    lift(stage.element);
+    await flushPromises();
+
+    expect(setScale).not.toHaveBeenCalled();
+    expect(wrapper.element.scrollLeft).toBe(340);
+    expect(document.scrollingElement.scrollTop).toBe(70);
+  });
+
+  test("is taken by the page on screen, not one the pager keeps ready", () => {
+    const { wrapper, stage } = mountPinched();
+    const { element } = wrapper;
+    element.parentElement.classList.add("v-window-item");
+
+    pinch(stage.element, [START, 100], [START, 200]);
+    lift(stage.element);
+    expect(setScale).not.toHaveBeenCalled();
+
+    element.parentElement.classList.add("v-window-item--active");
+    pinch(stage.element, [START, 100], [START, 200]);
+    lift(stage.element);
+    expect(setScale).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ScaleForScroll double-tap", () => {
+  test.each([
+    ["zooms from 100% to 200%", 1, 2],
+    ["returns to 100% from 200%", 2, 1],
+    ["returns to 100% from any other zoom", 1.37, 1],
+  ])("%s, once", async (_name, scale, expected) => {
+    const wrapper = mountScaler({ scale });
+    layOut(wrapper);
+    const setScale = vi.spyOn(useReaderStore(), "setScale");
+
+    doubleTap(wrapper, { x: 700, y: 400 });
+    // Some browsers also call it a double-click.
+    await wrapper.trigger("dblclick");
+
+    expect(setScale).toHaveBeenCalledExactlyOnceWith(expected);
+  });
+
+  test("keeps the tapped point under the finger", async () => {
+    const wrapper = mountScaler();
+    const el = layOut(wrapper);
+
+    doubleTap(wrapper, { x: 940, y: 720 });
+    await flushPromises();
+
+    const rect = el.getBoundingClientRect();
+    expect(rect.left + rect.width * 0.9).toBeCloseTo(940);
+    expect(rect.top + rect.height * 0.8).toBeCloseTo(720);
+  });
+
+  test("a mouse double-click after a touch still steps", async () => {
+    const wrapper = mountScaler();
+    touch(wrapper.element, "touchstart", [{ x: 1, y: 1 }]);
+    touch(wrapper.element, "touchend", [], [{ x: 1, y: 1 }]);
+
+    await wrapper.trigger("pointerdown", { pointerType: "mouse" });
+    await wrapper.trigger("dblclick");
+
+    expect(useReaderStore().clientSettings.scale).toBe(1.25);
+  });
+});
+
+describe("ScaleForScroll in the vertical reader", () => {
+  test("the virtual scroller learns the real place once the zoom is over", async () => {
+    const wrapper = mountScaler({
+      slot: `<div class='scroller'>
+        <div style='padding-top: 100px'><div class='page'><img /></div></div>
+      </div>`,
+    });
+    await wrapper.setProps({ verticalPage: 2 });
+    layOut(wrapper);
+    const scroller = wrapper.find(".scroller").element;
+    const told = [];
+    scroller.addEventListener("scroll", () => {
+      told.push(scroller.scrollTop);
+    });
+
+    useReaderStore().setScale(2);
+    await flushPromises();
+    scroller.scrollTop = 750;
+    scroller.dispatchEvent(new Event("scroll"));
+    expect(new Set(told)).toEqual(new Set([101]));
+
+    // Turning the page ends it, as scrolling does.
+    await wrapper.setProps({ verticalPage: 3 });
+    expect(told.at(-1)).toBe(750);
     expect(wrapper.emitted("zoomEnd")).toHaveLength(1);
   });
 });

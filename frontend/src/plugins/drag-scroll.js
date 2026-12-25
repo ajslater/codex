@@ -13,6 +13,11 @@ const dragScrollDirective = {
     let isDragging = false;
 
     const onPointerDown = (e) => {
+      // A second finger is a pinch, not a drag.
+      if (!e.isPrimary) {
+        onPointerUp();
+        return;
+      }
       // Don't intercept clicks on interactive children
       if (e.target.closest("button, a, input, [role=button]")) return;
       startX = e.clientX;

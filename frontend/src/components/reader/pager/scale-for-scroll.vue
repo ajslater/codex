@@ -4,6 +4,9 @@
     class="scaleForScroll"
     :style="style"
     @dblclick="onDoubleClick"
+    @pointerdown="onPointerDown"
+    @touchend.passive="onTouchEnd"
+    @touchstart.passive="onTouchStart"
   >
     <slot />
   </div>
@@ -12,16 +15,28 @@
 <script>
 import { mapActions, mapState } from "pinia";
 
+import { trackDoubleTaps } from "@/components/reader/pager/double-tap";
+import {
+  previewPinch,
+  releasedScale,
+  watchPinch,
+} from "@/components/reader/pager/pinch-zoom";
 import {
   findAnchor,
   findContent,
   holdAnchors,
+  scrollToAnchor,
 } from "@/components/reader/pager/zoom-anchor";
 import {
   nextZoomStep,
   previousZoomStep,
 } from "@/components/reader/pager/zoom-steps";
 import { SCALE_DEFAULT, useReaderStore } from "@/stores/reader";
+
+// The pager keeps the pages around the one on screen, in window items of
+// their own.
+const HIDDEN_PAGES = ".v-window-item:not(.v-window-item--active)";
+const DOUBLE_TAP_SCALE = 2;
 
 export default {
   name: "ScaleForScroll",
@@ -65,8 +80,25 @@ export default {
       this.zoomStaged = to !== SCALE_DEFAULT && anchors.length > 0;
       this.holdAnchors(anchors);
     },
+    verticalPage() {
+      // The vertical reader scrolls to a page it is sent to.
+      this._hold?.end();
+    },
+  },
+  created() {
+    this._doubleTaps = trackDoubleTaps();
+  },
+  mounted() {
+    // The page-turn zones lie over the pages but are not inside this element.
+    this._stopPinch = watchPinch(this.$el.closest("#booksWindow"), {
+      onStart: this.onPinchStart,
+      onMove: this.onPinchMove,
+      onEnd: this.onPinchEnd,
+    });
   },
   beforeUnmount() {
+    this._stopPinch();
+    this._pinch?.preview.clear();
     this._hold?.end();
   },
   methods: {
@@ -81,12 +113,14 @@ export default {
       // anew each time would add up the rounding of every scroll.
       if (!this._zoomPoint && this._anchors) return this._anchors;
       this._zoomPoint = undefined;
+      const [x, y] = this.findAnchorsAt(point);
+      return x ? [x, this.findVerticalAnchor() ?? y] : [];
+    },
+    findAnchorsAt(point) {
       const content = findContent(this.$el, point);
-      if (!content) return [];
-      return [
-        findAnchor(content, "x", point.x),
-        this.findVerticalAnchor() ?? findAnchor(content, "y", point.y),
-      ];
+      return content
+        ? ["x", "y"].map((axis) => findAnchor(content, axis, point[axis]))
+        : [];
     },
     findVerticalAnchor() {
       if (this.verticalPage === undefined) return;
@@ -103,12 +137,8 @@ export default {
     holdAnchors(anchors) {
       this._hold?.end();
       if (!anchors.length) return;
-      const scroller =
-        this.verticalPage === undefined
-          ? { x: this.$el, y: document.scrollingElement }
-          : { x: this.$el.firstElementChild, y: this.$el.firstElementChild };
       this.$emit("zoomStart");
-      const hold = holdAnchors(this.$el, scroller, anchors, () => {
+      const hold = holdAnchors(this.$el, this.scrollers(), anchors, () => {
         this._anchors = undefined;
         this.$emit("zoomEnd");
       });
@@ -116,13 +146,75 @@ export default {
       this._anchors = anchors;
       this.$nextTick(hold.start);
     },
+    scrollers() {
+      return this.verticalPage === undefined
+        ? { x: this.$el, y: document.scrollingElement }
+        : { x: this.$el.firstElementChild, y: this.$el.firstElementChild };
+    },
+    zoomAround(anchors, scale) {
+      // For the scale watcher to hold.
+      if (anchors.length) this._anchors = anchors;
+      this.setScale(scale);
+    },
     clearSelection() {
       // Desktop safari often selects text on double-click.
       if (globalThis.getSelection) {
         globalThis.getSelection().removeAllRanges();
       }
     },
+    onPointerDown({ pointerType }) {
+      this._isTouch = pointerType === "touch";
+    },
+    onTouchStart(event) {
+      this._isTouch = true;
+      this._doubleTaps.start(event);
+    },
+    onTouchEnd(event) {
+      const point = this._doubleTaps.end(event);
+      if (!point) return;
+      this.zoomAround(
+        this.findAnchorsAt(point),
+        this.scale === SCALE_DEFAULT ? DOUBLE_TAP_SCALE : SCALE_DEFAULT,
+      );
+    },
+    onPinchStart(point) {
+      if (this.$el.closest(HIDDEN_PAGES)) return;
+      const anchors = this.findAnchorsAt(point);
+      if (!anchors.length) return;
+      const stage = this.scrollers().x.firstElementChild;
+      this._pinch = { anchors, preview: previewPinch(stage), isMoved: false };
+      return this.scale;
+    },
+    onPinchMove(pinch) {
+      if (!this._pinch.isMoved) {
+        this._pinch.isMoved = true;
+        this.$emit("zoomStart");
+      }
+      this._pinch.preview.show(pinch);
+    },
+    onPinchEnd(pinch) {
+      const { anchors, preview, isMoved } = this._pinch;
+      this._pinch = undefined;
+      if (!isMoved) return;
+      // The pages take their real size and place before the next frame.
+      preview.clear();
+      for (const anchor of anchors) {
+        anchor.at = pinch.at[anchor.axis];
+      }
+      const scale = releasedScale(pinch);
+      if (scale === this.scale) {
+        const scrollers = this.scrollers();
+        for (const anchor of anchors) {
+          scrollToAnchor(anchor, scrollers[anchor.axis]);
+        }
+        this.$emit("zoomEnd");
+      } else {
+        this.zoomAround(anchors, scale);
+      }
+    },
     onDoubleClick(event) {
+      // A double-tap, which some browsers also report as this.
+      if (this._isTouch) return;
       this.clearSelection();
       const step = event.shiftKey ? previousZoomStep : nextZoomStep;
       const scale = step(this.scale);
@@ -139,5 +231,24 @@ export default {
   overflow: scroll;
   // one finger horizontal scrolling for mobile safari
   -webkit-overflow-scrolling: touch;
+}
+
+// A page shorter than the window is drawn past its end by a pinch.
+.scaleForScroll[data-pinched] {
+  position: relative;
+  min-height: 100vh;
+}
+
+// As large as the pages were when the pinch started. Pages drawn smaller
+// would shorten the scroll, and the browser would then move them.
+.scaleForScroll[data-pinched]::after,
+.scaleForScroll :deep([data-pinched])::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--codex-pinch-width);
+  height: var(--codex-pinch-height);
+  pointer-events: none;
 }
 </style>

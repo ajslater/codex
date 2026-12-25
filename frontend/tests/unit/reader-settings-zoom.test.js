@@ -76,6 +76,12 @@ describe("ReaderSettingsZoom slider", () => {
     expect(wrapper.find(".v-slider-thumb__label").text()).toBe("175%");
   });
 
+  test("shows a pinched zoom to the percent, between two steps", () => {
+    const { wrapper } = mountZoom({ scale: 2.37 });
+
+    expect(wrapper.find(".v-slider-thumb__label").text()).toBe("237%");
+  });
+
   test.each([
     ["an image page", {}],
     ["a PDF shown as images", { fileType: "PDF", pdfRenderMode: "image" }],

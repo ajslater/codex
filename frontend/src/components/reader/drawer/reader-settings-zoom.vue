@@ -23,7 +23,8 @@
       @start="isDragging = true"
       @update:model-value="onUpdate"
     >
-      <template #thumb-label="{ modelValue }">{{ modelValue }}%</template>
+      <!-- Not the slider's own value, which is rounded to its step. -->
+      <template #thumb-label>{{ percent }}%</template>
     </v-slider>
   </div>
 </template>

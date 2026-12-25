@@ -10,6 +10,8 @@ border-radius: 128px;
 
 ### ✨ Added
 
+- On a touch screen, pinch or double-tap the reader's page to zoom only the
+  page, not the toolbars.
 - Zoom the reader with the `+`, `-` and `0` keys, and zoom out with shift and a
   double-click.
 - A zoom slider in the reader sidebar.
@@ -31,7 +33,7 @@ border-radius: 128px;
 
 - Toolbars, the sidebar and their buttons keep clear of the notch or island in
   every view.
-- Pinching the page, or moving a pinch-zoomed page, no longer turns it.
+- Pinching the page no longer turns it.
 - Browsers that cannot name their timezone, or send a malformed one, no longer
   cause failing requests or server errors.
 
