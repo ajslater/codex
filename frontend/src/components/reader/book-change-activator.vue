@@ -11,6 +11,7 @@
 import { mapActions } from "pinia";
 
 import BookChangeDrawer from "@/components/reader/book-change-drawer.vue";
+import { usePinchZoomed } from "@/components/reader/use-pinch-zoomed";
 import { useReaderStore } from "@/stores/reader";
 
 export default {
@@ -24,9 +25,12 @@ export default {
       required: true,
     },
   },
+  setup() {
+    return { isPinchZoomed: usePinchZoomed() };
+  },
   computed: {
     show() {
-      return this.bookChangeShow(this.computedDirection);
+      return !this.isPinchZoomed && this.bookChangeShow(this.computedDirection);
     },
     computedDirection() {
       return this.normalizeDirection(this.direction);

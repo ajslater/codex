@@ -3,7 +3,6 @@
     :key="isVertical"
     :disabled="disabled"
     class="readerNavButton"
-    :class="classes"
     :title="title"
     :to="toRoute"
     @click="onClick"
@@ -45,15 +44,7 @@ export default {
           };
         }
       },
-      isBookPrev: (state) => Boolean(state.routes.books.prev),
-      isBookNext: (state) => Boolean(state.routes.books.next),
     }),
-    classes() {
-      return {
-        readerNavButtonLeft: !this.isBookPrev && this.value === 0,
-        readerNavButtonRight: !this.isBookNext && this.value != 0,
-      };
-    },
     title() {
       return "Page " + this.value;
     },
@@ -81,13 +72,5 @@ export default {
   padding-left: 15px;
   padding-right: 15px;
   color: rgb(var(--v-theme-text-primary));
-}
-
-.readerNavButtonLeft {
-  padding-left: max(15px, calc(env(safe-area-inset-left) / 3)) !important;
-}
-
-.readerNavButtonRight {
-  padding-right: max(15px, calc(env(safe-area-inset-right) / 3)) !important;
 }
 </style>

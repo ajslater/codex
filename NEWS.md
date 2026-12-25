@@ -18,11 +18,22 @@ border-radius: 128px;
 
 - Double-click zooms the reader in smaller steps from the fitted page, around
   the point you click.
+- The reader's page-turn zones are narrower, a quarter of the width on each
+  side.
+- The browser's covers use the whole width of a phone held sideways.
 
 ### 🔥 Removed
 
 - The zoom reset icon over the page. Reset zoom in the reader sidebar or with
   the `0` key.
+
+### 🐛 Fixed
+
+- Toolbars, the sidebar and their buttons keep clear of the notch or island in
+  every view.
+- Pinching the page, or moving a pinch-zoomed page, no longer turns it.
+- Browsers that cannot name their timezone, or send a malformed one, no longer
+  cause failing requests or server errors.
 
 ## v2.9.0 - Page Bookmarks
 

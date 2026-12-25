@@ -11,7 +11,7 @@
     touchless
   >
     <router-link
-      :class="{ navLink: true, [cursorClass]: true }"
+      :class="{ navLink: true, [cursorClass]: true, [drawerLocation]: true }"
       :to="route"
       :aria-label="label"
       :title="label"
@@ -108,7 +108,17 @@ export default {
   height: 100%;
 }
 
-$iconSize: 25%;
+// The arrow is centred in what the safe area leaves of the drawer.
+.left {
+  padding-left: var(--codex-safe-left);
+}
+
+.right {
+  padding-right: var(--codex-safe-right);
+}
+
+// A third of the drawer keeps the arrow 31px wide on a 375px phone.
+$iconSize: calc(100% / 3);
 
 .bookChangeIcon {
   top: 50%;

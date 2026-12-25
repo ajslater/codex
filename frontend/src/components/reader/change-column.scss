@@ -1,6 +1,6 @@
 // Width of the prev/next-book change column. Shared with
 // ``book-change-drawer`` so the drawer's width matches the column.
-$change-column-width: 33vw;
+$change-column-width: 25vw;
 
 // Self-layered: `@use` emits a partial's CSS at the top of the
 // consuming stylesheet, outside any @layer the consumer writes, so a
@@ -12,5 +12,8 @@ $change-column-width: 33vw;
     top: 48px;
     height: calc(100vh - 96px);
     width: $change-column-width;
+    // A long press or a drag on a zone is not meant for the link itself.
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
   }
 }

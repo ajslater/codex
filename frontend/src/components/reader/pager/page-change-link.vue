@@ -7,18 +7,23 @@
     :class="{
       [directionClass]: true,
     }"
+    draggable="false"
     @click="$event.stopImmediatePropagation()"
   />
 </template>
 <script>
 import { mapActions, mapState } from "pinia";
 
+import { usePinchZoomed } from "@/components/reader/use-pinch-zoomed";
 import { useReaderStore } from "@/stores/reader";
 
 export default {
   name: "PageChangeLink",
   props: {
     direction: { type: String, required: true },
+  },
+  setup() {
+    return { isPinchZoomed: usePinchZoomed() };
   },
   head() {
     return this.prefetchLinks(this.params, this.computedDirection);
@@ -34,6 +39,7 @@ export default {
       return this.normalizeDirection(this.direction);
     },
     show() {
+      if (this.isPinchZoomed) return false;
       return this.computedDirection === "prev"
         ? !this.isFirstPage
         : !this.isLastPage;

@@ -5,7 +5,7 @@
  * profile diff. HTTP layer is mocked.
  */
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/v4/auth", () => ({
   getAdminFlags: vi.fn(),
@@ -39,6 +39,13 @@ const DEFAULTS = Object.freeze({
   browser: { topCollection: "folders", readState: "UNREAD" },
   reader: { fitTo: "H" },
 });
+
+// The zone the browser names for itself; restore the mock after use.
+function browserZoneIs(timeZone) {
+  return vi
+    .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+    .mockReturnValue({ timeZone });
+}
 
 function sessionResponse(extra = {}) {
   return {
@@ -139,6 +146,43 @@ describe("useAuthStore — resetPassword", () => {
       password: "newpw",
     });
     expect(ok).toBe(false);
+  });
+});
+
+describe("useAuthStore — setTimezone", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sends the browser's zone for a visitor who may browse", async () => {
+    browserZoneIs("America/Los_Angeles");
+    const store = useAuthStore();
+    store.adminFlags.nonUsers = true;
+    await store.setTimezone();
+    expect(API.updateTimezone).toHaveBeenCalledWith("America/Los_Angeles");
+  });
+
+  it("sends it for a logged-in user", async () => {
+    browserZoneIs("Europe/Kyiv");
+    const store = useAuthStore();
+    store.user = { id: 1 };
+    await store.setTimezone();
+    expect(API.updateTimezone).toHaveBeenCalledWith("Europe/Kyiv");
+  });
+
+  it("sends nothing when the browser cannot name its zone", async () => {
+    browserZoneIs();
+    const store = useAuthStore();
+    store.adminFlags.nonUsers = true;
+    await store.setTimezone();
+    expect(API.updateTimezone).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing for a visitor who may not browse", async () => {
+    browserZoneIs("America/Los_Angeles");
+    const store = useAuthStore();
+    await store.setTimezone();
+    expect(API.updateTimezone).not.toHaveBeenCalled();
   });
 });
 

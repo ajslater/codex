@@ -19,9 +19,10 @@ export default {
 <style scoped lang="scss">
 .paginationToolbar {
   position: fixed !important;
-  bottom: env(safe-area-inset-bottom);
+  bottom: 0px;
   width: 100%;
-  padding: 0px;
+  padding: 0px var(--codex-safe-right) var(--codex-safe-bottom)
+    var(--codex-safe-left);
   z-index: 20;
 }
 </style>

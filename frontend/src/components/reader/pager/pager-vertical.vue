@@ -220,7 +220,7 @@ export default {
     min-width: calc(100% * var(--codex-reader-stage, 1));
   }
 
-  $pageTrackerBaseHeight: calc(100vh - env(safe-area-inset-bottom));
+  $pageTrackerBaseHeight: calc(100vh - var(--codex-safe-bottom));
 
   .pageTrackerRail {
     position: absolute;
@@ -241,7 +241,9 @@ export default {
   }
 
   .pageTrackerToolbars {
-    height: calc(($pageTrackerBaseHeight - 154px - 32px) * 0.95) !important;
+    height: calc(
+      ($pageTrackerBaseHeight - var(--codex-safe-top) - 154px - 32px) * 0.95
+    ) !important;
   }
 }
 </style>

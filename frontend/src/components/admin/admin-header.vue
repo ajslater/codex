@@ -80,14 +80,14 @@ export default {
   #adminHeader {
     position: fixed;
     top: 0px;
-    padding-top: env(safe-area-inset-top);
     z-index: 10;
     display: block;
     width: 100%;
   }
 
   .drawerMargin {
-    width: calc(100% - 256px) !important;
+    // The drawer is always open here, and it has the right edge.
+    width: calc(100% - 256px - var(--codex-safe-right)) !important;
   }
 
   .invisible {
@@ -99,8 +99,18 @@ export default {
   }
 
   #titleBar {
-    padding-left: env(safe-area-inset-left);
-    padding-right: 0px; // given to settings button.
+    padding-top: var(--codex-safe-top);
+  }
+
+  #titleBar,
+  .adminTabs {
+    padding-left: var(--codex-safe-left);
+    padding-right: var(--codex-safe-right);
+  }
+
+  .drawerMargin #titleBar,
+  .drawerMargin .adminTabs {
+    padding-right: 0px;
   }
 
   #adminTitle {
