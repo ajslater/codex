@@ -12,6 +12,13 @@ border-radius: 128px;
 
 - Shift and `-` zooms the reader out from the main keyboard, not only the
   numpad.
+- Quoted dates in a search, such as `date:"2 weeks ago"`, find the right comics.
+
+### 🔒 Security
+
+- Malformed or very long searches can no longer tie up the server. Thanks to
+  Siwen Jin, Jiahao Zeng, Yanwei Sun and Zifeng Kang of Beijing University of
+  Posts and Telecommunications for the report.
 
 ## v2.9.1
 

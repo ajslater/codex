@@ -34,6 +34,9 @@ _ISTARTSWITH_QEURY_VALUE = re.compile(r"\*$")
 _SIZE_UNITS = MappingProxyType(
     {"kb": 1024, "mb": 1024**2, "gb": 1024**3, "tb": 1024**4, "b": 1}
 )
+# The search help offers English phrases only. Without a language dateparser
+# tries every locale on each word, about 4 ms for one that is not a date.
+_DATE_LANGUAGES = ("en",)
 _DB_OPS = BaseDatabaseOperations(None)  # only uses prep_for_like_query — no connection
 
 
@@ -92,7 +95,7 @@ def _cast_value(rel, rel_class, value) -> int | Decimal | bool | date | datetime
     elif rel_class == BooleanField:
         value = value not in FALSY
     elif rel_class in (DateField, DateTimeField):
-        value = parse(value)
+        value = parse(value, languages=_DATE_LANGUAGES)
         if rel_class == DateField and value:
             value = value.date()
     # (CharField, TextField):

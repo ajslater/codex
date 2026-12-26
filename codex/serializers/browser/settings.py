@@ -23,6 +23,7 @@ from codex.choices.browser import (
     BROWSER_VIEW_MODE_CHOICES,
     clean_table_columns,
 )
+from codex.models.settings import MAX_SEARCH_LEN
 from codex.serializers.browser.filters import BrowserSettingsFilterInputSerializer
 from codex.serializers.fields import TimestampField
 from codex.serializers.fields.browser import OrderByField
@@ -110,7 +111,7 @@ class BrowserFilterChoicesInputSerializer(JSONFieldSerializer):
 
     filters = BrowserSettingsFilterInputSerializer(required=False)
     # NOT Sanitized because so complex.
-    search = CharField(allow_blank=True, required=False)
+    search = CharField(allow_blank=True, required=False, max_length=MAX_SEARCH_LEN)
 
 
 class BrowserSettingsSerializerBase(BrowserFilterChoicesInputSerializer):
@@ -137,7 +138,8 @@ class OPDSSettingsSerializer(BrowserSettingsSerializerBase):
 
     limit = IntegerField(required=False)
     opds_metadata = BooleanField(required=False)
-    query = CharField(allow_blank=True, required=False)  # OPDS 2.0
+    # OPDS 2.0
+    query = CharField(allow_blank=True, required=False, max_length=MAX_SEARCH_LEN)
 
 
 class BrowserSettingsSerializer(BrowserSettingsSerializerBase):
