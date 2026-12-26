@@ -23,6 +23,7 @@ from codex.choices.browser import (
     BROWSER_VIEW_MODE_CHOICES,
     clean_table_columns,
 )
+from codex.models.settings import SettingsBrowser
 from codex.serializers.browser.filters import BrowserSettingsFilterInputSerializer
 from codex.serializers.fields import TimestampField
 from codex.serializers.fields.browser import OrderByField
@@ -33,6 +34,8 @@ from codex.serializers.fields.collection import (
 from codex.serializers.mixins import JSONFieldSerializer
 from codex.serializers.settings import SettingsInputSerializer
 
+# The stored column's width bounds what a request may ask to parse.
+_MAX_SEARCH_LEN = SettingsBrowser._meta.get_field("search").max_length
 # Sorts worth remembering per top collection. ``search_score`` only means
 # anything while a search is running, so it never enters the memory.
 _MEMORABLE_ORDER_BY_KEYS = frozenset(BROWSER_ORDER_BY_CHOICES.keys()) - {"search_score"}
@@ -110,7 +113,7 @@ class BrowserFilterChoicesInputSerializer(JSONFieldSerializer):
 
     filters = BrowserSettingsFilterInputSerializer(required=False)
     # NOT Sanitized because so complex.
-    search = CharField(allow_blank=True, required=False)
+    search = CharField(allow_blank=True, required=False, max_length=_MAX_SEARCH_LEN)
 
 
 class BrowserSettingsSerializerBase(BrowserFilterChoicesInputSerializer):
@@ -137,7 +140,8 @@ class OPDSSettingsSerializer(BrowserSettingsSerializerBase):
 
     limit = IntegerField(required=False)
     opds_metadata = BooleanField(required=False)
-    query = CharField(allow_blank=True, required=False)  # OPDS 2.0
+    # OPDS 2.0
+    query = CharField(allow_blank=True, required=False, max_length=_MAX_SEARCH_LEN)
 
 
 class BrowserSettingsSerializer(BrowserSettingsSerializerBase):

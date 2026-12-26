@@ -59,7 +59,9 @@ _NON_FTS_COLUMNS = frozenset(
     }
 )
 _VALID_COLUMNS = frozenset(_FTS_COLUMNS | _NON_FTS_COLUMNS)
-_QUOTES_REXP = r"\".*?\""
+# Negated classes, not lazy ``.*?``: a lazy scan for a closing delimiter that
+# is not there runs to the end of the text from every opening one.
+_QUOTES_REXP = r'"[^"\n]*"'
 _COLUMN_EXPRESSION_OPERATORS_REXP = (
     rf"(?:{_QUOTES_REXP})|(?P<star>\B[\*\<\>]\w|\.{{2,}}|\w\*\w)"
 )
@@ -67,9 +69,11 @@ _COLUMN_EXPRESSION_OPERATORS_RE = re.compile(_COLUMN_EXPRESSION_OPERATORS_REXP)
 _FTS_OPERATORS = frozenset({"and", "not", "or", "near"})
 _FTS_OPERATOR_REXP = rf"(?P<operator>\b{'|'.join(_FTS_OPERATORS)}\b)"
 _FTS_OPERATOR_RE = re.compile(_FTS_OPERATOR_REXP, flags=re.IGNORECASE)
-_MULTI_COL_REXP = r"(?P<multi_col>\{.*?\})"
+_MULTI_COL_REXP = r"(?P<multi_col>\{[^{}\n]*\})"
 _SINGLE_COL_REXP = r"(?P<col>[a-z_]+)"
-_EXP_REXP = rf"\s*(?P<exp>\(.*?\)|{_QUOTES_REXP}|\S+)"
+# A quoted string inside a group may hold parentheses.
+_PAREN_GROUP_REXP = rf'\((?:[^()"\n]|{_QUOTES_REXP})*\)'
+_EXP_REXP = rf"\s*(?P<exp>{_PAREN_GROUP_REXP}|{_QUOTES_REXP}|\S+)"
 _COL_REXP = rf"({_MULTI_COL_REXP}|{_SINGLE_COL_REXP}):{_EXP_REXP}"
 _TOKEN_PRE_OP_REXP = r"(?:(?P<preop>and|or|not)\s+)?"  # noqa: S105
 _TOKEN_REXP = rf"(?P<token>{_TOKEN_PRE_OP_REXP}{_COL_REXP}|\S+)"

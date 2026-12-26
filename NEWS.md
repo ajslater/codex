@@ -13,6 +13,10 @@ border-radius: 128px;
 - Shift and `-` zooms the reader out from the main keyboard, not only the
   numpad.
 
+### 🔒 Security
+
+- Malformed or very long searches can no longer tie up the server.
+
 ## v2.9.1
 
 ### ✨ Added
