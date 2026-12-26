@@ -1,4 +1,11 @@
 [project]
+name = "codex"
+version = "2.9.2"
+description = "A comic archive web server."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "GPL-3.0-only"
+keywords = ["cb7", "cbr", "cbt", "cbz", "comic", "pdf"]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Environment :: Web Environment",
@@ -16,22 +23,23 @@ classifiers = [
   "Topic :: Multimedia :: Graphics :: Viewers",
 ]
 dependencies = [
+  "Pillow~=13.0",
   "adrf~=0.1.12",
   "asgiref~=3.12",
   "bidict~=0.23",
   "channels~=4.2",
-  "comicbox[jxl,pdf]~=5.10.1",
+  "comicbox[jxl,pdf]~=5.10.2",
   "cryptography>=48.0.0",
   "dateparser~=1.2",
+  "django~=6.0",
   "django-allauth[socialaccount]~=65.13",
   "django-cachalot~=2.8",
   "django-cors-headers~=4.0",
   "django-rest-registration~=0.9",
   "django-vite~=3.1",
+  "djangorestframework~=3.16",
   "djangorestframework-camel-case~=1.4",
   "djangorestframework-jsonapi~=9.0",
-  "djangorestframework~=3.16",
-  "django~=6.0",
   "drf-spectacular~=0.28",
   "granian~=2.8",
   "humanize~=4.12",
@@ -39,7 +47,6 @@ dependencies = [
   "loguru~=0.8.0",
   "nh3~=0.2",
   "packaging>=24.0",
-  "Pillow~=13.0",
   "psutil~=7.1",
   "requests-cache~=1.2",
   "servestatic[brotli]~=4.1",
@@ -49,24 +56,17 @@ dependencies = [
   "watchfiles>=1.1.1",
   "zipstream-ng~=1.8",
 ]
-description = "A comic archive web server."
-keywords = ["cb7", "cbr", "cbt", "cbz", "comic", "pdf"]
-readme = "README.md"
-requires-python = ">=3.12"
-license = "GPL-3.0-only"
-name = "codex"
-version = "2.9.2"
 
 [[project.authors]]
 name = "AJ Slater"
 email = "aj@slater.net"
 
 [project.urls]
-News = "https://codex-comic-reader.readthedocs.io/NEWS/"
-Documentation = "https://codex-comic-reader.readthedocs.io"
 Demo = "https://demo.codex-reader.app/"
 "Docker Image" = "https://github.com/ajslater/codex/pkgs/container/codex"
+Documentation = "https://codex-comic-reader.readthedocs.io"
 Issues = "https://github.com/ajslater/codex/issues"
+News = "https://codex-comic-reader.readthedocs.io/NEWS/"
 Source = "https://github.com/ajslater/codex"
 
 [project.scripts]
@@ -84,6 +84,8 @@ dev = [
   "toml-cli~=0.7",
 ]
 build = ["resvg-py~=0.6.0"]
+ci = []
+docs = ["zensical~=0.1"]
 lint = [
   "basedpyright~=1.38",
   "codespell~=2.4",
@@ -109,8 +111,6 @@ test = [
   "pytest-xdist~=3.8",
   "rnc2rng~=2.7",
 ]
-docs = ["zensical~=0.1"]
-ci = []
 
 [build-system]
 requires = ["uv_build~=0.13"]
@@ -249,7 +249,6 @@ make = "build-choices build-frontend collectstatic build-only"
 dist = true
 
 [tool.pytest]
-minversion = "9.0"
 addopts = [
   "-p",
   "tests.pytest_config_dir",
@@ -272,9 +271,10 @@ addopts = [
   "-ra",
 ]
 junit_family = "xunit2"
+minversion = "9.0"
+pythonpath = ["."]
 strict = true
 testpaths = ["tests"]
-pythonpath = ["."]
 DJANGO_SETTINGS_MODULE = "codex.settings"
 
 [tool.radon]
