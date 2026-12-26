@@ -681,7 +681,7 @@ requires-dist = [
     { name = "asgiref", specifier = "~=3.12" },
     { name = "bidict", specifier = "~=0.23" },
     { name = "channels", specifier = "~=4.2" },
-    { name = "comicbox", extras = ["jxl", "pdf"], specifier = "~=5.10.1" },
+    { name = "comicbox", extras = ["jxl", "pdf"], specifier = "~=5.10.2" },
     { name = "cryptography", specifier = ">=48.0.0" },
     { name = "dateparser", specifier = "~=1.2" },
     { name = "django", specifier = "~=6.0" },
@@ -762,7 +762,7 @@ wheels = [
 
 [[package]]
 name = "comicbox"
-version = "5.10.1"
+version = "5.10.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bidict" },
@@ -796,9 +796,9 @@ dependencies = [
     { name = "xmltodict" },
     { name = "zipremove" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/36/00/d34dd7e8f714412bcb943c636f17cd0f09104705355be2b33aa7454948f0/comicbox-5.10.1.tar.gz", hash = "sha256:9e22a93944c9e549b42734dc01a45caffe15aa9ec933ab3d01c61fcce9ab1936", size = 1877163, upload-time = "2026-12-19T02:48:50.591Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2f/c0/9ec93d2c80da297ecddd0975e14589e199cdff8e117a6dd2815e7685c267/comicbox-5.10.2.tar.gz", hash = "sha256:e891a7f44d3a2fa13e06a9b8f67ef6df1f56bde15e166168c1fcd9e5cc77ed23", size = 1893001, upload-time = "2026-12-26T21:34:41.045Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e7/6b/ba5b66c4a47b001ce6db0e1e282bae1a1e9fc4590aed174dbffe293b5f47/comicbox-5.10.1-py3-none-any.whl", hash = "sha256:6d80a33cd5af8307e68a6ce55d15db2059018b37bd826800f7c0e7c5186430cd", size = 722422, upload-time = "2026-12-19T02:48:48.424Z" },
+    { url = "https://files.pythonhosted.org/packages/42/1d/7ee78484d142a66e5a7e804afe548e2b3fedfac829f139900f7ea7a7ebf6/comicbox-5.10.2-py3-none-any.whl", hash = "sha256:15f954a9ab2bde1f0706c623eba7a3be9976807051953558ce1865fb57b7cc4f", size = 722431, upload-time = "2026-12-26T21:34:39.426Z" },
 ]
 
 [package.optional-dependencies]
@@ -2202,15 +2202,15 @@ wheels = [
 
 [[package]]
 name = "mokkari"
-version = "5.3.0"
+version = "5.4.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e9/8b/ba95825bddc354a450e7bf87d7f7039d3b134fc3500f3cdbbbdbd0154596/mokkari-5.3.0.tar.gz", hash = "sha256:62344b8828bb6c1a0af4fce46eb6e99425886f48a06a091ba0c7cace01cd3d79", size = 162663, upload-time = "2026-12-12T17:59:33.04Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/86/cd/716d7555c690a990f80fdfbc7a1958bd24ca9d2831d60f56e5cbf87cca5a/mokkari-5.4.1.tar.gz", hash = "sha256:2787fcb5b13e219f8d19fae8174dfd3b9109fffd86286c04ca18a9d56e2dbcb5", size = 167315, upload-time = "2026-12-26T16:41:50.775Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/41/74/c7b25a1fe4ed869edc13a1b57bb3063c5517959031062e191e904fb6a1f5/mokkari-5.3.0-py3-none-any.whl", hash = "sha256:4cfee80d3328bb39c3ab3ce1881e293c8f48df4a466c239af462128b5ed1046c", size = 112999, upload-time = "2026-12-12T17:59:31.782Z" },
+    { url = "https://files.pythonhosted.org/packages/45/72/3507b899e10f427c6866eefa382e4c910f4727ea104bf8111a7c56769ad5/mokkari-5.4.1-py3-none-any.whl", hash = "sha256:03c89369e1c4a901b62cad54f62f8ecdec38115bde83994df09986181b35a92f", size = 115667, upload-time = "2026-12-26T16:41:49.599Z" },
 ]
 
 [[package]]
