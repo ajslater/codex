@@ -4,6 +4,7 @@ import re
 from functools import cached_property, lru_cache
 from types import MappingProxyType
 
+from django.db.models import DateField
 from django.db.models.query_utils import Q
 from loguru import logger
 
@@ -59,6 +60,10 @@ _NON_FTS_COLUMNS = frozenset(
     }
 )
 _VALID_COLUMNS = frozenset(_FTS_COLUMNS | _NON_FTS_COLUMNS)
+# DateTimeField is a DateField.
+_DATE_COLUMNS = frozenset(
+    field.name for field in Comic._meta.concrete_fields if isinstance(field, DateField)
+)
 # Negated classes, not lazy ``.*?``: a lazy scan for a closing delimiter that
 # is not there runs to the end of the text from every opening one.
 _QUOTES_REXP = r'"[^"\n]*"'
@@ -73,7 +78,16 @@ _MULTI_COL_REXP = r"(?P<multi_col>\{[^{}\n]*\})"
 _SINGLE_COL_REXP = r"(?P<col>[a-z_]+)"
 # A quoted string inside a group may hold parentheses.
 _PAREN_GROUP_REXP = rf'\((?:[^()"\n]|{_QUOTES_REXP})*\)'
-_EXP_REXP = rf"\s*(?P<exp>{_PAREN_GROUP_REXP}|{_QUOTES_REXP}|\S+)"
+# One operand, spaces and all: "2 weeks ago", a range with a quoted end such as
+# "3 days ago".."today", or 'this year'. An apostrophe closes a phrase only at
+# the end of a word.
+_BARE_REXP = r"[^\s()\",]"
+_PHRASE_REXP = (
+    rf"{_QUOTES_REXP}(?:\.{{2,}}+(?:{_QUOTES_REXP}|{_BARE_REXP}++))?"
+    rf"|{_BARE_REXP}*+(?<=\.\.){_QUOTES_REXP}"
+    r"|'[^'\n]+'(?!\S)"
+)
+_EXP_REXP = rf"\s*(?P<exp>{_PAREN_GROUP_REXP}|(?P<phrase>{_PHRASE_REXP})|\S+)"
 _COL_REXP = rf"({_MULTI_COL_REXP}|{_SINGLE_COL_REXP}):{_EXP_REXP}"
 _TOKEN_PRE_OP_REXP = r"(?:(?P<preop>and|or|not)\s+)?"  # noqa: S105
 _TOKEN_REXP = rf"(?P<token>{_TOKEN_PRE_OP_REXP}{_COL_REXP}|\S+)"
@@ -130,7 +144,7 @@ def _add_fts_token(fts_tokens, token) -> None:
     fts_tokens.append(token)
 
 
-def _parse_column_match(preop, col, exp, field_tokens, *, path_allowed) -> bool:
+def _parse_column_match(preop, col, exp, field_tokens, *, phrase, path_allowed) -> bool:
     col = _ALIAS_FIELD_MAP.get(col.lower(), col.lower())
 
     # Compound aliases expand into OR queries across multiple columns.
@@ -144,6 +158,10 @@ def _parse_column_match(preop, col, exp, field_tokens, *, path_allowed) -> bool:
     if col == "path" and not path_allowed:
         return True
     if col in _NON_FTS_COLUMNS or _is_column_operators_used(exp):
+        if phrase and col in _DATE_COLUMNS:
+            # The field parser makes an operand of each bare word, and the
+            # words of a date are one value.
+            exp = f'"{exp}"'
         _add_field_token(preop, col, exp, field_tokens)
         return True
     return False
@@ -157,8 +175,12 @@ def _preparse_token(match, field_tokens, fts_tokens, *, path_allowed) -> None:
     multi_col = match.group("multi_col")
     col = match.group("col")
     exp = match.group("exp")
+    phrase = bool(match.group("phrase"))
     if exp:
         exp = exp.strip("'").strip('"')
+    if phrase:
+        # A range's inner quotes
+        exp = exp.replace('"', "")
     if multi_col or not col or not exp:
         # I could add multi-col to field groups, but nobody will care.
         _add_fts_token(fts_tokens, token)
@@ -166,7 +188,7 @@ def _preparse_token(match, field_tokens, fts_tokens, *, path_allowed) -> None:
 
     preop = match.group("preop")
     if not _parse_column_match(
-        preop, col, exp, field_tokens, path_allowed=path_allowed
+        preop, col, exp, field_tokens, phrase=phrase, path_allowed=path_allowed
     ):
         if col and exp:
             token = f"{col}:{exp}"

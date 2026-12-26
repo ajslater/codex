@@ -3,9 +3,10 @@
 import copy
 import re
 from functools import lru_cache
+from time import time
 from typing import Any
 
-from django.db.models import Q
+from django.db.models import DateField, Q
 from lark import Lark, Token, Transformer, Tree
 
 from codex.models.base import MAX_NAME_LEN, BaseModel
@@ -131,8 +132,10 @@ def _build_field_query(
     model: type[BaseModel],
     *,
     many_to_many: bool,
+    minute: int = 0,
 ) -> Q:
     """Build the Q tree for a field:expression pair. Cached."""
+    del minute  # Only a part of the cache key.
     # Allow negative column search
     begin_not_match = _BEGIN_NOT_RE.search(exp)
     if begin_not_match:
@@ -166,5 +169,9 @@ def get_field_query(
     callers (``_hoist_filters``) mutate ``child.negated`` on the returned
     tree's children.
     """
-    cached = _build_field_query(rel, rel_class, exp, model, many_to_many=many_to_many)
+    # A date such as "2 weeks ago" counts from now, so its tree is kept a minute.
+    minute = int(time() // 60) if issubclass(rel_class, DateField) else 0
+    cached = _build_field_query(
+        rel, rel_class, exp, model, many_to_many=many_to_many, minute=minute
+    )
     return copy.deepcopy(cached)

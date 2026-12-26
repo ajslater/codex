@@ -12,6 +12,7 @@ border-radius: 128px;
 
 - Shift and `-` zooms the reader out from the main keyboard, not only the
   numpad.
+- Quoted dates in a search, such as `date:"2 weeks ago"`, find the right comics.
 
 ### 🔒 Security
 
