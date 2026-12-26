@@ -14,6 +14,7 @@ from loguru import logger
 from codex.choices.browser import admin_default_route_for, coherent_top_collection
 from codex.collection import Collection
 from codex.models.settings import (
+    MAX_SEARCH_LEN,
     ClientChoices,
     SettingsBase,
     SettingsBrowser,
@@ -358,6 +359,11 @@ class SettingsBaseView(AuthFilterGenericAPIView, ABC):
         result: dict = {}
         for key in instance.DIRECT_KEYS:
             result[key] = getattr(instance, key)
+        if len(result["search"]) > MAX_SEARCH_LEN:
+            # SQLite ignores the column's width. A row older than the limit on
+            # requests, or restored from a backup, can hold a search too long
+            # to parse, so it is no search.
+            result["search"] = ""
 
         # Show — from the related SettingsBrowserShow row.
         show_obj = instance.show

@@ -47,6 +47,8 @@ const ZOOM_KEYS = Object.freeze({
   // The unshifted + key
   "=": nextZoomStep,
   "-": previousZoomStep,
+  // The shifted - key
+  _: previousZoomStep,
   0: () => SCALE_DEFAULT,
 });
 

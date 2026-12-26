@@ -1,6 +1,6 @@
 """User/session settings models."""
 
-from typing import override
+from typing import cast, override
 
 from django.conf import settings
 from django.contrib.sessions.models import Session
@@ -438,6 +438,10 @@ class SettingsBrowser(SettingsBase):
                 name="unique_settingsbrowser_session",
             ),
         )
+
+
+# The longest search a request may send or a stored row may apply.
+MAX_SEARCH_LEN = cast("int", SettingsBrowser._meta.get_field("search").max_length)
 
 
 ###################
