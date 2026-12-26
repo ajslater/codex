@@ -16,7 +16,9 @@ border-radius: 128px;
 
 ### 🔒 Security
 
-- Malformed or very long searches can no longer tie up the server.
+- Malformed or very long searches can no longer tie up the server. Thanks to
+  Siwen Jin, Jiahao Zeng, Yanwei Sun and Zifeng Kang of Beijing University of
+  Posts and Telecommunications for the report.
 
 ## v2.9.1
 
