@@ -68,13 +68,14 @@ services:
             start_period: 15s
 ```
 
-> [!WARNING]
+> [!NOTE]
 >
-> The `compose.yaml` example mounts `/comics` read-only (`:ro`), which is safe
-> for browsing. But **editing tags writes back to your comic files**, so to use
-> tag editing you must remove the `:ro` flag and make sure the container user
-> (`PUID`/`PGID`) has write permission to the comics. The `docker` example above
-> already mounts `/comics` writable.
+> Both examples mount `/comics` writable because **tagging writes back to your
+> comic files**. The container user (`PUID`/`PGID`) also needs write permission
+> to the comics. If you never want Codex to change your comic files, add `:ro`
+> to the end of the comics volume to mount it read-only; tag writes then fail
+> with an error. To protect a single library instead, mark it Read Only in its
+> admin settings.
 
 Special volume setup for a CIFS share:
 
