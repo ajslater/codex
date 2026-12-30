@@ -12,11 +12,15 @@ TOP_PATH = Path(__file__).parent.parent
 SRC_IMG_PATH = TOP_PATH / Path("img")
 STATIC_IMG_PATH = TOP_PATH / Path("codex/static_src/img")
 _COVER_RATIO = 1.5372233400402415
+# The logo's own dark. A maskable icon must be opaque out to its corners: the
+# launcher cuts the shape, and iOS paints anything transparent black.
+_MASKABLE_BACKGROUND = '<rect width="512" height="512" fill="#1e1e1e" />\n'
+# Every raster size each svg is rendered at.
 ICONS = MappingProxyType(
     {
-        "logo": (32, 32),
-        "logo-maskable": (180, 180),
-        "comic": (165, round(165 * _COVER_RATIO)),
+        "logo": ((32, 32), (192, 192), (512, 512)),
+        "logo-maskable": ((180, 180), (192, 192), (512, 512)),
+        "comic": ((165, round(165 * _COVER_RATIO)),),
         "publisher": (),
         "imprint": (),
         "series": (),
@@ -36,7 +40,9 @@ def create_maskable_icon(input_path):
     for line in lines:
         modified_lines.append(line)
         if 'inkscape:label="logo"' in line:
-            modified_lines.append('    transform="matrix(0.80,0,0,0.80,51.5,51.5)"')
+            modified_lines.append('    transform="matrix(0.80,0,0,0.80,51.5,51.5)"\n')
+        elif "</defs>" in line:
+            modified_lines.append(_MASKABLE_BACKGROUND)
 
     output_path = SRC_IMG_PATH / "logo-maskable.svg"
     with output_path.open("w") as f:
@@ -49,7 +55,7 @@ def svg_to_png(input_path, output_path, width, height):
     output_path.write_bytes(bytes(png))
 
 
-def transform_icon(name, size):
+def transform_icon(name, sizes):
     """Transform svgs into optimized svgs and pngs."""
     svg_name = name + ".svg"
     input_svg_path = SRC_IMG_PATH / svg_name
@@ -65,19 +71,16 @@ def transform_icon(name, size):
             (SRC_IMG_PATH / "comic.svg").touch()
         shutil.copy(input_svg_path, output_svg_path)
 
-    if not size:
-        return
-    width, height = size
-
-    output_png_name = f"{name}-{width}"
-    output_png_path = STATIC_IMG_PATH / (output_png_name + ".png")
-    output_webp_path = STATIC_IMG_PATH / (output_png_name + ".webp")
-    do_gen_png = (
-        not output_webp_path.exists()
-        or output_webp_path.stat().st_mtime < input_svg_mtime
-    )
-    if do_gen_png:
-        svg_to_png(input_svg_path, output_png_path, width, height)
+    for width, height in sizes:
+        output_png_name = f"{name}-{width}"
+        output_png_path = STATIC_IMG_PATH / (output_png_name + ".png")
+        output_webp_path = STATIC_IMG_PATH / (output_png_name + ".webp")
+        do_gen_png = (
+            not output_webp_path.exists()
+            or output_webp_path.stat().st_mtime < input_svg_mtime
+        )
+        if do_gen_png:
+            svg_to_png(input_svg_path, output_png_path, width, height)
 
 
 def picopt():
@@ -88,8 +91,8 @@ def picopt():
 
 def main():
     """Create all icons."""
-    for name, size in ICONS.items():
-        transform_icon(name, size)
+    for name, sizes in ICONS.items():
+        transform_icon(name, sizes)
     picopt()
 
 

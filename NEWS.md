@@ -6,6 +6,19 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.9.3
+
+### ✨ Added
+
+- Android and desktop browsers show screenshots of Codex when you install it as
+  an app.
+- The README explains installing Codex as an app, and that Android needs HTTPS.
+
+### 🐛 Fixed
+
+- The installed app's icon fills its whole shape on iPhone, iPad and Android.
+- The offline page has a Try again button and reconnects by itself.
+
 ## v2.9.2
 
 ### 🐛 Fixed
