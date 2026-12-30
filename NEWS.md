@@ -10,6 +10,8 @@ border-radius: 128px;
 
 ### ✨ Added
 
+- Full Screen in the sidebar, the reader's toolbar and on the reader's `f` key,
+  where the browser allows it. iPhones do not.
 - Android and desktop browsers show screenshots of Codex when you install it as
   an app.
 - The README explains installing Codex as an app, and that Android needs HTTPS.

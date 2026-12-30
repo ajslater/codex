@@ -60,7 +60,10 @@ describe("ReaderToolbarTop tags dialog", () => {
 
   test("the m key still opens it", () => {
     const { openMetadata, wrapper } = mountToolbar();
-    wrapper.vm._keyUpListener({ key: "m", stopPropagation() {} });
+    wrapper.vm._keyUpListener(
+      { key: "m", stopPropagation() {} },
+      { isModified: false },
+    );
     expect(openMetadata).toHaveBeenCalledOnce();
   });
 });
