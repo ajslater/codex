@@ -76,7 +76,7 @@
     @update:model-value="$emit('update', { cacheBook: $event })"
   />
   <v-radio-group
-    v-if="isPDF && !standalone"
+    v-if="CAN_RENDER_PDF && isPDF && !standalone"
     v-tooltip="{
       openDelay,
       text:
@@ -113,6 +113,7 @@
 import { mapActions, mapState } from "pinia";
 
 import READER_CHOICES from "@/choices/reader-choices.json";
+import { CAN_RENDER_PDF } from "@/platform";
 import { VERTICAL_READING_DIRECTIONS, useReaderStore } from "@/stores/reader";
 
 export default {
@@ -148,6 +149,7 @@ export default {
   emits: ["update", "clear"],
   data() {
     return {
+      CAN_RENDER_PDF,
       openDelay: 2000,
       standaloneChoices: Object.freeze({
         fitTo: READER_CHOICES.FIT_TO,
@@ -159,8 +161,8 @@ export default {
     ...mapState(useReaderStore, {
       storeIsVertical: "isVertical",
       isPDF: "isPDF",
+      pdfRenderMode: "pdfRenderMode",
       storeChoices: (state) => state.choices,
-      pdfRenderMode: (state) => state.clientSettings?.pdfRenderMode || "auto",
     }),
     isVertical() {
       return this.standalone

@@ -19,6 +19,7 @@ border-radius: 128px;
 
 ### 🐛 Fixed
 
+- PDF pages with text display on iOS 16 and other Safari versions before 17.4.
 - The installed app's icon fills its whole shape on iPhone, iPad and Android.
 - The offline page has a Try again button and reconnects by itself.
 - The installed app shows the Codex logo while it opens on iPhone and iPad.

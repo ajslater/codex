@@ -212,7 +212,8 @@ The oldest browsers Codex supports, and what each version covers:
 | Firefox                                  | Firefox 140    | Firefox ESR 140                                                    |
 
 Every browser on an iPhone or iPad uses Safari's engine, so the iOS version is
-what counts there.
+what counts there. On Safari older than 17.4, PDF pages with text display as
+images.
 
 ### Install Codex as an App
 

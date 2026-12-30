@@ -10,6 +10,7 @@ import BROWSER_DEFAULTS from "@/choices/browser-defaults.json";
 import READER_CHOICES from "@/choices/reader-choices.json";
 import READER_DEFAULTS from "@/choices/reader-defaults.json";
 import { getFullComicName } from "@/comic-name";
+import { CAN_RENDER_PDF } from "@/platform";
 import router from "@/plugins/router";
 import { browserRouteParams } from "@/route";
 import { useBrowserStore } from "@/stores/browser";
@@ -189,6 +190,12 @@ export const useReaderStore = defineStore("reader", {
     },
     isPDF(state) {
       return state.books?.current?.fileType == "PDF";
+    },
+    pdfRenderMode(state) {
+      // Without pdf.js the server has to draw every PDF page.
+      return CAN_RENDER_PDF
+        ? state.clientSettings?.pdfRenderMode || "auto"
+        : "image";
     },
     cacheBook() {
       /*
@@ -1016,6 +1023,10 @@ export const useReaderStore = defineStore("reader", {
         : {};
     },
     // PREFETCH
+    _prefetchServe(book) {
+      // As page.vue asks for a page, or the prefetched URL is never used.
+      return book.fileType === "PDF" ? this.pdfRenderMode : "auto";
+    },
     _prefetchSrc(
       params,
       direction,
@@ -1044,7 +1055,7 @@ export const useReaderStore = defineStore("reader", {
         pk: params.pk,
         page,
         mtime: book.mtime,
-        serve: this.clientSettings?.pdfRenderMode,
+        serve: this._prefetchServe(book),
       };
       return READER_API.getComicPageSource(paramsPlus);
     },
@@ -1074,6 +1085,7 @@ export const useReaderStore = defineStore("reader", {
         return {};
       }
       const pk = book.pk;
+      const serve = this._prefetchServe(book);
       const link = [];
       /*
        * Window the prefetch around the current page instead of
@@ -1099,7 +1111,7 @@ export const useReaderStore = defineStore("reader", {
       const start = Math.max(0, currentPage - PREFETCH_WINDOW);
       const end = Math.min(book.maxPage, currentPage + PREFETCH_WINDOW);
       for (let page = start; page <= end; page++) {
-        const params = { pk, page, mtime: book.mtime };
+        const params = { pk, page, mtime: book.mtime, serve };
         const href = READER_API.getComicPageSource(params);
         if (href) {
           link.push({ ...PREFETCH_LINK, href });
