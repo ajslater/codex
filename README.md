@@ -200,6 +200,30 @@ codex
 
 Once installed and running you may navigate to <http://localhost:9810/>
 
+### Install Codex as an App
+
+Codex can live on your home screen and open in its own window, without the
+browser's address bar.
+
+- **iPhone and iPad:** open Codex in Safari, tap Share, then _Add to Home
+  Screen_. This works from any address, with or without HTTPS.
+- **Android:** open Codex in Chrome and choose _Install app_ from the menu. This
+  needs HTTPS. Over plain HTTP, Chrome only adds a shortcut that opens in the
+  browser.
+- **Desktop:** Chrome and Edge show an install button in the address bar. This
+  needs HTTPS too, except at `http://localhost`.
+
+The page that says Codex is offline, and retries until the server is back, also
+needs HTTPS, on every device.
+
+Codex does not serve HTTPS itself. Two ways to add it:
+
+- A [reverse proxy](#reverse-proxy) with a certificate. If logging in then fails
+  with a 403 error, see [CSRF 403 behind a proxy](#csrf-403-behind-a-proxy).
+- [Tailscale Serve](https://tailscale.com/kb/1312/serve), for devices on your
+  own tailnet: `tailscale serve --bg 9810` gives Codex an HTTPS address with a
+  certificate.
+
 <a name="administration"></a>
 
 ## 👑 Administration

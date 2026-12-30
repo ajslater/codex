@@ -2,20 +2,69 @@
   "name": "Codex",
   "short_name": "Codex",
   "description": "Comic book reader",
+  "id": "{% url 'app:start' %}",
   "scope": "{% url 'app:start' %}",
   "start_url" : "{% url 'app:start' %}",
   "icons": [
     {
       "src": "{% static 'img/logo.svg' %}",
-      "sizes": "any 192x192 512x512",
+      "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "{% static 'img/logo-maskable.svg' %}",
-      "sizes": "any 192x192 512x512",
+      "src": "{% static 'img/logo-192.webp' %}",
+      "sizes": "192x192",
+      "type": "image/webp",
+      "purpose": "any"
+    },
+    {
+      "src": "{% static 'img/logo-512.webp' %}",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    },
+    {
+      "src": "{% static 'img/app-icon.svg' %}",
+      "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
+    },
+    {
+      "src": "{% static 'img/app-icon-192.webp' %}",
+      "sizes": "192x192",
+      "type": "image/webp",
+      "purpose": "maskable"
+    },
+    {
+      "src": "{% static 'img/app-icon-512.webp' %}",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "maskable"
+    }
+  ],
+  {# Chrome takes only JPEG and PNG here, and one aspect ratio per form_factor. #}
+  "screenshots": [
+    {
+      "src": "{% static 'pwa/screenshots/browser-narrow.jpg' %}",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Browse your comics"
+    },
+    {
+      "src": "{% static 'pwa/screenshots/reader-narrow.jpg' %}",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Read a comic"
+    },
+    {
+      "src": "{% static 'pwa/screenshots/browser-wide.jpg' %}",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Browse your comics"
     }
   ],
   "display": "standalone",
@@ -24,6 +73,5 @@
   "background_color": "#2A2A2A",
   "theme_color": "#2A2A2A",
   "dir": "auto",
-  "orientation": "any",
-  "status_bar": "default"
+  "orientation": "any"
 }

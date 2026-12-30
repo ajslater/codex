@@ -6,18 +6,35 @@
       name="viewport"
       content="width=device-width,initial-scale=1.0,viewport-fit=cover"
     />
+    <!-- Served in place of the page that failed, so a reload retries that page. -->
+    <meta http-equiv="refresh" content="10" />
     <title>Codex is offline</title>
     <style>
       body {
+        margin: 0;
+        padding: max(1rem, env(safe-area-inset-top))
+          max(1rem, env(safe-area-inset-right))
+          max(1rem, env(safe-area-inset-bottom))
+          max(1rem, env(safe-area-inset-left));
         text-align: center;
         font-family: sans-serif;
         background-color: #121212;
         color: darkgray;
       }
+      a {
+        display: inline-block;
+        margin-top: 1rem;
+        padding: 1rem 2rem;
+        border-radius: 4px;
+        background-color: #cc7b19;
+        color: black;
+        text-decoration: none;
+      }
     </style>
   </head>
   <body>
     <h1>Can't connect to the Codex server</h1>
-    Check your network connectivity
+    <p>Check your network connectivity. Codex keeps trying to reconnect.</p>
+    <a href="">Try again</a>
   </body>
 </html>
