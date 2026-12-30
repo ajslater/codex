@@ -685,7 +685,7 @@ export const useReaderStore = defineStore("reader", {
        */
       const dedupKey = `reader:loadMtimes:${arcs
         .map((a) => `${a.collection}/${a.pks}`)
-        .sort((a, b) => {
+        .toSorted((a, b) => {
           if (a === b) return 0;
           return a < b ? -1 : 1;
         })

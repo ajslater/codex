@@ -309,7 +309,7 @@ export const useAuthStore = defineStore("auth", {
     async createApiKey({ name, scope }) {
       const response = await API.createApiKey({ name, scope });
       const { key, ...listed } = response.data;
-      this.apiKeys = [...this.apiKeys, listed].sort((a, b) =>
+      this.apiKeys = [...this.apiKeys, listed].toSorted((a, b) =>
         a.name.localeCompare(b.name),
       );
       return key;

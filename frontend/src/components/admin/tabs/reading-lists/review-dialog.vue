@@ -352,7 +352,7 @@ export default {
   },
   computed: {
     ordered() {
-      return [...this.allEntries].sort((a, b) => a.position - b.position);
+      return this.allEntries.toSorted((a, b) => a.position - b.position);
     },
     isSourced() {
       // A list with document or tags sources keeps its collections last.
@@ -384,7 +384,7 @@ export default {
           });
         }
       }
-      return rows.sort((a, b) => a.at - b.at);
+      return rows.toSorted((a, b) => a.at - b.at);
     },
     downTargets() {
       /*

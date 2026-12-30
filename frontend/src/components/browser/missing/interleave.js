@@ -70,7 +70,7 @@ function sorted(items, missing, reverse) {
     index: -1,
   }));
   const sign = reverse ? -1 : 1;
-  return [...placed, ...holes].sort((a, b) => {
+  return [...placed, ...holes].toSorted((a, b) => {
     return a.position === undefined || b.position === undefined
       ? a.index - b.index
       : sign * (a.position - b.position) || a.index - b.index;

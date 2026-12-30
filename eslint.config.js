@@ -7,7 +7,10 @@ import { defineConfig } from "eslint/config";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import baseConfig, { SHARED_RULES } from "./cfg/eslint.config.base.js";
+import baseConfig, {
+  browserFloor,
+  SHARED_RULES,
+} from "./cfg/eslint.config.base.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -116,24 +119,13 @@ export default defineConfig([
       "unicorn/single-line-block-comment-style": "off",
     },
   },
-  {
-    /*
-     * Browser code stays runnable on Safari/iOS 15.4, which is all our own
-     * code requires (structuredClone, Object.hasOwn, Array#at). The RegExp
-     * `v` flag needs Safari 17, and the bundler turns each `v` literal into
-     * a RegExp() call that throws on older Safari, several of them at
-     * startup. `u` gives these ASCII patterns the same strictness.
-     * toSorted/toReversed need Safari 16 and Promise.try 18.2.
-     */
-    files: ["codex/templates/**/*.js", "frontend/src/**/*.js"],
-    name: "codex/browser-floor",
-    rules: {
-      "regexp/require-unicode-sets-regexp": "off",
-      "unicorn/no-array-reverse": "off",
-      "unicorn/no-array-sort": "off",
-      "unicorn/prefer-promise-try": "off",
-    },
-  },
+  /*
+   * Holds browser code to the oldest browsers in .browserslistrc. The rule that
+   * matters most bans the RegExp `v` flag while the floor lacks it: the bundler
+   * turns each `v` literal into a RegExp() call that throws on older Safari,
+   * several of them at startup, so the app never loads. Use `u`.
+   */
+  ...browserFloor(["codex/templates/**/*.js", "frontend/src/**/*.{js,vue}"]),
   {
     files: ["frontend/tests/**/*.js"],
     name: "codex/tests-style",
@@ -143,7 +135,7 @@ export default defineConfig([
     },
   },
   {
-    files: ["eslint.config.js", "cfg/eslint.config.base.js"],
+    files: ["eslint.config.js"],
     rules: {
       "no-secrets/no-secrets": "off",
     },

@@ -550,7 +550,7 @@ export default {
       const owners = new Set([...Object.keys(this.ownerCounts), ...ticked]);
       owners.delete(GLOBAL_OWNER);
       const names = { [GLOBAL_OWNER]: "Global" };
-      for (const owner of [...owners].sort()) {
+      for (const owner of [...owners].toSorted()) {
         names[owner] = owner;
       }
       return checklistItems(names, this.ownerCounts, ticked);

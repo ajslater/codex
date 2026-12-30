@@ -200,6 +200,20 @@ codex
 
 Once installed and running you may navigate to <http://localhost:9810/>
 
+### Supported Browsers
+
+The oldest browsers Codex supports, and what each version covers:
+
+| Browser                                  | Oldest version | Covers                                                             |
+| ---------------------------------------- | -------------- | ------------------------------------------------------------------ |
+| Safari on iPhone and iPad                | iOS 16.6       | iPhone 8, 8 Plus and X, iPad (5th generation), the first iPad Pros |
+| Safari on Mac                            | Safari 16.6    | macOS 11                                                           |
+| Chrome, Edge and other Chromium browsers | Chrome 138     | Android 8, macOS 11                                                |
+| Firefox                                  | Firefox 140    | Firefox ESR 140                                                    |
+
+Every browser on an iPhone or iPad uses Safari's engine, so the iOS version is
+what counts there.
+
 ### Install Codex as an App
 
 Codex can live on your home screen and open in its own window, without the

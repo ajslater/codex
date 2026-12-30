@@ -37,7 +37,7 @@ const COLLECTIONS = Object.freeze([
   "volumes",
   "comics",
 ]);
-export const COLLECTIONS_REVERSED = Object.freeze([...COLLECTIONS].reverse());
+export const COLLECTIONS_REVERSED = Object.freeze(COLLECTIONS.toReversed());
 /*
  * Settings a GET or a save replaces whole instead of merging, so an entry
  * can be removed: a reset returns ``tableColumns`` as ``{}``.
