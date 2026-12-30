@@ -1,5 +1,5 @@
 // The one reader of the browser floor in .browserslistrc. browserFloor() in
-// eslint.config.base.js and a Vite config's build.target both follow it. It
+// eslint.config.web.js and a Vite config's build.target both follow it. It
 // imports only node: built-ins, so a Vite config in frontend/ can load it
 // without the root's node_modules.
 import { readFileSync } from "node:fs";
@@ -73,7 +73,7 @@ function parseQuery(query, file) {
   const engine = ENGINES[name.toLowerCase()];
   if (!engine) {
     throw new Error(
-      `${file}: unknown browser "${name}"; add it to ENGINES in devenv's copy/node_root/cfg/browser-floor.js`,
+      `${file}: unknown browser "${name}"; add it to ENGINES in devenv's copy/web/cfg/browser-floor.js`,
     );
   }
   return { engine, version };

@@ -7,10 +7,8 @@ import { defineConfig } from "eslint/config";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import baseConfig, {
-  browserFloor,
-  SHARED_RULES,
-} from "./cfg/eslint.config.base.js";
+import baseConfig, { SHARED_RULES } from "./cfg/eslint.config.base.js";
+import webConfig, { browserFloor } from "./cfg/eslint.config.web.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -32,6 +30,7 @@ export default defineConfig([
     ],
   },
   ...baseConfig,
+  ...webConfig,
   ...eslintPluginVue.configs["flat/recommended"].map((c) => ({
     ...c,
     files: ["**/*.vue"],
