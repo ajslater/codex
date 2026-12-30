@@ -107,6 +107,10 @@
         <td><v-hotkey keys="m" /></td>
         <td>Show comic's tags</td>
       </tr>
+      <tr v-if="isFullscreenSupported">
+        <td><v-hotkey keys="f" /></td>
+        <td>Full screen on or off</td>
+      </tr>
       <tr>
         <td>Double-click, <v-hotkey keys="plus" /></td>
         <td>Zoom in</td>
@@ -125,10 +129,15 @@
 <script>
 import { mapState } from "pinia";
 
+import { useAppFullscreen } from "@/components/settings/use-app-fullscreen";
 import { useAuthStore } from "@/stores/auth";
 
 export default {
   name: "KeyboardShortcutsTable",
+  setup() {
+    const { isFullscreenSupported } = useAppFullscreen();
+    return { isFullscreenSupported };
+  },
   computed: {
     ...mapState(useAuthStore, {
       isLoggedIn: (state) => Boolean(state.user),

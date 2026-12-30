@@ -12,6 +12,13 @@
           {{ title }}
         </header>
         <v-divider />
+        <CodexListItem
+          v-if="isFullscreenSupported"
+          class="fullscreenItem"
+          :prepend-icon="fullscreenIcon"
+          :title="fullscreenTitle"
+          @click="toggleFullscreen"
+        />
         <slot v-if="isAuthorized" name="panel" />
         <v-divider v-if="isAuthorized" />
         <AuthMenu />
@@ -41,7 +48,9 @@ import { defineAsyncComponent, markRaw } from "vue";
 import ApiAccessButton from "@/components/api-access/api-access-button.vue";
 import ApiAccessDialog from "@/components/api-access/api-access-dialog.vue";
 import AuthMenu from "@/components/auth/auth-menu.vue";
+import CodexListItem from "@/components/codex-list-item.vue";
 import DocsFooter from "@/components/settings/docs-footer.vue";
+import { useAppFullscreen } from "@/components/settings/use-app-fullscreen";
 import VersionFooter from "@/components/settings/version-footer.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useCommonStore } from "@/stores/common";
@@ -57,6 +66,7 @@ export default {
     ApiAccessButton,
     ApiAccessDialog,
     AuthMenu,
+    CodexListItem,
     DocsFooter,
     VersionFooter,
   },
@@ -65,6 +75,9 @@ export default {
       type: String,
       required: true,
     },
+  },
+  setup() {
+    return useAppFullscreen();
   },
   data() {
     return {

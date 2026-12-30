@@ -22,9 +22,10 @@
         <v-spacer />
         <OnlineTagReviewButton class="readerReviewButton" />
         <!--
-          Every control in this row is full size. On phones Reading Lists
-          and Tags hide here and live in the sidebar (reader-comic-actions);
-          the tags dialog stays mounted for the sidebar row and the m key.
+          Every control in this row is full size. On phones Reading Lists,
+          Tags and Full Screen hide here and live in the sidebar
+          (reader-comic-actions, settings-drawer); the tags dialog stays
+          mounted for the sidebar row and the m key.
         -->
         <v-toolbar-items v-if="!empty">
           <ReaderArcSelect />
@@ -58,6 +59,15 @@
           />
         </v-toolbar-items>
         <v-toolbar-items>
+          <v-btn
+            v-if="isFullscreenSupported"
+            class="readerFullscreenButton readerWideOnly"
+            :aria-label="fullscreenTitle"
+            :icon="fullscreenIcon"
+            :title="fullscreenTitle"
+            variant="plain"
+            @click="toggleFullscreen"
+          />
           <SettingsDrawerButton density="default" />
         </v-toolbar-items>
         <template v-if="title" #extension>
@@ -89,6 +99,7 @@ import BookmarkButton from "@/components/reader/bookmarks/bookmark-button.vue";
 import ReaderArcSelect from "@/components/reader/toolbars/top/reader-arc-select.vue";
 import { useReaderKeyUp } from "@/components/reader/use-reader-keyup";
 import SettingsDrawerButton from "@/components/settings/button.vue";
+import { useAppFullscreen } from "@/components/settings/use-app-fullscreen";
 import { useAuthStore } from "@/stores/auth";
 import { useCommonStore } from "@/stores/common";
 import { useReaderStore } from "@/stores/reader";
@@ -103,6 +114,9 @@ export default {
     ReaderArcSelect,
     SettingsDrawerButton,
     ReadingListMenu,
+  },
+  setup() {
+    return useAppFullscreen();
   },
   data() {
     return {
@@ -200,11 +214,18 @@ export default {
         this.setTimestamp();
       }
     },
-    _keyUpListener(event) {
+    _keyUpListener(event, { isModified }) {
       event.stopPropagation();
       switch (event.key) {
         case "Escape":
           this.$refs.closeBook.$el.click();
+          break;
+        case "f":
+        case "F":
+          // Ctrl and Cmd with F are the browser's own Find.
+          if (!isModified) {
+            this.toggleFullscreen();
+          }
           break;
         case "m":
           if (!this.empty) {
@@ -288,12 +309,14 @@ export default {
 }
 
 /* As ReadingListMenu's own button: accented when the comic is in a list. */
-.readerListButton {
+.readerListButton,
+.readerFullscreenButton {
   color: rgb(var(--v-theme-text-secondary));
   opacity: 0.85;
 }
 
-.readerListButton:hover {
+.readerListButton:hover,
+.readerFullscreenButton:hover {
   color: rgb(var(--v-theme-link-hover));
   opacity: 1;
 }
@@ -307,7 +330,7 @@ export default {
   color: rgb(var(--v-theme-link-hover));
 }
 
-/* Phones: Reading Lists and Tags are in the sidebar instead. */
+/* Phones: Reading Lists, Tags and Full Screen are in the sidebar instead. */
 @media #{map.get(vuetify.$display-breakpoints, 'xs')} {
   .readerWideOnly,
   #readerToolbarTop :deep(.tagButton) {

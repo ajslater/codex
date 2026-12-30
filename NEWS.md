@@ -6,6 +6,13 @@ width: 128px;
 border-radius: 128px;
 " />
 
+## v2.9.3
+
+### ✨ Added
+
+- Full Screen in the sidebar, the reader's toolbar and on the reader's `f` key,
+  where the browser allows it. iPhones do not.
+
 ## v2.9.2
 
 ### 🐛 Fixed

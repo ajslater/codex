@@ -164,6 +164,41 @@ describe("useReaderKeyUp", () => {
     });
   });
 
+  describe("in full screen", () => {
+    beforeEach(() => {
+      Object.defineProperty(document, "fullscreenElement", {
+        configurable: true,
+        value: document.documentElement,
+        writable: true,
+      });
+    });
+
+    afterEach(() => {
+      delete document.fullscreenElement;
+    });
+
+    test("Escape is the browser's, though full screen is off by keyup", () => {
+      press("keydown", document.body, "Escape");
+      document.fullscreenElement = null;
+      press("keyup", document.body, "Escape");
+      expect(listener).not.toHaveBeenCalled();
+
+      // The next Escape is the reader's again.
+      tap(document.body, "Escape");
+      expect(listener).toHaveBeenCalledOnce();
+    });
+
+    test("other keys still reach the listener", () => {
+      tap(document.body, "ArrowRight");
+      expect(listener).toHaveBeenCalledOnce();
+    });
+  });
+
+  test("a keyup whose keydown never came is ignored", () => {
+    press("keyup", document.body, "Escape");
+    expect(listener).not.toHaveBeenCalled();
+  });
+
   test("stopping the scope removes the listeners", () => {
     scope.stop();
     tap(document.body, "ArrowRight");

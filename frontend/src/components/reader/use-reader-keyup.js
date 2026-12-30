@@ -27,12 +27,16 @@ keyup neither the target nor the overlay's state shows the key was the
 overlay's. Decide on keydown instead; the capture phase still sees keydowns
 the overlay stops.
 
+Escape in full screen is the browser's: it leaves full screen. Some browsers
+keep its keydown to themselves and send only the keyup, so a keyup with no
+keydown before it is nobody's.
+
 `listener` also gets `{ isModified }`: whether Ctrl or Cmd was held when the key
 went down. By keyup the user may have let go of it first.
 */
 export function useReaderKeyUp(listener) {
-  const overlayKeys = new Set();
-  const modifiedKeys = new Set();
+  // Keys that are down now, by code.
+  const presses = new Map();
   useEventListener(
     document,
     "keydown",
@@ -41,26 +45,28 @@ export function useReaderKeyUp(listener) {
       if (event.repeat) {
         return;
       }
-      if (isInOverlay(event.target) || document.querySelector(OPEN_SELECTOR)) {
-        overlayKeys.add(event.code);
-      } else {
-        overlayKeys.delete(event.code);
-      }
-      if (event.ctrlKey || event.metaKey) {
-        modifiedKeys.add(event.code);
-      } else {
-        modifiedKeys.delete(event.code);
-      }
+      const isTaken =
+        isInOverlay(event.target) ||
+        Boolean(document.querySelector(OPEN_SELECTOR)) ||
+        (event.key === "Escape" && isInFullscreen());
+      const isModified = event.ctrlKey || event.metaKey;
+      presses.set(event.code, { isModified, isTaken });
     },
     { capture: true },
   );
   useEventListener(document, "keyup", (event) => {
-    const isPressedInOverlay = overlayKeys.delete(event.code);
-    const isModified =
-      modifiedKeys.delete(event.code) || event.ctrlKey || event.metaKey;
-    if (isPressedInOverlay || isInOverlay(event.target)) {
+    const press = presses.get(event.code);
+    presses.delete(event.code);
+    if (!press || press.isTaken || isInOverlay(event.target)) {
       return;
     }
+    const isModified = press.isModified || event.ctrlKey || event.metaKey;
     listener(event, { isModified });
   });
+}
+
+function isInFullscreen() {
+  return Boolean(
+    document.fullscreenElement ?? document.webkitFullscreenElement,
+  );
 }
