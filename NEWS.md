@@ -29,6 +29,7 @@ border-radius: 128px;
 - `.browserslistrc` declares the oldest supported browsers, and lint and the
   build follow it: iOS and Safari 16.6, Chrome 138 and Firefox 140. Codex has
   needed Safari 16.4 since v1.8.1.
+- Require Granian 3.0.
 
 ## v2.9.2
 

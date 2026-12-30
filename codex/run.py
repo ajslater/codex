@@ -6,7 +6,7 @@ from os import execv
 
 from django.db import connection, connections
 from granian.constants import HTTPModes, Interfaces
-from granian.server.embed import Server
+from granian.server.embed.asyncio import Server
 from loguru import logger
 from setproctitle import setproctitle
 
