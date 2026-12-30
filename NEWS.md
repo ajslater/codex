@@ -23,12 +23,15 @@ border-radius: 128px;
 - The installed app's icon fills its whole shape on iPhone, iPad and Android.
 - The offline page has a Try again button and reconnects by itself.
 - The installed app shows the Codex logo while it opens on iPhone and iPad.
+- Codex exits with an error when its port is already in use, instead of running
+  without serving.
 
 ### 🧑‍💻 Developer
 
 - `.browserslistrc` declares the oldest supported browsers, and lint and the
   build follow it: iOS and Safari 16.6, Chrome 138 and Firefox 140. Codex has
   needed Safari 16.4 since v1.8.1.
+- Require Granian 3.0.
 
 ## v2.9.2
 
