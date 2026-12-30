@@ -143,8 +143,15 @@ def _silence_disconnects(loop: asyncio.AbstractEventLoop, context: dict) -> None
     loop.default_exception_handler(context)
 
 
-async def _serve(server: Server) -> None:
-    """Run granian until SHUTDOWN_EVENT fires, then stop gracefully."""
+async def _serve(server: Server) -> bool:
+    """
+    Run granian until SHUTDOWN_EVENT fires, then stop gracefully.
+
+    Return False if granian stops by itself first. Its task ends when it
+    cannot bind its address or when its worker dies, and from granian 3.0
+    it ends by raising. Nothing is serving then, so codex must not keep
+    waiting for a shutdown signal.
+    """
     loop = asyncio.get_running_loop()
     loop.set_exception_handler(_silence_disconnects)
     # ``PYTHONDEVMODE=1`` (set by bin/dev-server.sh when DEBUG=1) flips
@@ -157,19 +164,31 @@ async def _serve(server: Server) -> None:
     # without spamming on every normal request.
     loop.slow_callback_duration = 5.0
     server_task = asyncio.create_task(server.serve())
+    shutdown_task = asyncio.create_task(SHUTDOWN_EVENT.wait())
     if WATCH_FOR_CHANGES:
         watch_task = asyncio.create_task(_watch_for_changes())
     else:
         watch_task = None
-    await SHUTDOWN_EVENT.wait()
+    await asyncio.wait(
+        (server_task, shutdown_task), return_when=asyncio.FIRST_COMPLETED
+    )
+    if server_task.done():
+        shutdown_task.cancel()
+        if watch_task:
+            watch_task.cancel()
+        logger.opt(exception=server_task.exception()).critical(
+            "The web server stopped by itself. Shutting down Codex."
+        )
+        return False
     server.stop()
     await server_task
     if watch_task:
         await watch_task
+    return True
 
 
-def run() -> None:
-    """Run Codex."""
+def run() -> bool:
+    """Run Codex. Return False if the web server failed."""
     logger.success(f"Running Codex v{VERSION}")
     # Release the connection ``codex_startup`` opened on this thread. The
     # web process has no use for it until shutdown checkpoints the WAL,
@@ -179,8 +198,9 @@ def run() -> None:
     librarian = LibrarianDaemon(logger, LIBRARIAN_QUEUE, BROADCAST_QUEUE)
     librarian.start()
     server = _build_server()
-    asyncio.run(_serve(server))
+    served = asyncio.run(_serve(server))
     librarian.stop()
+    return served
 
 
 def main() -> None:
@@ -189,9 +209,12 @@ def main() -> None:
     setproctitle(PACKAGE_NAME)
     _raise_fd_limit()
     loguru_init()
+    served = True
     if codex_startup():
-        run()
+        served = run()
     codex_shutdown()
+    if not served:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

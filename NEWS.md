@@ -23,6 +23,8 @@ border-radius: 128px;
 - The installed app's icon fills its whole shape on iPhone, iPad and Android.
 - The offline page has a Try again button and reconnects by itself.
 - The installed app shows the Codex logo while it opens on iPhone and iPad.
+- Codex exits with an error when its port is already in use, instead of running
+  without serving.
 
 ### 🧑‍💻 Developer
 
