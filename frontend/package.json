@@ -27,7 +27,7 @@
     "vue": "^3.5.48",
     "vue-pdf-embed": "^2.1.7",
     "vue-router": "^5.7.7",
-    "vuetify": "^4.4.2",
+    "vuetify": "^4.4.3",
     "xior": "^0.8.5"
   },
   "devDependencies": {

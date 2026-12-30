@@ -15,7 +15,7 @@
         "vue": "^3.5.48",
         "vue-pdf-embed": "^2.1.7",
         "vue-router": "^5.7.7",
-        "vuetify": "^4.4.2",
+        "vuetify": "^4.4.3",
         "xior": "^0.8.5",
       },
       "devDependencies": {
@@ -749,7 +749,7 @@
 
     "vue-router": ["vue-router@5.7.7", "", { "dependencies": { "@vue/devtools-api": "^8.2.1", "confbox": "^0.3.2", "nostics": "^1.4.0", "pathe": "^2.0.3", "picomatch": "^4.0.7", "tinyglobby": "^0.2.17", "unplugin": "^3.7.0" }, "peerDependencies": { "@pinia/colada": "^2.0.2", "@vue/compiler-sfc": "^3.5.34 || ^3.6.0-0 || ^4.0.0-0", "pinia": "^3.0.4 || ^4.0.2", "vite": "^7.3.0 || ^8.0.0", "vue": "^3.5.34 || ^3.6.0-0 || ^4.0.0-0" }, "optionalPeers": ["@pinia/colada", "@vue/compiler-sfc", "pinia", "vite"] }, "sha512-x6Cb/b9aNQo+oU+YgFuHh1rr5ahll9zvoC0WJH85KKo3Uxkce/bY0c1+NdO9vYEBVM3oX+MZ3QEJ49F4xMsZKg=="],
 
-    "vuetify": ["vuetify@4.4.2", "", { "dependencies": { "@vuetify/v0": "^1.2.3" }, "peerDependencies": { "typescript": ">=5.4", "vite-plugin-vuetify": ">=2.1.0", "vue": "^3.5.0 || ^3.6.0-0", "webpack-plugin-vuetify": ">=3.1.0" }, "optionalPeers": ["typescript", "vite-plugin-vuetify", "webpack-plugin-vuetify"] }, "sha512-ig9LyTQHs+vFc9uRgd3bYh5ZF0AWU2qb1Po7eqGDtb2CxdFMcMM9wRM+84f5fFUeShOYgCrmjtTdXuaDaIWByA=="],
+    "vuetify": ["vuetify@4.4.3", "", { "dependencies": { "@vuetify/v0": "^1.5.1" }, "peerDependencies": { "typescript": ">=5.4", "vite-plugin-vuetify": ">=2.1.0", "vue": "^3.5.0 || ^3.6.0-0", "webpack-plugin-vuetify": ">=3.1.0" }, "optionalPeers": ["typescript", "vite-plugin-vuetify", "webpack-plugin-vuetify"] }, "sha512-Ipn6P0JuhlNvZzvdP3lAX2okQvXQieO1RNEI2qVaNNgEHIXFOKgHCC4EOqfBuMc3zAF1NMrXaFNs84HxtVC+Eg=="],
 
     "webpack-virtual-modules": ["webpack-virtual-modules@0.6.2", "", {}, "sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ=="],
 
