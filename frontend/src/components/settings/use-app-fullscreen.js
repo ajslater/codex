@@ -14,9 +14,7 @@ import { computed } from "vue";
 
 export function useAppFullscreen() {
   // iPhones have the methods but refuse the call; this flag says so.
-  const isFullscreenSupported = Boolean(
-    document.fullscreenEnabled ?? document.webkitFullscreenEnabled,
-  );
+  const isFullscreenSupported = Boolean(document.fullscreenEnabled);
   const { isFullscreen, toggle } = useFullscreen(document.documentElement);
 
   const toggleFullscreen = async () => {

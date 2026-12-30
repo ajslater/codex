@@ -42,7 +42,7 @@ function scopeEntries(scope) {
   return Object.entries(scope || {})
     .filter(([, value]) => !BLANK_SCOPE_VALUES.has(value))
     .map(([key, value]) => [key, String(value)])
-    .sort(([a], [b]) => a.localeCompare(b));
+    .toSorted(([a], [b]) => a.localeCompare(b));
 }
 
 const scopeKey = (scope) => JSON.stringify(scopeEntries(scope));
@@ -183,7 +183,7 @@ export const useMetadataStore = defineStore("metadata", {
       Object.assign(tags, state.reprintRows);
       for (const tagObj of Object.values(tags)) {
         // Sort a copy: sorting in place would mutate store state in a getter.
-        tagObj.tags = [...tagObj.tags].sort((a, b) =>
+        tagObj.tags = tagObj.tags.toSorted((a, b) =>
           a.name.localeCompare(b.name),
         );
       }

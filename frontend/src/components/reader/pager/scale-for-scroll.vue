@@ -236,8 +236,6 @@ export default {
 <style scoped lang="scss">
 .scaleForScroll {
   overflow: scroll;
-  // one finger horizontal scrolling for mobile safari
-  -webkit-overflow-scrolling: touch;
   // Set again here because this element scrolls, see books-window.vue.
   touch-action: var(--codex-reader-touch-action, auto);
 }

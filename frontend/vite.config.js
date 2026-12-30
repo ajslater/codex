@@ -11,6 +11,7 @@ import { dynamicBase } from "vite-plugin-dynamic-base";
 import { run } from "vite-plugin-run";
 import vuetify from "vite-plugin-vuetify";
 
+import { BUILD_TARGET } from "../cfg/browser-floor.js";
 import package_json from "./package.json" with { type: "json" };
 
 /*
@@ -240,6 +241,8 @@ const config = defineConfig(({ mode }) => {
         },
       },
       sourcemap: IS_DEV,
+      // The oldest browsers in ../.browserslistrc, which lint follows too.
+      target: BUILD_TARGET,
     },
     define: defineObj,
     dev: {

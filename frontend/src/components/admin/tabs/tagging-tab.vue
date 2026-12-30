@@ -606,14 +606,13 @@ export default {
     },
     moveSource(source, delta) {
       // Swap a source with its enabled neighbour, as the arrow keys do.
-      const order = [...this.activeSources];
-      const from = order.indexOf(source);
+      const sources = this.activeSources;
+      const from = sources.indexOf(source);
       const to = from + delta;
-      if (from === -1 || to < 0 || to >= order.length) {
+      if (from === -1 || to < 0 || to >= sources.length) {
         return;
       }
-      [order[from], order[to]] = [order[to], order[from]];
-      this.saveOrder(order, source);
+      this.saveOrder(sources.with(from, sources[to]).with(to, source), source);
     },
     onHandleKey(event, source) {
       if (event.key === "Escape") {
@@ -668,8 +667,7 @@ export default {
       const above = others.filter(
         (source) => this.rowMiddle(source) < event.clientY,
       ).length;
-      const order = [...others];
-      order.splice(above, 0, this.dragSource);
+      const order = others.toSpliced(above, 0, this.dragSource);
       if (!dequal(order, this.dragOrder)) {
         this.dragOrder = order;
       }

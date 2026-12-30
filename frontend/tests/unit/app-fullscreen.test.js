@@ -23,12 +23,7 @@ function fake(target, name, descriptor) {
   faked.push([target, name]);
 }
 
-// A browser's full screen, with the flag under the given name.
-function fakeFullscreen({
-  flag = "fullscreenEnabled",
-  isEnabled = true,
-  isRefused = false,
-} = {}) {
+function fakeFullscreen({ isEnabled = true, isRefused = false } = {}) {
   let element;
   const change = (to) => {
     element = to;
@@ -41,7 +36,7 @@ function fakeFullscreen({
     change(document.documentElement);
   });
   const exit = vi.fn(async () => change());
-  fake(document, flag, { value: isEnabled });
+  fake(document, "fullscreenEnabled", { value: isEnabled });
   fake(document, "fullscreenElement", { get: () => element });
   fake(document, "webkitIsFullScreen", { get: () => Boolean(element) });
   fake(document, "exitFullscreen", { value: exit });
@@ -136,15 +131,12 @@ describe("where the browser cannot go full screen", () => {
 });
 
 describe("where it can", () => {
-  test.each(["fullscreenEnabled", "webkitFullscreenEnabled"])(
-    "%s draws the row, the button and the shortcut",
-    (flag) => {
-      fakeFullscreen({ flag });
-      expect(sidebarRow(mountDrawer()).exists()).toBe(true);
-      expect(toolbarButton(mountToolbar()).exists()).toBe(true);
-      expect(shortcutKeys(mountShortcuts())).toContain("f");
-    },
-  );
+  test("the row, the button and the shortcut are drawn", () => {
+    fakeFullscreen();
+    expect(sidebarRow(mountDrawer()).exists()).toBe(true);
+    expect(toolbarButton(mountToolbar()).exists()).toBe(true);
+    expect(shortcutKeys(mountShortcuts())).toContain("f");
+  });
 
   test("the sidebar row toggles it and shows the state", async () => {
     const { exit, request } = fakeFullscreen();

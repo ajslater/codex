@@ -14,13 +14,21 @@ border-radius: 128px;
   where the browser allows it. iPhones do not.
 - Android and desktop browsers show screenshots of Codex when you install it as
   an app.
-- The README explains installing Codex as an app, and that Android needs HTTPS.
+- The README explains installing Codex as an app, that Android needs HTTPS, and
+  which browsers Codex supports.
 
 ### 🐛 Fixed
 
+- PDF pages with text display on iOS 16 and other Safari versions before 17.4.
 - The installed app's icon fills its whole shape on iPhone, iPad and Android.
 - The offline page has a Try again button and reconnects by itself.
 - The installed app shows the Codex logo while it opens on iPhone and iPad.
+
+### 🧑‍💻 Developer
+
+- `.browserslistrc` declares the oldest supported browsers, and lint and the
+  build follow it: iOS and Safari 16.6, Chrome 138 and Firefox 140. Codex has
+  needed Safari 16.4 since v1.8.1.
 
 ## v2.9.2
 

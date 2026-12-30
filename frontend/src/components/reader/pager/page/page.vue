@@ -39,6 +39,7 @@ import { defineAsyncComponent, markRaw } from "vue";
 
 import { getComicPageSource } from "@/api/v4/reader";
 import LoadingPage from "@/components/reader/pager/page/page-loading.vue";
+import { CAN_RENDER_PDF } from "@/platform";
 import { useReaderStore } from "@/stores/reader";
 const PDFDoc = markRaw(
   defineAsyncComponent(() => import("@/components/reader/pager/pdf-doc.vue")),
@@ -77,9 +78,7 @@ export default {
     };
   },
   computed: {
-    ...mapState(useReaderStore, {
-      pdfRenderMode: (state) => state.clientSettings?.pdfRenderMode || "auto",
-    }),
+    ...mapState(useReaderStore, ["pdfRenderMode"]),
     isPDF() {
       return this.book.fileType === "PDF";
     },
@@ -176,9 +175,15 @@ export default {
        * means the backend sent ``application/pdf`` — the detector
        * declined to serve as image. Swap to ``<PDFDoc>`` against
        * the same URL and let it render via vue-pdf-embed. For all
-       * other failures, surface the error.
+       * other failures, surface the error. That includes a browser
+       * that can't run pdf.js: it asked for an image to begin with.
        */
-      if (this.isPDF && !this.pdfFallback && !this.usingPDFDoc) {
+      if (
+        CAN_RENDER_PDF &&
+        this.isPDF &&
+        !this.pdfFallback &&
+        !this.usingPDFDoc
+      ) {
         this.pdfFallback = true;
         this.loaded = false;
         return;

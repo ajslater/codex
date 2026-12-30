@@ -63,9 +63,8 @@ export default {
     };
   },
   computed: {
-    ...mapState(useReaderStore, ["isPDF"]),
+    ...mapState(useReaderStore, ["isPDF", "pdfRenderMode"]),
     ...mapState(useReaderStore, {
-      pdfRenderMode: (state) => state.clientSettings.pdfRenderMode,
       scale: (state) => state.clientSettings.scale,
     }),
     isDefault() {

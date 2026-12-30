@@ -1,0 +1,45 @@
+# Browser floor: the oldest browsers this project's web code must run on.
+#
+# This is the one place the floor is declared. devenv ships this file to
+# every project, so change it in devenv (copy/node_root/.browserslistrc),
+# never in a child. cfg/browser-floor.js reads it for ESLint (browserFloor()
+# in cfg/eslint.config.base.js) and for the Vite build target, and
+# eslint-plugin-compat finds it by itself. Run `make kill-eslint_d` after a
+# change.
+#
+# Each line is `<browser> >= <version>`, and each version is the last one the
+# oldest hardware we still support can run. The floor is set from Codex,
+# devenv's largest web project.
+#
+# Why iOS 16 and not 17: Apple backports the same occasional security fixes
+# to iOS 15 through 18, so patches do not separate them. iOS 17 would drop
+# iPhone 8, 8 Plus, X and iPad 5th gen for developer conveniences no user
+# would notice, and the linter would then rewrite regexes to the `v` flag,
+# which stops a page loading on iOS 16.
+#
+# Revisit when:
+# - Apple stops shipping iOS 16.7 security updates;
+# - a dependency raises its own floor (Vuetify, Vue, pdf.js);
+# - a wanted feature needs an API the floor lacks. The lint names the browser
+#   that blocks it, nearly always the two Safari lines.
+# Next steps up: Safari 17.6 (iPad 6th gen, 2017 iPad Pros), then Safari 18
+# (iPhone XS and XR, iPad 7th gen).
+
+# iPhone 8, 8 Plus and X, iPad 5th gen, iPad Pro 9.7" and 12.9" 1st gen
+# (2015 to 2017). Their last OS is iOS/iPadOS 16.7, whose Safari is 16.6.
+# Every browser on iOS uses the same WebKit.
+iOS >= 16.6
+
+# The same engine on the desktop. macOS 11 Big Sur stops at Safari 16.6.
+Safari >= 16.6
+
+# The last Chrome for Android 8 and 9 (Galaxy S8, 2017) and for macOS 11.
+# Stands for Edge, Samsung Internet and other Chromium browsers. caniuse
+# tracks only the newest Chrome for Android, so this line carries the Android
+# floor.
+Chrome >= 138
+
+# Firefox ESR 140, the oldest ESR line that runs Codex (Intl.DurationFormat
+# arrived in Firefox 136). No hardware is stuck here: Firefox 143, the last
+# for Android 5 to 7, is newer.
+Firefox >= 140

@@ -275,7 +275,7 @@ export default {
     },
     toRows(counts) {
       if (!counts) return [];
-      return Object.entries(counts).sort(([a], [b]) => a.localeCompare(b));
+      return Object.entries(counts).toSorted(([a], [b]) => a.localeCompare(b));
     },
   },
 };

@@ -28,7 +28,7 @@ const _collectPks = (items) => {
       pks.add(pk);
     }
   }
-  return [...pks].sort((a, b) => a - b);
+  return [...pks].toSorted((a, b) => a - b);
 };
 
 const _visibleItems = () => {

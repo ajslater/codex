@@ -296,7 +296,7 @@ export default {
         const index = priority.indexOf(s);
         return index === -1 ? priority.length : index;
       };
-      return [...this.sources].sort((a, b) => rank(a) - rank(b));
+      return this.sources.toSorted((a, b) => rank(a) - rank(b));
     },
     configuredSources() {
       // The supported sources with a stored API key, in comicbox's order.
