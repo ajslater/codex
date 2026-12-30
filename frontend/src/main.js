@@ -25,6 +25,16 @@ app.directive("drag-scroller", dragScrollDirective);
 try {
   await router.isReady();
   app.mount("#App");
+  // Safari on an iPhone or iPad, not opened from the Home Screen. A Mac has no
+  // touch points and no launch image.
+  if (
+    "standalone" in navigator &&
+    !navigator.standalone &&
+    navigator.maxTouchPoints > 0
+  ) {
+    const { addLaunchImages } = await import("@/launch-image");
+    addLaunchImages();
+  }
 } catch (error) {
   console.error(error);
 }

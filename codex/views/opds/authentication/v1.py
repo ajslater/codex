@@ -22,7 +22,7 @@ _DOC = MappingProxyType(
         "links": [
             {
                 "rel": "logo",
-                "href": staticfiles_storage.url("img/logo-maskable-180.webp"),
+                "href": staticfiles_storage.url("img/app-icon-180.webp"),
                 "type": MimeType.WEBP,
                 "width": _LOGO_SIZE,
                 "height": _LOGO_SIZE,

@@ -1,6 +1,6 @@
 [project]
 name = "codex"
-version = "2.9.2"
+version = "2.9.3"
 description = "A comic archive web server."
 readme = "README.md"
 requires-python = ">=3.12"
