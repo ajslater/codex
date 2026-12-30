@@ -25,6 +25,11 @@ app.directive("drag-scroller", dragScrollDirective);
 try {
   await router.isReady();
   app.mount("#App");
+  // Safari on an iPhone or iPad, not opened from the Home Screen.
+  if ("standalone" in navigator && !navigator.standalone) {
+    const { addLaunchImages } = await import("@/launch-image");
+    addLaunchImages();
+  }
 } catch (error) {
   console.error(error);
 }
