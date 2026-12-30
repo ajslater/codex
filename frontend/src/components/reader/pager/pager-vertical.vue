@@ -93,10 +93,7 @@ export default {
     items() {
       const len = this.book?.maxPage ? this.book.maxPage + 1 : 0;
       const pages = range(0, len);
-      if (this.isReadInReverse) {
-        pages.reverse();
-      }
-      return pages;
+      return this.isReadInReverse ? pages.toReversed() : pages;
     },
   },
   watch: {
@@ -212,9 +209,9 @@ export default {
        * The previous timeout dropped any user scroll that
        * arrived during the window, since ``onScroll`` returns
        * early when the flag is set. ``scrollend`` fires once
-       * after the smooth-scroll completes (Safari iOS supports
-       * since 16.4), so we land more responsive on fast machines
-       * and still fall back to the timer for older browsers.
+       * after the smooth-scroll completes, so we land more
+       * responsive on fast machines. Safari has it from 26.2;
+       * older ones fall back to the timer.
        */
       const reset = () => {
         this.programmaticScroll = false;

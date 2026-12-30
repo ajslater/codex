@@ -66,7 +66,5 @@ export function useReaderKeyUp(listener) {
 }
 
 function isInFullscreen() {
-  return Boolean(
-    document.fullscreenElement ?? document.webkitFullscreenElement,
-  );
+  return Boolean(document.fullscreenElement);
 }

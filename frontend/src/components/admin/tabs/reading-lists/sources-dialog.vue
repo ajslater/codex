@@ -145,9 +145,9 @@ export default {
       }
     },
     async rank(index, step) {
-      const order = [...this.sources];
-      const [moved] = order.splice(index, 1);
-      order.splice(index + step, 0, moved);
+      const order = this.sources
+        .toSpliced(index, 1)
+        .toSpliced(index + step, 0, this.sources[index]);
       await this.call(
         API.rankSources(
           this.readingList.pk,

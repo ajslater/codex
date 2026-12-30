@@ -166,8 +166,7 @@ export default {
             names.push("ageRatingMetron");
           }
         }
-        names.sort();
-        return names;
+        return names.toSorted();
       },
     }),
     padRight() {

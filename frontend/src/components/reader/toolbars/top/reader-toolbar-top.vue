@@ -351,13 +351,13 @@ export default {
  * button hides too; the page slider's marks still show which pages are
  * bookmarked.
  */
-@media (max-width: 387.98px) {
+@media (width < 388px) {
   .readerReviewButton {
     display: none;
   }
 }
 
-@media (max-width: 306.98px) {
+@media (width < 307px) {
   #readerToolbarTop :deep(.readerBookmarkButton) {
     display: none;
   }

@@ -401,9 +401,11 @@ export default {
            * (the user has rearranged things — don't second-guess
            * their layout).
            */
-          const next = [...this.draft];
-          next.splice(smartInsertIndex(this.draft, key), 0, key);
-          this.draft = next;
+          this.draft = this.draft.toSpliced(
+            smartInsertIndex(this.draft, key),
+            0,
+            key,
+          );
         }
       } else {
         this.draft = this.draft.filter((k) => k !== key);
@@ -480,10 +482,9 @@ export default {
       // After splicing out ``from``, indexes ≥ from shift down by one.
       if (from < to) to -= 1;
       if (from === to) return;
-      const next = [...this.draft];
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      this.draft = next;
+      this.draft = this.draft
+        .toSpliced(from, 1)
+        .toSpliced(to, 0, this.draft[from]);
     },
     onDragEnd() {
       this.draggingIndex = null;
