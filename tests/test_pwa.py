@@ -4,6 +4,7 @@ import json
 import re
 from pathlib import Path
 from typing import Final
+from urllib.parse import urlsplit
 
 import pytest
 from django.conf import settings
@@ -124,6 +125,30 @@ def test_masked_icons_are_opaque(manifest: dict) -> None:
         right, bottom = alpha.width - 1, alpha.height - 1
         for corner in ((0, 0), (right, 0), (0, bottom), (right, bottom)):
             assert alpha.getpixel(corner) == _OPAQUE, url
+
+
+@pytest.mark.django_db
+def test_opds_sign_in_logo_exists() -> None:
+    """The OPDS authentication document links the same app icon."""
+    links = json.loads(_get("/opds/auth/v1"))["links"]
+    href = next(link["href"] for link in links if link["rel"] == "logo")
+    assert _static_file(urlsplit(href).path).name == "app-icon-180.webp"
+
+
+def test_only_hashed_files_are_cached_for_good() -> None:
+    """A file that keeps its name between releases must be fetched again."""
+    prefix = settings.SERVESTATIC_STATIC_PREFIX
+    immutable = settings.SERVESTATIC_IMMUTABLE_FILE_TEST
+    assert immutable("", f"{prefix}/assets/main-v27iCyoy.js")
+    assert immutable("", f"{prefix}/assets/VCard-DVXREB2Q.css")
+    urls = [
+        f"{prefix}/{path.relative_to(_STATIC_SRC).as_posix()}"
+        for path in _STATIC_SRC.rglob("*")
+        if path.is_file()
+    ]
+    # The name the icons had, which reads as a hash.
+    urls.append(f"{prefix}/img/logo-maskable-180.webp")
+    assert [url for url in urls if immutable("", url)] == []
 
 
 def test_service_worker_names_the_version() -> None:

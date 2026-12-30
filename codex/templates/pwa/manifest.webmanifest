@@ -25,19 +25,19 @@
       "purpose": "any"
     },
     {
-      "src": "{% static 'img/logo-maskable.svg' %}",
+      "src": "{% static 'img/app-icon.svg' %}",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
     },
     {
-      "src": "{% static 'img/logo-maskable-192.webp' %}",
+      "src": "{% static 'img/app-icon-192.webp' %}",
       "sizes": "192x192",
       "type": "image/webp",
       "purpose": "maskable"
     },
     {
-      "src": "{% static 'img/logo-maskable-512.webp' %}",
+      "src": "{% static 'img/app-icon-512.webp' %}",
       "sizes": "512x512",
       "type": "image/webp",
       "purpose": "maskable"

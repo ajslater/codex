@@ -19,7 +19,7 @@ _MASKABLE_BACKGROUND = '<rect width="512" height="512" fill="#1e1e1e" />\n'
 ICONS = MappingProxyType(
     {
         "logo": ((32, 32), (192, 192), (512, 512)),
-        "logo-maskable": ((180, 180), (192, 192), (512, 512)),
+        "app-icon": ((180, 180), (192, 192), (512, 512)),
         "comic": ((165, round(165 * _COVER_RATIO)),),
         "publisher": (),
         "imprint": (),
@@ -32,7 +32,7 @@ ICONS = MappingProxyType(
 
 
 def create_maskable_icon(input_path):
-    """Create logo-maskable.svg from logo.svg by editing the XML."""
+    """Create app-icon.svg, the maskable icon, from logo.svg by editing the XML."""
     with input_path.open("r") as f:
         lines = f.readlines()
 
@@ -44,7 +44,7 @@ def create_maskable_icon(input_path):
         elif "</defs>" in line:
             modified_lines.append(_MASKABLE_BACKGROUND)
 
-    output_path = SRC_IMG_PATH / "logo-maskable.svg"
+    output_path = SRC_IMG_PATH / "app-icon.svg"
     with output_path.open("w") as f:
         f.writelines(modified_lines)
 
