@@ -1135,7 +1135,7 @@ up to a minute to reach your reader apps.
     - [PocketBooks](https://pocketbook.ch/)
     - [KYBook 3](http://kybook-reader.com/)
     - [Chunky Comic Reader](https://apps.apple.com/us/app/chunky-comic-reader/id663567628)
-    - [Gutter](https://apps.apple.com/us/app/gutter-comic-reader/id6831270255)
+    - [SpinRack](https://apps.apple.com/us/app/spinrack-comic-reader/id6831270255)
     - [Yomu](https://apps.apple.com/app/yomu/id6760745234)
     - [TapTap](https://apps.apple.com/app/id6816148181)
 - Android
