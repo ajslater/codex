@@ -6,7 +6,7 @@
     :color="notice.error ? 'error' : undefined"
     :timeout="notice.error || notice.action ? ERROR_TIMEOUT : TIMEOUT"
     location="bottom"
-    multi-line
+    min-height="68"
   >
     {{ notice.text }}
     <template #actions>

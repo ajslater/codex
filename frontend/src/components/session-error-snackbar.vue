@@ -4,7 +4,7 @@
     color="error"
     timeout="-1"
     location="top"
-    multi-line
+    min-height="68"
   >
     {{ message }}
     <template #actions>

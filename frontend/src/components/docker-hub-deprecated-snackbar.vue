@@ -4,7 +4,7 @@
     color="warning"
     timeout="-1"
     location="top"
-    multi-line
+    min-height="68"
     vertical
   >
     <div id="dockerHubTitle">Docker Hub image deprecated</div>
