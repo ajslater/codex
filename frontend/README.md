@@ -73,27 +73,14 @@ export type PathParams<E> = E extends { parameters: { path: infer P } }
 The types leave out `readOnly`, limits such as a maximum length, and the type of
 a body that is not JSON, which is `unknown`.
 
-### After a Vuetify version change
+### Vuetify props
 
-`patches/` holds a two-line patch to Vuetify's types. Without it the type check
-accepts misspelled props on Vuetify components. A patch belongs to one version,
-so a new Vuetify drops it, and bun only warns. The type check in `make lint`
-then fails on `src/vuetify-props-check.vue`:
-
-```text
-Unused '@vue-expect-error' directive.
-```
-
-To carry the patch over, in `frontend/`:
-
-1. Rename the file in `patches/` to the new version, and change the version in
-   its `patchedDependencies` entry in `package.json` to match.
-2. Run `bun install`, then `make typecheck-frontend` from the root.
-
-If the patch no longer fits, `bun install` fails. Make it again: remove the old
-file and entry, run `bun patch vuetify`, put the lines of the old patch into
-`node_modules/vuetify/lib/util/defineComponent.types.d.ts`, and run
-`bun patch --commit node_modules/vuetify`.
+`src/vuetify-components.d.ts` makes the type check report misspelled props and
+listeners on Vuetify components, which it otherwise accepts. `paths` in
+`tsconfig.app.json` puts the file in place of `vuetify/components`. It depends
+on Vuetify's internal file layout and on names internal to
+`@vue/content-mapper`. If `src/vuetify-props-check.vue` fails the type check
+after either is updated, that file needs a look.
 
 ## Production
 

@@ -76,7 +76,6 @@ RUN bun install
 # Frontend Node deps
 WORKDIR /app/frontend
 COPY frontend/bun.lock frontend/package.json ./
-COPY frontend/patches ./patches
 RUN bun install
 
 # Full source
