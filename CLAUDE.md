@@ -159,7 +159,8 @@ targets.
 - Browser API collects comics by: publisher, series, folder, arc, volume — the
   `collection` URL param selects which.
 - Choices/enums are shared between frontend and backend via generated JSON
-  (`make build-choices`).
+  (`make build-choices`), each file with its TypeScript types beside it
+  (`<name>.d.json.ts`).
 - The `compose.yaml` `ci` service mirrors the CI Docker build for local testing.
 - **Releases.** Bump the version and add its `## vX.Y.Z[ - Title]` NEWS.md
   section on the develop→main PR; the required check's Release Preflight fails

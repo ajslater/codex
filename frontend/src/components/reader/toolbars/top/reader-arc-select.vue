@@ -60,7 +60,7 @@ import {
 } from "@mdi/js";
 import { mapActions, mapState } from "pinia";
 
-import { TOP_COLLECTION } from "@/choices/browser-map";
+import { TOP_COLLECTION } from "@/choices/browser-map.json";
 import ToolbarSelect from "@/components/toolbar-select.vue";
 import { useReaderStore } from "@/stores/reader";
 
