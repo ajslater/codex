@@ -31,6 +31,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
+from rest_framework.authentication import BaseAuthentication
 
 ERROR: Final = "error"
 WARNING: Final = "warning"
@@ -95,6 +96,8 @@ class ApiSchema:
     # URLconf route -> path in the document
     paths: dict[str, str]
     findings: dict[str, list[Finding]]
+    # The authentication classes of every view in the document
+    authenticators: frozenset[type[BaseAuthentication]]
 
     @cached_property
     def registry(self) -> Registry:
@@ -129,9 +132,11 @@ def generate(patterns=None) -> ApiSchema:
 
     paths: dict[str, str] = {}
     view_paths: dict[str, set[str]] = defaultdict(set)
+    authenticators: set[type[BaseAuthentication]] = set()
     for path, route, _method, view in generator._get_paths_and_endpoints():  # noqa: SLF001
         paths[route.removeprefix("/")] = path
         view_paths[type(view).__name__].add(path)
+        authenticators.update(type(auth) for auth in view.get_authenticators())
 
     findings: dict[str, list[Finding]] = defaultdict(list)
     for finding in reported:
@@ -139,7 +144,7 @@ def generate(patterns=None) -> ApiSchema:
             findings[area].append(finding)
     # As it is served: no lazy strings or other Python objects.
     document = json.loads(OpenApiJsonRenderer().render(result, renderer_context={}))
-    return ApiSchema(document, paths, dict(findings))
+    return ApiSchema(document, paths, dict(findings), frozenset(authenticators))
 
 
 @cache

@@ -16,17 +16,20 @@ the requests that no other test does, and check the comparison itself.
 """
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 from typing import Final, override
 
 from django.test import SimpleTestCase, override_settings
 from django.urls import path
+from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework.authentication import BaseAuthentication, TokenAuthentication
 from rest_framework.fields import CharField, DictField, IntegerField
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from codex.authentication import HttpRemoteUserAuthentication
 from codex.models import Comic, Folder
 from codex.views.envelope import EnvelopeJSONRenderer, envelope
 from tests.api_schema import (
@@ -52,14 +55,10 @@ _JSON: Final = "application/json"
 # area out when it has none left.
 _EXEMPT: Final[Mapping[str, tuple[int, int]]] = MappingProxyType(
     {
-        "admin": (32, 1),
+        "admin": (32, 0),
         "metadata and tagging": (15, 2),
     }
 )
-# Exempt from warnings for good. They are about the ids and path params of feeds
-# that the OPDS specs describe, and the web client, which the schema is for,
-# never calls OPDS.
-_WARNINGS_IGNORED: Final = frozenset({"opds"})
 
 
 def _advice(count: tuple[int, int], allowed: tuple[int, int]) -> str:
@@ -78,8 +77,6 @@ def _ratchet_failures(
     failures: list[str] = []
     for area in sorted(findings.keys() | exempt.keys()):
         found = findings.get(area, [])
-        if area in _WARNINGS_IGNORED:
-            found = [finding for finding in found if finding.severity != WARNING]
         severities = Counter(finding.severity for finding in found)
         count = (severities[ERROR], severities[WARNING])
         allowed = exempt.get(area, (0, 0))
@@ -88,6 +85,29 @@ def _ratchet_failures(
             failures.extend(
                 f"  {finding.severity}: {finding.message}" for finding in found
             )
+    return failures
+
+
+def _scheme_failures(authenticators: Iterable[type[BaseAuthentication]]) -> list[str]:
+    """
+    Explain every authentication class without a security scheme of its own.
+
+    drf-spectacular only warns about these, then leaves the class out of the
+    schema, or gives it the description of the class it shares a name with.
+    """
+    failures: list[str] = []
+    owners: dict[str, str] = {}
+    for authenticator in sorted(authenticators, key=lambda cls: cls.__name__):
+        name = authenticator.__name__
+        scheme = OpenApiAuthenticationExtension.get_match(authenticator)
+        if scheme is None:
+            failures.append(f"{name} has no OpenApiAuthenticationExtension")
+            continue
+        scheme_names = [scheme.name] if isinstance(scheme.name, str) else scheme.name
+        for scheme_name in scheme_names:
+            owner = owners.setdefault(scheme_name, name)
+            if owner != name:
+                failures.append(f"{name} and {owner} are both named {scheme_name}")
     return failures
 
 
@@ -150,6 +170,45 @@ class SchemaRatchetTests(SimpleTestCase):
         findings = {"auth": [Finding(ERROR, "one")]}
         assert "lower its numbers" in _ratchet_failures(findings, {"auth": (2, 0)})[0]
         assert "fix the new ones" in _ratchet_failures(findings, {"auth": (0, 1)})[0]
+
+
+class _UndescribedAuthentication(BaseAuthentication):
+    """An authentication class that no extension describes."""
+
+
+class _OtherTokenAuthentication(TokenAuthentication):
+    """A class that drf-spectacular describes as its parent, name and all."""
+
+
+class SchemaSecurityTests(SimpleTestCase):
+    """The schema says how to log in, for every way that there is."""
+
+    def test_every_authenticator_has_its_own_scheme(self) -> None:
+        # Only among the default classes when auth.remote_user is on.
+        authenticators = api_schema().authenticators | {HttpRemoteUserAuthentication}
+        failures = _scheme_failures(authenticators)
+        assert not failures, "\n".join(failures)
+
+    def test_planted_authenticators_fail(self) -> None:
+        planted = (
+            TokenAuthentication,
+            _OtherTokenAuthentication,
+            _UndescribedAuthentication,
+        )
+        assert _scheme_failures(planted) == [
+            "_OtherTokenAuthentication and TokenAuthentication are both named tokenAuth",
+            "_UndescribedAuthentication has no OpenApiAuthenticationExtension",
+        ]
+
+    def test_stats_key_goes_in_the_query_or_the_header(self) -> None:
+        # One requirement each: two in one object would ask for both.
+        operation = api_schema().document["paths"]["/api/v4/admin/stats"]["get"]
+        assert operation["security"] == [
+            {"statsKeyQueryAuth": []},
+            {"statsKeyBearerAuth": []},
+            {"cookieAuth": []},
+            {"universalKeyBearerAuth": []},
+        ]
 
 
 class SchemaParameterTests(SimpleTestCase):
