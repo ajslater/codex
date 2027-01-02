@@ -6,7 +6,7 @@ export DEVENV_FRONTEND
 all:: ;
 
 # These run the scripts of frontend/package.json. build and test:ci are
-# required; clean is optional, and dev is only for dev-frontend.
+# required; clean and typecheck are optional, and dev is only for dev-frontend.
 
 .PHONY: clean-frontend
 ## Clean frontend
@@ -41,7 +41,8 @@ update-frontend:
 ## @category Update
 update:: update-frontend
 
-# The root fix and lint cover frontend/, so these two are not part of them.
+# The root fix and lint run ESLint and Prettier on frontend/, so these two are
+# not part of them.
 .PHONY: fix-frontend
 ## Fix only frontend lint errors
 ## @category Fix
@@ -55,6 +56,17 @@ fix-frontend:
 lint-frontend:
 	bun run eslint_d --cache frontend
 	bun run prettier --check frontend
+
+.PHONY: typecheck-frontend
+## Check the frontend's types
+## @category Lint
+typecheck-frontend:
+	bun run --cwd frontend --if-present typecheck
+
+.PHONY: lint
+## Check the frontend's types too
+## @category Lint
+lint:: typecheck-frontend
 
 .PHONY: test-frontend
 ## Run frontend tests
