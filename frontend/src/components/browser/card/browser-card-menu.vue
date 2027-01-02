@@ -1,5 +1,5 @@
 <template>
-  <v-menu v-model="showMenu" top>
+  <v-menu v-model="showMenu" location="top">
     <template #activator="{ props }">
       <v-btn
         aria-label="action menu"
