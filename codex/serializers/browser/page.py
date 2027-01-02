@@ -163,7 +163,7 @@ class BrowserTitleSerializer(Serializer):
     """Elements for constructing the browse title."""
 
     collection_name = CharField(read_only=True)
-    collection_number_to = CharField(read_only=True)
+    collection_number_to = CharField(read_only=True, allow_null=True)
     collection_count = IntegerField(read_only=True, allow_null=True)
     collection_start_year = IntegerField(read_only=True, allow_null=True)
     collection_end_year = IntegerField(read_only=True, allow_null=True)
@@ -287,9 +287,13 @@ class BrowserPageSerializer(Serializer):
     # filtered-view membership change (a comic leaving the filter) reloads even
     # when the mtime alone wouldn't move. See BrowserHeadSerializer.
     count = IntegerField(read_only=True)
-    collections = BrowserCardSerializer(allow_empty=True, read_only=True, many=True)
-    books = BrowserCardSerializer(allow_empty=True, read_only=True, many=True)
-    rows = SerializerMethodField()
+    collections = BrowserCardSerializer(
+        allow_empty=True, read_only=True, required=False, many=True
+    )
+    books = BrowserCardSerializer(
+        allow_empty=True, read_only=True, required=False, many=True
+    )
+    rows = SerializerMethodField(required=False)
     fts = BooleanField(read_only=True)
     search_error = CharField(read_only=True)
     mtime = TimestampField(read_only=True)
