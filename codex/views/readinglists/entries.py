@@ -12,6 +12,7 @@ from typing import Any, Final
 from comicbox.readinglists import parse_issue
 from django.db import transaction
 from django.db.models import Count, Min, Q
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
@@ -35,6 +36,16 @@ from codex.models.readinglist import (
     ReadingListEntry,
     ReadingListMatchTier,
     ReadingListSource,
+)
+from codex.serializers.reading_lists import (
+    ReadingListAcceptedSerializer,
+    ReadingListCandidatesSerializer,
+    ReadingListDeletedSerializer,
+    ReadingListEntriesSerializer,
+    ReadingListEntryInputSerializer,
+    ReadingListEntrySerializer,
+    ReadingListMovedSerializer,
+    ReadingListMoveInputSerializer,
 )
 from codex.views.auth import GroupACLMixin
 from codex.views.readinglists.access import (
@@ -290,6 +301,7 @@ def _order(reading_list: ReadingList) -> list[ReadingListEntry]:
 class ReadingListEntriesView(ReadingListAccessView):
     """GET a list's entries."""
 
+    @extend_schema(responses=ReadingListEntriesSerializer)
     def get(self, *_args, **_kwargs) -> Response:
         """
         Return every entry, hidden ones included; Edit Issues filters them.
@@ -424,6 +436,9 @@ class ReadingListEntryView(ReadingListAccessView):
         entry.match_tier = ReadingListMatchTier.MANUAL
         entry.needs_review = False
 
+    @extend_schema(
+        request=ReadingListEntryInputSerializer, responses=ReadingListEntrySerializer
+    )
     def patch(self, *_args, **_kwargs) -> Response:
         """Change what was given: ``comic``, ``ignored``, ``needsReview``."""
         reading_list = self.get_reading_list()
@@ -446,6 +461,7 @@ class ReadingListEntryView(ReadingListAccessView):
         visible = visible_suggestions(self, self.request.user, (entry,))
         return Response(entry_repr(entry, visible))
 
+    @extend_schema(responses={200: ReadingListDeletedSerializer})
     def delete(self, *_args, **_kwargs) -> Response:
         """
         Remove a hand-added entry; any other entry is hidden instead.
@@ -556,6 +572,10 @@ class ReadingListReorderView(ReadingListAccessView):
             item.save(update_fields=("position",))
         return [*rest[:at], *block, *rest[at:]]
 
+    @extend_schema(
+        request=ReadingListMoveInputSerializer,
+        responses={200: ReadingListMovedSerializer},
+    )
     def post(self, *_args, **_kwargs) -> Response:
         """Move ``entry`` or ``item`` to ``position``, 0-based; lock the order."""
         reading_list = self.get_reading_list()
@@ -591,6 +611,7 @@ class ReadingListAcceptView(ReadingListAccessView):
     it or marks the entry missing one at a time.
     """
 
+    @extend_schema(request=None, responses={200: ReadingListAcceptedSerializer})
     def post(self, *_args, **_kwargs) -> Response:
         """Clear the review flags of the list's matched entries."""
         reading_list = self.get_reading_list()
@@ -609,6 +630,10 @@ class ReadingListCandidatesView(ReadingListAccessView):
             return None
         return library_series_index().series_for(entry.reference or {})
 
+    @extend_schema(
+        parameters=[OpenApiParameter("q", description="Part of a series name.")],
+        responses=ReadingListCandidatesSerializer,
+    )
     def get(self, *_args, **_kwargs) -> Response:
         """Search by ``?q=`` series name, else by the entry's own series names."""
         reading_list = self.get_reading_list()

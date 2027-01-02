@@ -29,6 +29,8 @@ from django.http import HttpResponse
 from django.utils.http import (
     content_disposition_header,  # pyright: ignore[reportAttributeAccessIssue], # ty: ignore[missing-module-member]
 )
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -46,6 +48,15 @@ from codex.models.readinglist import (
     ReadingListSourceKind,
 )
 from codex.models.settings import ClientChoices, SettingsBrowser
+from codex.serializers.reading_lists import (
+    ReadingListContinueSerializer,
+    ReadingListCopyInputSerializer,
+    ReadingListCreateInputSerializer,
+    ReadingListDeletedSerializer,
+    ReadingListMenuSerializer,
+    ReadingListNameInputSerializer,
+    ReadingListRowSerializer,
+)
 from codex.views.readinglists.access import (
     ReadingListAccessView,
     can_edit,
@@ -235,6 +246,7 @@ class ReadingListsView(ReadingListAccessView):
 
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(responses=ReadingListMenuSerializer)
     def get(self, *_args, **_kwargs) -> Response:
         """Return the user's own lists, and for an admin the curated global ones."""
         user = self.request.user
@@ -256,6 +268,10 @@ class ReadingListsView(ReadingListAccessView):
             }
         )
 
+    @extend_schema(
+        request=ReadingListCreateInputSerializer,
+        responses={201: ReadingListRowSerializer},
+    )
     def post(self, *_args, **_kwargs) -> Response:
         """Make a personal list, empty or holding the ``comics`` the user sees."""
         name = _validated_name(self.request.data)
@@ -276,6 +292,9 @@ class ReadingListsView(ReadingListAccessView):
 class ReadingListDetailView(ReadingListAccessView):
     """PATCH a list's name; DELETE a list."""
 
+    @extend_schema(
+        request=ReadingListNameInputSerializer, responses=ReadingListRowSerializer
+    )
     def patch(self, *_args, **_kwargs) -> Response:
         """Rename a list. A recombine leaves a hand-given name alone."""
         reading_list = self.get_reading_list()
@@ -291,6 +310,7 @@ class ReadingListDetailView(ReadingListAccessView):
         count = entry_count(reading_list, self.shown_entries_q())
         return Response(list_repr(reading_list, self.request.user, count))
 
+    @extend_schema(responses={200: ReadingListDeletedSerializer})
     def delete(self, *_args, **_kwargs) -> Response:
         """Delete a list. Its comics and their files are untouched."""
         reading_list = self.get_reading_list()
@@ -303,6 +323,10 @@ class ReadingListDuplicateView(ReadingListAccessView):
 
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(
+        request=ReadingListCopyInputSerializer,
+        responses={201: ReadingListRowSerializer},
+    )
     def post(self, *_args, **_kwargs) -> Response:
         """Copy every entry the user sees, as entries added by hand."""
         original = self.get_reading_list(edit=False)
@@ -331,6 +355,7 @@ class ReadingListContinueView(SettingsBaseView):
     MODEL = SettingsBrowser
     CLIENT = ClientChoices.API
 
+    @extend_schema(responses=ReadingListContinueSerializer)
     def get(self, *_args, **_kwargs) -> Response:
         """Return ``{continue: {pk, page} | null}``."""
         user = self.request.user
@@ -348,6 +373,21 @@ class ReadingListExportView(ReadingListAccessView):
     Not ``format``: DRF reads that query parameter to choose a renderer.
     """
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("fmt", enum=tuple(EXPORT_FORMATS), default="cbl"),
+            OpenApiParameter(
+                "missing",
+                enum=sorted(_TRUE_VALUES),
+                description="Only the issues that the library lacks.",
+            ),
+        ],
+        responses={
+            (200, "application/xml"): OpenApiTypes.STR,
+            # comicbox's to define, and sent with no envelope.
+            (200, "application/json"): OpenApiTypes.OBJECT,
+        },
+    )
     def get(self, *_args, **_kwargs):
         """
         Write the list; matched entries carry their comic's ids.
