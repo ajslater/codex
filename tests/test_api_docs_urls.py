@@ -40,6 +40,10 @@ class APIDocsUITests(TestCase):
         assert schema["info"]["title"] == "Codex API"
         # The Swagger UI route itself is excluded from the schema.
         assert _SWAGGER_URL not in schema["paths"]
+        # A view's body is described in the envelope it is sent in.
+        responses = schema["paths"]["/api/v4/session"]["get"]["responses"]
+        body = responses["200"]["content"]["application/json"]["schema"]
+        assert set(body["properties"]) == {"data", "meta", "errors"}
 
     def test_swagger_html_and_split_script(self) -> None:
         response = self.client.get(_SWAGGER_URL)
