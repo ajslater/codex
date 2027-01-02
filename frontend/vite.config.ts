@@ -27,7 +27,7 @@ import package_json from "./package.json" with { type: "json" };
  * vite-plugin-dynamic-base looks for when it rewrites asset URLs
  * into window.CODEX.APP_PATH).
  */
-const normalizeUrlPathPrefix = (prefix) => {
+const normalizeUrlPathPrefix = (prefix: string) => {
   // Trim leading and trailing slashes without a backtracking regex.
   let start = 0;
   let end = prefix.length;
@@ -74,7 +74,7 @@ const IS_TEST_ENV = process.env.NODE_ENV === "test";
 // Vite's and django-vite's own default.
 const DEFAULT_VITE_PORT = 5173;
 
-const defineObj = {
+const defineObj: Record<string, unknown> = {
   CODEX_PACKAGE_VERSION: JSON.stringify(package_json.version),
 };
 if (IS_TEST_ENV) {
@@ -122,7 +122,7 @@ const config = defineConfig(({ mode }) => {
    * check passes every IP address, so these are for CORS alone.
    */
   const OWN_ADDRESSES = Object.values(networkInterfaces())
-    .flat()
+    .flatMap((addresses) => addresses ?? [])
     .map(({ address, family }) =>
       family === "IPv6" ? `[${address}]` : address,
     );
@@ -162,7 +162,7 @@ const config = defineConfig(({ mode }) => {
    * addresses, which is every origin Django's dev page can have.
    */
   const CORS_HOSTS = [...new Set([...ALLOWED_HOSTS, ...OWN_ADDRESSES])];
-  const reEscape = (s) =>
+  const reEscape = (s: string) =>
     s.replaceAll(/[$\(\)*+.?\[\\\]^\{\|\}]/gv, String.raw`\$&`);
   const CORS_ORIGIN = IS_DEV
     ? // eslint-disable-next-line security/detect-non-literal-regexp

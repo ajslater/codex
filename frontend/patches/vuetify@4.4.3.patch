@@ -1,0 +1,25 @@
+diff --git a/lib/util/defineComponent.types.d.ts b/lib/util/defineComponent.types.d.ts
+index b2587599bf0b15b9c5069ee6601badf167caecac..647cdf0b888e3dbab6389dfedc62fffaf9769bb6 100644
+--- a/lib/util/defineComponent.types.d.ts
++++ b/lib/util/defineComponent.types.d.ts
+@@ -4,7 +4,9 @@ import type {
+   ComponentCustomProps,
+   ComponentOptionsBase,
+   ComponentOptionsMixin,
++  AnchorHTMLAttributes,
+   DefineComponent,
++  InputHTMLAttributes,
+   EmitsOptions,
+   ObjectEmitsOptions,
+   SlotsType,
+@@ -84,6 +86,10 @@ export type VuetifyComponent<
+   SlotsOrGeneric extends null ? {} : SlotsType<Partial<MakeSlots<Slots>>>
+ > & (IsGeneric extends true ? SlotsOrGeneric : {}) & {
+   filterProps<T extends Partial<Props>> (props: T): Partial<Pick<T, keyof Props & keyof T>>
++  // codex: lets @vue/content-mapper report unknown props. Without these two
++  // members it lets a library component take any attribute.
++  readonly __fallthroughAttributes?: true
++  __VLS_ft: (props: InputHTMLAttributes & AnchorHTMLAttributes) => void
+ }
+ 
+ // Generic keys are missing, VuetifyComponent leaves them out of Vue's defaults

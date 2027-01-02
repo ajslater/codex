@@ -8,6 +8,11 @@ test-frontend:: build-choices
 ## @category Lint
 lint:: build-choices
 
+.PHONY: typecheck-frontend
+## Check the frontend's types with dependencies: it imports the generated choices JSON
+## @category Lint
+typecheck-frontend: build-choices
+
 .PHONY: fix
 ## Fix lint errors with dependencies: eslint resolves the generated choices JSON
 ## @category Fix
@@ -50,6 +55,14 @@ build-choices:
 ## Build codex dependencies
 ## @category Build
 build:: build-choices
+
+# A new Vuetify version drops frontend/patches with only a warning. The type
+# check fails then, and comes last here so that its error is what you see.
+.PHONY: update
+## Check the frontend's types after the updates
+## @category Update
+update:: update-frontend update-node update-python
+	$(MAKE) typecheck-frontend
 
 .PHONY: build-icons
 ## Build all icons from source
