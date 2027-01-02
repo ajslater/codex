@@ -4,6 +4,7 @@ import inspect
 from typing import override
 
 from django.utils.translation import gettext_lazy as _
+from drf_spectacular.utils import extend_schema_field
 from rest_framework.exceptions import ValidationError
 from rest_framework.fields import Field, ListField
 from rest_framework.serializers import (
@@ -51,6 +52,15 @@ class VuetifyReadingDirectionChoiceField(VuetifyNullCodeFieldMixin, CodexChoiceF
     class_choices = ReadingDirectionChoices.values
 
 
+# Two enums, as drf-spectacular can't sort one of strings and an int.
+@extend_schema_field(
+    {
+        "oneOf": [
+            {"type": "string", "enum": SeriesStatusChoices.values},
+            {"type": "integer", "enum": [VUETIFY_NULL_CODE]},
+        ]
+    }
+)
 class VuetifySeriesStatusChoiceField(VuetifyNullCodeFieldMixin, CodexChoiceField):
     """
     Series Status Choice Field.

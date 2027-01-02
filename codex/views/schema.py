@@ -13,6 +13,10 @@ import re
 from typing import Any, Final, cast, override
 
 from djangorestframework_camel_case.util import camelize_re, underscore_to_camel
+from drf_spectacular.extensions import (
+    OpenApiSerializerExtension,
+    OpenApiSerializerFieldExtension,
+)
 from drf_spectacular.openapi import AutoSchema
 from drf_spectacular.plumbing import ResolvedComponent, force_instance
 from drf_spectacular.utils import OpenApiParameter
@@ -22,6 +26,7 @@ from codex.serializers.mixins import JSONFieldSerializer
 from codex.views.envelope import ENVELOPE_KEYS, EnvelopeJSONRenderer
 
 _JSON: Final = "application/json"
+_SEE_OTHER: Final = "303"
 _CLIENT_ERROR: Final = "4XX"
 _ERROR_CODE_PREFIXES: Final = ("4", "5")
 # HTTP gives these no body, whatever the view returns.
@@ -80,6 +85,41 @@ _ERROR_ENVELOPE: Final = _component(
         }
     ),
 )
+
+
+class OrderByFieldExtension(OpenApiSerializerFieldExtension):
+    """
+    Describe the blank sort key of settings that never had one set.
+
+    The server sends it, but refuses it as input, so the field itself can't
+    allow it.
+    """
+
+    target_class = "codex.serializers.fields.browser.OrderByField"
+
+    @override
+    def map_serializer_field(self, auto_schema, direction) -> dict[str, Any]:
+        """Add the blank key to what is sent."""
+        schema = auto_schema._map_serializer_field(  # noqa: SLF001
+            self.target, direction, bypass_extensions=True
+        )
+        if direction == "response":
+            schema = {**schema, "enum": [*schema["enum"], ""]}
+        return schema
+
+
+class BrowserRowExtension(OpenApiSerializerExtension):
+    """Leave a table row open to the columns that the viewer chose."""
+
+    target_class = "codex.serializers.browser.page.BrowserRowSerializer"
+
+    @override
+    def map_serializer(self, auto_schema, direction) -> dict[str, Any]:
+        """Let the row have other keys."""
+        schema = auto_schema._map_serializer(  # noqa: SLF001
+            self.target, direction, bypass_extensions=True
+        )
+        return {**schema, "additionalProperties": {}}
 
 
 def _camelize(name: str) -> str:
@@ -173,9 +213,13 @@ class CodexAutoSchema(AutoSchema):
 
     @override
     def _get_response_bodies(self, direction="response"):
-        """Add the error body that any request to an enveloped view can get."""
+        """Add the redirect and error bodies that an enveloped view can send."""
         responses = super()._get_response_bodies(direction)
         if media_types := self._envelope_media_types():
+            if redirect := getattr(self.view, "redirect_serializer_class", None):
+                responses[_SEE_OTHER] = self._get_response_for_code(
+                    redirect, _SEE_OTHER, direction=direction
+                )
             self.registry.register_on_missing(_ERROR)
             self.registry.register_on_missing(_ERROR_ENVELOPE)
             responses.setdefault(

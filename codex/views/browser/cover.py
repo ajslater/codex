@@ -36,7 +36,7 @@ from django.http import HttpResponse
 from django.utils.cache import get_conditional_response
 from django.utils.http import http_date
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from loguru import logger
 from rest_framework import status
 from rest_framework.renderers import BaseRenderer
@@ -272,6 +272,55 @@ def _missing_cover_404() -> HttpResponse:
     return resp
 
 
+class CoverBySourceDocView(_CoverBaseView):
+    """
+    Describe :func:`cover_dispatch_by_source` for the API schema.
+
+    It never serves a request. drf-spectacular reads DRF views only, and the
+    route is a plain function so that each request goes through the
+    authentication of one DRF view, not two.
+    """
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "source",
+                str,
+                OpenApiParameter.PATH,
+                enum=("comic", "custom", *_COLLECTION_COMIC_FILTER),
+                description="What the id is of.",
+            )
+        ],
+        responses={
+            (200, _WEBP_CONTENT_TYPE): OpenApiTypes.BINARY,
+            202: OpenApiResponse(
+                description="The cover is being made. Ask again after `Retry-After`."
+            ),
+            304: None,
+            (403, _WEBP_CONTENT_TYPE): OpenApiResponse(
+                OpenApiTypes.BINARY,
+                description="The request was refused. The body is not an image.",
+            ),
+            404: None,
+        },
+    )
+    def get(self, *_args, **_kwargs) -> HttpResponse:
+        """Get the cover of a comic, a custom cover or a collection."""
+        raise NotImplementedError
+
+
+def _document_as(view_class: type[_CoverBaseView]):
+    """Give a view function the class that DRF's ``api_view`` would."""
+
+    def decorator(func):
+        func.cls = view_class
+        func.initkwargs = {}
+        return func
+
+    return decorator
+
+
+@_document_as(CoverBySourceDocView)
 def cover_dispatch_by_source(request, source: str, pk: int) -> HttpResponse:
     """Route ``/api/v4/covers/{source}/{id}`` by source kind."""
     if source == "comic":

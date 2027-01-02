@@ -26,6 +26,7 @@ from codex.serializers.browser.page import (
     BrowserPageSerializer,
 )
 from codex.serializers.browser.settings import BrowserPageInputSerializer
+from codex.serializers.redirect import BrowserRedirectSerializer
 from codex.settings.db import get_browser_max_obj_per_page
 from codex.views.browser.columns import (
     default_columns_filtered,
@@ -89,6 +90,8 @@ class BrowserView(BrowserTitleView):
     """Browse comics with a variety of filters and sorts."""
 
     serializer_class: type[BaseSerializer] | None = BrowserPageSerializer
+    # Read by CodexAutoSchema. The OPDS views below this one redirect with no body.
+    redirect_serializer_class = BrowserRedirectSerializer
     input_serializer_class = BrowserPageInputSerializer
 
     # Pull ``page`` off ``?page=`` since the v4 URL pattern carries
@@ -556,6 +559,7 @@ class BrowserHeadView(BrowserView):
 
     serializer_class: type[BaseSerializer] | None = BrowserHeadSerializer
 
+    @extend_schema(parameters=[BrowserTitleView.input_serializer_class])
     @override
     def get(self, *_args, **_kwargs) -> Response:
         """Return only the page mtime and the full filtered membership count."""

@@ -35,6 +35,12 @@ class ReaderSettingsSerializer(Serializer):
     cache_book = BooleanField(allow_null=True, required=False)
 
 
+class ReaderSettingsResetSerializer(ReaderSettingsSerializer):
+    """Reader settings after a reset: all null in a scope that now has none."""
+
+    fit_to = FitToField(allow_blank=True, allow_null=True, required=False)
+
+
 class ReaderScopeInfoSerializer(Serializer):
     """What a scope's settings apply to."""
 
