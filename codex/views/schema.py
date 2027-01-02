@@ -7,6 +7,11 @@ drf-spectacular reads serializers, so it misses what codex does around them.
 the camelCase query params that ``JSONFieldSerializer`` accepts. The
 camelCase keys inside bodies come from drf-spectacular's own hook in
 ``SPECTACULAR_SETTINGS``.
+
+The extensions describe what drf-spectacular misreads in single fields and
+serializers, and how each of codex's own authentication classes logs in. They
+register themselves when this module loads, which is always before a view is
+described, since :class:`CodexAutoSchema` is what describes it.
 """
 
 import re
@@ -14,6 +19,7 @@ from typing import Any, Final, cast, override
 
 from djangorestframework_camel_case.util import camelize_re, underscore_to_camel
 from drf_spectacular.extensions import (
+    OpenApiAuthenticationExtension,
     OpenApiSerializerExtension,
     OpenApiSerializerFieldExtension,
 )
@@ -31,6 +37,9 @@ _CLIENT_ERROR: Final = "4XX"
 _ERROR_CODE_PREFIXES: Final = ("4", "5")
 # HTTP gives these no body, whatever the view returns.
 _BODILESS_CODES: Final = frozenset({"204", "304"})
+
+# One authentication class, two places to send the key.
+_STATS_KEY_SCHEMES: Final = ["statsKeyQueryAuth", "statsKeyBearerAuth"]
 
 _ERROR_OBJECT: Final = {
     "type": "object",
@@ -120,6 +129,100 @@ class BrowserRowExtension(OpenApiSerializerExtension):
             self.target, direction, bypass_extensions=True
         )
         return {**schema, "additionalProperties": {}}
+
+
+class UniversalKeyBearerScheme(OpenApiAuthenticationExtension):
+    """Describe the Bearer key that the whole API takes."""
+
+    target_class = "codex.authentication.ApiKeyBearerAuthentication"
+    name = "universalKeyBearerAuth"
+
+    @override
+    def get_security_definition(self, auto_schema) -> dict[str, Any]:
+        """Describe the header."""
+        return {
+            "type": "http",
+            "scheme": "bearer",
+            "description": "A universal key.",
+        }
+
+
+class ReaderKeyBearerScheme(OpenApiAuthenticationExtension):
+    """Describe the Bearer keys that OPDS takes."""
+
+    target_class = "codex.authentication.ReaderKeyBearerAuthentication"
+    name = "readerKeyBearerAuth"
+
+    @override
+    def get_security_definition(self, auto_schema) -> dict[str, Any]:
+        """Describe the header."""
+        return {
+            "type": "http",
+            "scheme": "bearer",
+            "description": "A device key or a universal key.",
+        }
+
+
+class OPDSBasicScheme(OpenApiAuthenticationExtension):
+    """Describe the Basic credentials that OPDS takes."""
+
+    target_class = "codex.authentication.ReaderKeyBasicAuthentication"
+    name = "opdsBasicAuth"
+
+    @override
+    def get_security_definition(self, auto_schema) -> dict[str, Any]:
+        """Describe the header."""
+        return {
+            "type": "http",
+            "scheme": "basic",
+            "description": (
+                "A username, with one of that user's device or universal keys or"
+                " the account password as the password."
+            ),
+        }
+
+
+class StatsKeyScheme(OpenApiAuthenticationExtension):
+    """Describe the two places that the admin stats take a stats key from."""
+
+    target_class = "codex.authentication.StatsKeyAuthentication"
+    name = _STATS_KEY_SCHEMES
+
+    @override
+    def get_security_requirement(self, auto_schema) -> list[dict[str, list[Any]]]:
+        """Ask for either one, where the default is to ask for both."""
+        return [{name: []} for name in _STATS_KEY_SCHEMES]
+
+    @override
+    def get_security_definition(self, auto_schema) -> list[dict[str, Any]]:
+        """Describe the query param and the header, in the order of the names."""
+        owner = "The stats key of an active admin, while Stats API keys are on."
+        return [
+            {
+                "type": "apiKey",
+                "in": "query",
+                "name": "apiKey",
+                "description": f"{owner} Used instead of a Bearer key if both are sent.",
+            },
+            {"type": "http", "scheme": "bearer", "description": owner},
+        ]
+
+
+class RemoteUserScheme(OpenApiAuthenticationExtension):
+    """Describe the proxy's header, which only ``auth.remote_user`` turns on."""
+
+    target_class = "codex.authentication.HttpRemoteUserAuthentication"
+    name = "remoteUserAuth"
+
+    @override
+    def get_security_definition(self, auto_schema) -> dict[str, Any]:
+        """Describe the header."""
+        return {
+            "type": "apiKey",
+            "in": "header",
+            "name": "Remote-User",
+            "description": "The username, set by the reverse proxy that logged it in.",
+        }
 
 
 def _camelize(name: str) -> str:
