@@ -210,5 +210,5 @@ skills.
   after editing the list. `frontend/tests` stays JavaScript for now.
 - **Vuetify patch:** `frontend/patches/` makes the type check report misspelled
   props on Vuetify components. Any Vuetify version change, `make update`
-  included, drops it, and the type check then fails on
+  included, drops it, and bun only warns. `make lint`'s type check then fails on
   `vuetify-props-check.vue`. `frontend/README.md` says how to carry it over.
