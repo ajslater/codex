@@ -31,6 +31,8 @@ border-radius: 128px;
 ### 🔒 Security
 
 - Registering an account can no longer make it an admin.
+- Comic and folder metadata no longer tells users and guests where the library
+  is on the server.
 
 ### 🧑‍💻 Developer
 

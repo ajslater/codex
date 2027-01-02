@@ -82,5 +82,5 @@ class ComicSerializer(BaseModelSerializer):
         """Configure the model."""
 
         model = Comic
-        exclude = ("folders", "parent_folder", "stat")
-        depth = 1
+        # A library's path is a folder on the server, so nobody is sent it.
+        exclude = ("folders", "library", "parent_folder", "stat")
