@@ -20,9 +20,11 @@ urlpatterns = (
     # ``codex.urls.opds.v2``; this no-trailing-slash entry mirrors
     # the same cache_page + vary_on_headers composition so the start
     # page benefits from caching at both URLs (sub-plan 01 #1).
+    # The API schema lists only the trailing-slash one, which the README gives
+    # out: one view at two URLs would be two operations with the same id.
     path(
         "v2.0",
-        opds_cached(OPDS2StartView.as_view()),
+        opds_cached(OPDS2StartView.as_view(schema=None)),
         {"collection": "root", "pks": (), "page": 1},
         name="start",
     ),
