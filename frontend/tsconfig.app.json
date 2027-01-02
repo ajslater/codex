@@ -7,7 +7,9 @@
     "lib": ["ES2023", "ES2025.Intl", "DOM", "DOM.Iterable"],
     "types": ["vite/client"],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      // Vuetify's components, with misspelled props reported.
+      "vuetify/components": ["./src/vuetify-components.d.ts"]
     },
 
     // Types a choices file from the .d.json.ts that make build-choices puts

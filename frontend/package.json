@@ -49,8 +49,5 @@
     "vite-plugin-run": "^0.9.1",
     "vite-plugin-vuetify": "^2.1.3",
     "vitest": "^5.1.2"
-  },
-  "patchedDependencies": {
-    "vuetify@4.4.3": "patches/vuetify@4.4.3.patch"
   }
 }

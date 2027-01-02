@@ -208,7 +208,6 @@ skills.
   `lang="ts"` under `frontend/src` unless `frontend/legacy-js.js` lists it. A
   conversion deletes the file's line; never add one. Run `bunx eslint_d stop`
   after editing the list. `frontend/tests` stays JavaScript for now.
-- **Vuetify patch:** `frontend/patches/` makes the type check report misspelled
-  props on Vuetify components. Any Vuetify version change, `make update`
-  included, drops it, and bun only warns. `make lint`'s type check then fails on
-  `vuetify-props-check.vue`. `frontend/README.md` says how to carry it over.
+- **Vuetify props:** `frontend/src/vuetify-components.d.ts` makes the type check
+  report misspelled props on Vuetify components. When `vuetify-props-check.vue`
+  fails after an update, that file needs a look; see `frontend/README.md`.
