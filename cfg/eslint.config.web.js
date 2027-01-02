@@ -1,3 +1,4 @@
+// @ts-check
 import eslintPluginStylistic from "@stylistic/eslint-plugin";
 import eslintPluginCompat from "eslint-plugin-compat";
 import eslintPluginEsX from "eslint-plugin-es-x";
@@ -11,8 +12,15 @@ import { createRequire } from "node:module";
 import { QUERIES, supports } from "./browser-floor.js";
 import { FLAT_RECOMMENDED, PRETTIER_LAST } from "./eslint.config.base.js";
 
+/**
+@import { Identifier, SupportBlock } from "@mdn/browser-compat-data"
+@import { ESLint, Linter } from "eslint"
+@import { Config } from "eslint/config"
+*/
+
 // Presets for JavaScript that a browser runs, for `extends` beside the base
 // config's JS_PRESETS. compat's also declares the browser's globals.
+/** @type {readonly Config[]} */
 export const WEB_JS_PRESETS = Object.freeze([
   eslintPluginCompat.configs[FLAT_RECOMMENDED],
   eslintPluginNoUnsanitized.configs.recommended,
@@ -22,6 +30,7 @@ export const WEB_JS_PRESETS = Object.freeze([
 // so `list.toSorted()` on a parameter passes. This setting makes it go by the
 // method's name alone. It is for names nothing else uses: on `map`, `toArray`
 // or `toHex` it would report arrays and libraries.
+/** @type {Linter.RuleEntry} */
 const BY_NAME = ["error", { aggressive: true }];
 
 // APIs newer than some browser we have supported, and the rules that follow
@@ -31,6 +40,7 @@ const BY_NAME = ["error", { aggressive: true }];
 // that shipped together share the row of one of them. Rows without `forbid`
 // have no es-x rule, since es-x knows only ECMAScript. Not exhaustive: add a
 // row when a rule starts recommending a newer API or a page breaks on one.
+/** @type {{ feature: string, forbid?: Linter.RulesRecord, prefer?: string[] }[]} */
 const FLOOR_APIS = [
   {
     feature: "javascript.builtins.Array.toSorted",
@@ -182,13 +192,19 @@ const FLOOR_APIS = [
   },
 ];
 
-// Holds browser code to the floor in .browserslistrc. Give it the globs of the
-// files a browser runs, .vue included, and spread the result after baseConfig,
-// whose presets turn every `prefer` rule on. webConfig leaves it out because
-// Node scripts may use newer APIs.
+/**
+Holds browser code to the floor in .browserslistrc. Give it the globs of the
+files a browser runs, .vue included, and spread the result after baseConfig,
+whose presets turn every `prefer` rule on. webConfig leaves it out because
+Node scripts may use newer APIs.
+@param {string[]} files
+@returns {Config[]}
+*/
 export function browserFloor(files) {
   // Several megabytes, so only a project that has browser code loads it.
+  /** @type {Identifier} */
   const data = createRequire(import.meta.url)("@mdn/browser-compat-data");
+  /** @type {Linter.RulesRecord} */
   const rules = { "compat/compat": "error" };
   for (const { feature, forbid = {}, prefer = [] } of FLOOR_APIS) {
     const isAllowed = supports(mdnSupport(data, feature));
@@ -220,9 +236,15 @@ export function browserFloor(files) {
   ];
 }
 
-// A key MDN does not have must fail loudly: skipping its row would leave the
-// API unchecked.
+/**
+A key MDN does not have must fail loudly: skipping its row would leave the
+API unchecked.
+@param {Identifier} data
+@param {string} feature
+@returns {SupportBlock}
+*/
 function mdnSupport(data, feature) {
+  /** @type {Identifier | undefined} */
   let node = data;
   for (const key of feature.split(".")) {
     node = node?.[key];
@@ -245,10 +267,10 @@ const webConfig = defineConfig([
   },
   {
     files: ["**/*.html"],
-    plugins: { html: eslintPluginHtml },
+    plugins: { html: /** @type {ESLint.Plugin} */ (eslintPluginHtml) },
   },
   {
-    extends: WEB_JS_PRESETS,
+    extends: /** @type {Config[]} */ (WEB_JS_PRESETS),
     files: ["**/*.js"],
     name: "devenv/web-js",
   },
