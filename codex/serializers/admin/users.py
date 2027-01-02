@@ -5,8 +5,10 @@ from typing import Any, override
 from django.contrib.auth.models import User
 from rest_framework.serializers import (
     CharField,
+    ChoiceField,
     DateTimeField,
     IntegerField,
+    ListField,
     PrimaryKeyRelatedField,
     Serializer,
     SerializerMetaclass,
@@ -27,6 +29,33 @@ class UserChangePasswordSerializer(Serializer, PasswordSerializerMixin):
     """Special User Change Password Serializer."""
 
 
+class UserKeysRevokedSerializer(Serializer):
+    """How many API keys were revoked."""
+
+    revoked = IntegerField(read_only=True)
+
+
+class UserBulkInputSerializer(Serializer):
+    """What to do, and the users to do it to. Describes what the view reads."""
+
+    action = ChoiceField(choices=("delete",))
+    ids = ListField(child=IntegerField(), allow_empty=False)
+
+
+class UserSkippedSerializer(Serializer):
+    """A user that was left alone: the admin who asked, or no user at all."""
+
+    id = IntegerField(read_only=True)
+    reason = ChoiceField(choices=("self", "not_found"), read_only=True)
+
+
+class UserBulkResultSerializer(Serializer):
+    """The ids that were deleted, and those that were not."""
+
+    deleted = ListField(child=IntegerField(), read_only=True)
+    skipped = UserSkippedSerializer(many=True, read_only=True)
+
+
 class UserSerializer(BaseModelSerializer, PasswordSerializerMixin):
     """User Serializer."""
 
@@ -35,7 +64,7 @@ class UserSerializer(BaseModelSerializer, PasswordSerializerMixin):
         read_only=True, source="userauth.updated_at", allow_null=True
     )
     # Annotated by AdminUserViewSet's queryset; absent on a fresh create.
-    api_key_count = IntegerField(read_only=True, default=0)
+    api_key_count = IntegerField(read_only=True, default=0, required=False)
     age_rating_metron = PrimaryKeyRelatedField(
         queryset=AgeRatingMetron.objects.all(),
         source="userauth.age_rating_metron",

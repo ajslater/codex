@@ -6,6 +6,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db.models import Count
+from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 from rest_framework.status import (
@@ -23,7 +24,14 @@ from codex.librarian.notifier.tasks import users_changed_task
 from codex.models import AdminFlag
 from codex.models.api_key import UserApiKey, revoke_api_keys
 from codex.models.auth import UserAuth
-from codex.serializers.admin.users import UserChangePasswordSerializer, UserSerializer
+from codex.serializers.admin.users import (
+    UserBulkInputSerializer,
+    UserBulkResultSerializer,
+    UserChangePasswordSerializer,
+    UserKeysRevokedSerializer,
+    UserSerializer,
+)
+from codex.serializers.detail import DetailSerializer
 from codex.settings.db import email_enabled
 from codex.views.admin.auth import AdminAPIView, AdminGenericAPIView, AdminModelViewSet
 
@@ -154,6 +162,7 @@ class AdminUserSendVerificationView(AdminAPIView):
     * The user has an email address on file.
     """
 
+    @extend_schema(request=None, responses=DetailSerializer)
     def post(self, _request, pk: int) -> Response:
         """Send the verification email to the given user."""
         if not email_enabled():
@@ -200,6 +209,7 @@ class AdminUserRevokeKeysView(AdminAPIView):
     and its tombstone stops a backup restore bringing it back.
     """
 
+    @extend_schema(request=None, responses=UserKeysRevokedSerializer)
     def post(self, _request, pk: int) -> Response:
         """Delete the user's API keys."""
         if not User.objects.filter(pk=pk).exists():
@@ -214,6 +224,7 @@ class AdminUserChangePasswordView(AdminGenericAPIView):
 
     serializer_class = UserChangePasswordSerializer
 
+    @extend_schema(responses={202: DetailSerializer})
     def post(self, request, *args, **kwargs) -> Response:
         """Validate and set the user password."""
         try:
@@ -250,6 +261,7 @@ class AdminUserBulkView(AdminAPIView):
     (deactivate, set-staff, etc.) without changing the URL.
     """
 
+    @extend_schema(request=UserBulkInputSerializer, responses=UserBulkResultSerializer)
     def post(self, request, *_args, **_kwargs) -> Response:
         """Apply the bulk action."""
         ids = self._parse_delete_ids(request)

@@ -18,21 +18,9 @@ from typing import Final
 EXEMPT: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
     {
         "admin": (
-            "GET /api/v4/admin/custom-covers 200",
             "POST /api/v4/admin/custom-covers/bulk-delete 204",
             "POST /api/v4/admin/custom-covers/upload 201",
             "PUT /api/v4/admin/email-settings 200",
-            "PATCH /api/v4/admin/flags/{key} 200",
-            "PATCH /api/v4/admin/flags/{key} 400",
-            "GET /api/v4/admin/groups 200",
-            "POST /api/v4/admin/groups 201",
-            "POST /api/v4/admin/groups 400",
-            "PATCH /api/v4/admin/groups/{id} 200",
-            "GET /api/v4/admin/libraries 200",
-            "POST /api/v4/admin/libraries 201",
-            "POST /api/v4/admin/libraries 400",
-            "PATCH /api/v4/admin/libraries/{id} 200",
-            "PATCH /api/v4/admin/libraries/{id} 400",
             "GET /api/v4/admin/oidc-settings 200",
             "PUT /api/v4/admin/oidc-settings 200",
             "POST /api/v4/admin/oidc-settings/test 200",
@@ -54,14 +42,6 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
             "GET /api/v4/admin/tasks 200",
             "GET /api/v4/admin/tasks/all 200",
             "PUT /api/v4/admin/throttle-settings 200",
-            "GET /api/v4/admin/users 200",
-            "GET /api/v4/admin/users 403",
-            "POST /api/v4/admin/users 201",
-            "POST /api/v4/admin/users 400",
-            "DELETE /api/v4/admin/users/{id} 400",
-            "PATCH /api/v4/admin/users/{id} 400",
-            "POST /api/v4/admin/users/{id}/password 202",
-            "POST /api/v4/admin/users/{id}/revoke-keys 200",
         ),
     }
 )

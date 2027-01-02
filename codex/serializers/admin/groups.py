@@ -11,10 +11,14 @@ from codex.models.auth import GroupAuth
 from codex.serializers.models.base import BaseModelSerializer
 
 
+class GroupExcludeField(BooleanField):
+    """Null for a group that the admin views did not make: see its schema extension."""
+
+
 class GroupSerializer(BaseModelSerializer):
     """Group Serialier."""
 
-    exclude = BooleanField(default=False, source="groupauth.exclude")
+    exclude = GroupExcludeField(default=False, source="groupauth.exclude")
 
     class Meta(BaseModelSerializer.Meta):
         """Specify Model."""

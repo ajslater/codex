@@ -36,7 +36,7 @@ from codex.views.envelope import ENVELOPE_KEYS, EnvelopeJSONRenderer
 
 _JSON: Final = "application/json"
 _SEE_OTHER: Final = "303"
-_CLIENT_ERROR: Final = "4XX"
+CLIENT_ERROR: Final = "4XX"
 _ERROR_CODE_PREFIXES: Final = ("4", "5")
 # HTTP gives these no body, whatever the view returns.
 _BODILESS_CODES: Final = frozenset({"204", "304"})
@@ -51,21 +51,26 @@ _ERROR_OBJECT: Final = {
         "status": {"type": "string", "description": "The HTTP status code."},
         "title": {"type": "string", "description": "The HTTP reason phrase."},
         "detail": {
-            "type": ["string", "object"],
+            "type": ["string", "object", "array"],
             "additionalProperties": {},
-            "description": "A message, or each rejected field's messages.",
+            "items": {"type": "array", "items": {"type": "string"}},
+            "description": (
+                "A message, or each rejected field's messages. An array of"
+                " arrays of messages for a new password that is too weak."
+            ),
         },
     },
 }
 
 
-def _component(name: str, schema: dict[str, Any]) -> ResolvedComponent:
+def component(name: str, schema: dict[str, Any]) -> ResolvedComponent:
+    """Name a schema that no serializer describes."""
     return ResolvedComponent(
         name=name, type=ResolvedComponent.SCHEMA, schema=schema, object=name
     )
 
 
-_ERROR: Final = _component("EnvelopeError", _ERROR_OBJECT)
+_ERROR: Final = component("EnvelopeError", _ERROR_OBJECT)
 
 
 def _envelope(properties: dict[str, Any]) -> dict[str, Any]:
@@ -82,7 +87,7 @@ def _envelope(properties: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-_ERROR_ENVELOPE: Final = _component(
+_ERROR_ENVELOPE: Final = component(
     "ErrorEnvelope",
     _envelope(
         {
@@ -117,6 +122,26 @@ class OrderByFieldExtension(OpenApiSerializerFieldExtension):
         )
         if direction == "response":
             schema = {**schema, "enum": [*schema["enum"], ""]}
+        return schema
+
+
+class GroupExcludeFieldExtension(OpenApiSerializerFieldExtension):
+    """
+    Describe the null that a group sends if nothing says what it does.
+
+    As with the blank sort key, the server refuses it as input.
+    """
+
+    target_class = "codex.serializers.admin.groups.GroupExcludeField"
+
+    @override
+    def map_serializer_field(self, auto_schema, direction) -> dict[str, Any]:
+        """Add null to what is sent."""
+        schema = auto_schema._map_serializer_field(  # noqa: SLF001
+            self.target, direction, bypass_extensions=True
+        )
+        if direction == "response":
+            schema = {**schema, "type": [schema["type"], "null"]}
         return schema
 
 
@@ -331,6 +356,18 @@ class CodexAutoSchema(AutoSchema):
             schema["required"] = sorted(required)
         return schema
 
+    @override
+    def _insert_field_validators(self, field, schema) -> None:
+        """
+        Let a blank match both halves of what describes an email or a URL.
+
+        ``oneOf`` allows only one, but ``format`` is a note, so a blank string
+        is an email to most validators.
+        """
+        super()._insert_field_validators(field, schema)
+        if "oneOf" in schema and getattr(field, "allow_blank", False):
+            schema["anyOf"] = schema.pop("oneOf")
+
     def _envelope_media_types(self) -> frozenset[str]:
         """Return the media types this view renders in the envelope."""
         return frozenset(
@@ -351,7 +388,7 @@ class CodexAutoSchema(AutoSchema):
             self.registry.register_on_missing(_ERROR)
             self.registry.register_on_missing(_ERROR_ENVELOPE)
             responses.setdefault(
-                _CLIENT_ERROR,
+                CLIENT_ERROR,
                 {
                     "content": {
                         media_type: {"schema": _ERROR_ENVELOPE.ref}
