@@ -20,6 +20,7 @@ border-radius: 128px;
 ### 🐛 Fixed
 
 - PDF pages with text display on iOS 16 and other Safari versions before 17.4.
+- JPEG XL covers work again in new installs of the Python package.
 - Refining a search with Enter keeps its sort order.
 - The installed app's icon fills its whole shape on iPhone, iPad and Android.
 - The offline page has a Try again button and reconnects by itself.
