@@ -7,7 +7,7 @@ frontend can stream large user / library / cover lists without paying
 for the offset re-scan on every fetch.
 """
 
-from typing import override
+from typing import Any, override
 
 from rest_framework.pagination import CursorPagination
 
@@ -25,6 +25,17 @@ class CodexCursorPagination(CursorPagination):
     page_size = 200
     page_size_query_param = "limit"
     max_page_size = 1000
+
+    @override
+    def get_paginated_response_schema(self, schema) -> dict[str, Any]:
+        """Say that both links are always there, and null at the ends."""
+        described = super().get_paginated_response_schema(schema)
+        properties = described["properties"]
+        for link in ("next", "previous"):
+            # OpenAPI 3.1 has no ``nullable``.
+            del properties[link]["nullable"]
+            properties[link]["type"] = ["string", "null"]
+        return {**described, "required": list(properties)}
 
 
 class LibrarianStatusCursorPagination(CodexCursorPagination):

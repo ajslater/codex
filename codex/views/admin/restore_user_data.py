@@ -1,9 +1,15 @@
 """Admin endpoints: list and restore user-data sidecar backups."""
 
+from drf_spectacular.utils import extend_schema
 from loguru import logger
 from rest_framework import status
 from rest_framework.response import Response
 
+from codex.serializers.admin.user_data import (
+    UserDataBackupsSerializer,
+    UserDataImportInputSerializer,
+    UserDataImportSerializer,
+)
 from codex.settings import BACKUP_DB_DIR, CONFIG_PATH
 from codex.user_data.backups import list_sidecar_backups, resolve_sidecar_backup
 from codex.user_data.restore import restore, write_log
@@ -13,6 +19,7 @@ from codex.views.admin.auth import AdminAPIView
 class AdminUserDataBackupsView(AdminAPIView):
     """List the user-data sidecar backups available to restore from."""
 
+    @extend_schema(responses=UserDataBackupsSerializer)
     def get(self, *_args, **_kwargs) -> Response:
         """Return the dated backups (newest first) plus any legacy sidecar."""
         backups = list_sidecar_backups(BACKUP_DB_DIR, CONFIG_PATH)
@@ -22,6 +29,9 @@ class AdminUserDataBackupsView(AdminAPIView):
 class AdminRestoreUserDataView(AdminAPIView):
     """Run the sidecar → main-DB restore and return per-table counts."""
 
+    @extend_schema(
+        request=UserDataImportInputSerializer, responses=UserDataImportSerializer
+    )
     def post(self, *_args, **_kwargs) -> Response:
         """Trigger a restore (optionally from a chosen backup) and return the report."""
         dry_run = bool(self.request.data.get("dry_run", False))

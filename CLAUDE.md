@@ -189,12 +189,14 @@ For a quality pass, use the `python-quality-pass` and `js-vue-quality-pass`
 skills.
 
 - **Python:** pytest with Django test runner. Results in `test-results/pytest/`.
-- **API schema:** `tests/test_api_schema.py` is a ratchet: an area's
-  drf-spectacular findings may only go down, and its `_EXEMPT` with them.
+- **API schema:** `tests/test_api_schema.py` fails on any drf-spectacular error
+  or warning. Its `_EXEMPT` is empty: fix a finding where it comes from, never
+  list it. `codex/views/schema.py` is codex's `AutoSchema`, and
+  `codex/views/admin/json_api_schema.py` that of the JSON:API admin views.
 - **API responses:** every `/api/v4/` response a test receives is checked
   against the schema (`tests/api_schema_check.py`), and its test fails on a
-  mismatch. The operations still exempt are in `tests/api_schema_exempt.py`,
-  which only shrinks: a full run fails on an entry that is no longer needed.
+  mismatch. `tests/api_schema_exempt.py` could exempt an operation, but it is
+  empty and stays so: fix the schema, or the view.
 - **Frontend:** vitest. Results in `test-results/`.
 - **Lint:** Ruff (Python), ESLint + Prettier (JS/Vue), shellcheck, hadolint
   (Dockerfile). The root `make fix` and `make lint` cover `frontend/`; its only

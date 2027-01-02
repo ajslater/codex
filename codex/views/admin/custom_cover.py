@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from comicbox.images import register_codecs
 from django.db import transaction
+from drf_spectacular.utils import extend_schema
 from loguru import logger
 from PIL import Image, UnidentifiedImageError
 from rest_framework import status
@@ -23,7 +24,12 @@ from codex.librarian.mp_queue import LIBRARIAN_QUEUE
 from codex.librarian.notifier.tasks import COVERS_CHANGED_TASK
 from codex.librarian.scribe.importer.const import CLASS_CUSTOM_COVER_COLLECTION_MAP
 from codex.models import CustomCover
-from codex.serializers.admin.custom_cover import CustomCoverSerializer
+from codex.serializers.admin.custom_cover import (
+    CustomCoverSerializer,
+    CustomCoverTargetsInputSerializer,
+    CustomCoverUploadInputSerializer,
+    CustomCoverUploadSerializer,
+)
 from codex.settings import CUSTOM_COVERS_UPLOADS_DIR
 from codex.settings.db import (
     get_custom_cover_max_upload_bytes,
@@ -167,6 +173,10 @@ class AdminCustomCoverUploadView(AdminAPIView):
 
     parser_classes = (MultiPartParser, FormParser)
 
+    @extend_schema(
+        request={"multipart/form-data": CustomCoverUploadInputSerializer},
+        responses={201: CustomCoverUploadSerializer},
+    )
     def post(self, request, *_args, **_kwargs) -> Response:
         """Accept a multipart upload and link it to ``pks`` of ``collection``."""
         collection = request.data.get("collection", "")
@@ -230,6 +240,7 @@ class AdminCustomCoverUploadView(AdminAPIView):
 class AdminCustomCoverRemoveView(AdminAPIView):
     """Unlink the custom cover from one or more collections, GC if orphaned."""
 
+    @extend_schema(request=CustomCoverTargetsInputSerializer, responses={204: None})
     def post(self, request, *_args, **_kwargs) -> Response:
         """Unlink the custom cover from each given collection pk."""
         collection = request.data.get("collection", "")
@@ -253,6 +264,7 @@ class AdminCustomCoverRemoveView(AdminAPIView):
 class AdminCustomCoverDeleteView(AdminAPIView):
     """Delete a single CustomCover row by pk, unlinking everything."""
 
+    @extend_schema(responses={204: None})
     def delete(self, _request, pk: int, *_args, **_kwargs) -> Response:
         """Unlink, purge the cached thumb, and remove the row + source file."""
         try:

@@ -127,3 +127,9 @@ class AdminFolderSerializer(Serializer):
             or show_hidden == "true"
             or self.initial_data.get("showHidden") == "true"
         )
+
+
+class FailedImportsSeenSerializer(Serializer):
+    """When an admin last cleared the warning. Blank if no one has."""
+
+    seen_at = CharField(read_only=True)

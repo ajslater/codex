@@ -1,9 +1,9 @@
 """
-The served OpenAPI schema tells the truth, and only gets better at it.
+The served OpenAPI schema tells the truth, and stays that way.
 
 The ratchet counts what drf-spectacular could not describe, per view area. An
-area that is not in ``_EXEMPT`` must have no findings, and an exempt one exactly
-as many as it lists, so a fix has to lower the number and nothing can raise it.
+area that is not in ``_EXEMPT`` must have no findings, and none is in it, so any
+new finding fails. An exempt area would have to have exactly as many as it lists.
 
 The schema is generated in this process, not with ``manage.py spectacular``: a
 subprocess would start Django again, and its output would have to be parsed to
@@ -51,13 +51,9 @@ _HTTP_BAD_REQUEST: Final = 400
 _HTTP_NOT_FOUND: Final = 404
 _JSON: Final = "application/json"
 
-# (errors, warnings) still to fix in each area. Only ever lower these; take an
-# area out when it has none left.
-_EXEMPT: Final[Mapping[str, tuple[int, int]]] = MappingProxyType(
-    {
-        "admin": (8, 0),
-    }
-)
+# (errors, warnings) still to fix in each area. There are none: fix a new one
+# where it comes from instead of listing it here.
+_EXEMPT: Final[Mapping[str, tuple[int, int]]] = MappingProxyType({})
 
 
 def _advice(count: tuple[int, int], allowed: tuple[int, int]) -> str:

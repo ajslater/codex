@@ -357,6 +357,13 @@ class CodexAutoSchema(AutoSchema):
         return schema
 
     @override
+    def _is_list_view(self, serializer=None) -> bool:
+        """Know the list action of the async viewsets too."""
+        return getattr(self.view, "action", None) == "alist" or super()._is_list_view(
+            serializer
+        )
+
+    @override
     def _insert_field_validators(self, field, schema) -> None:
         """
         Let a blank match both halves of what describes an email or a URL.
