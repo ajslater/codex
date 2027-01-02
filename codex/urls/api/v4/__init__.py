@@ -9,12 +9,10 @@ another include block here.
 from django.urls import include, path
 from django.views.decorators.cache import never_cache
 from django.views.decorators.vary import vary_on_cookie
-from drf_spectacular.views import (
-    SpectacularAPIView,
-    SpectacularSwaggerSplitView,
-)
+from drf_spectacular.views import SpectacularSwaggerSplitView
 
 from codex.settings import FEATURES
+from codex.views.api_schema import CodexSchemaView
 from codex.views.api_urls import ApiUrlsView
 from codex.views.browser.cover import cover_dispatch_by_source
 from codex.views.browser.mtime import MtimeView
@@ -47,7 +45,7 @@ urlpatterns += [
     path("session", SessionView.as_view(), name="session"),
     path("version", VersionView.as_view(), name="version"),
     path("api-urls", never_cache(ApiUrlsView.as_view()), name="api_urls"),
-    path("schema", SpectacularAPIView.as_view(), name="schema"),
+    path("schema", CodexSchemaView.as_view(), name="schema"),
     # The route the web client uses for every cover on a browse page. It
     # carries a ``?ts=<mtime>`` cache-buster, and the view emits its own
     # ``Cache-Control`` / ETag / Last-Modified. ``Vary`` is declared here so a

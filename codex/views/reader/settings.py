@@ -15,6 +15,7 @@ from codex.models.settings import ClientChoices, SettingsReader
 from codex.serializers.reader import (
     ReaderScopedSettingsSerializer,
     ReaderScopedUpdateSerializer,
+    ReaderSettingsResetSerializer,
     ReaderSettingsSerializer,
 )
 from codex.settings.db import get_reader_defaults
@@ -363,7 +364,7 @@ class ReaderSettingsView(ReaderSettingsBaseView):
 
     @extend_schema(
         request=ReaderScopedUpdateSerializer,
-        responses={200: ReaderSettingsSerializer},
+        responses={200: ReaderSettingsResetSerializer},
     )
     def delete(self, *args, **kwargs) -> Response:
         """Reset settings for a single scope to model defaults."""
@@ -394,5 +395,5 @@ class ReaderSettingsView(ReaderSettingsBaseView):
             SettingsReader.objects.filter(**lookup).delete()
             result = None
 
-        output_serializer = ReaderSettingsSerializer(result)
+        output_serializer = ReaderSettingsResetSerializer(result)
         return Response(output_serializer.data)

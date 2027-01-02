@@ -1,21 +1,32 @@
 """Download a comic archive."""
 
 from pathlib import Path
-from typing import IO
+from typing import IO, Final
 
 from django.http import FileResponse, Http404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from loguru import logger
 
+from codex.models.choices import FileTypeChoices
 from codex.models.comic import Comic
 from codex.views.auth import AuthFilterAPIView
 
 
+def _content_type(file_type: str | None) -> str:
+    """Return the media type a comic of this file type is sent as."""
+    if file_type == "PDF":
+        return "application/pdf"
+    if file_type:
+        return f"application/vnd.comicbook+{file_type.lower()}"
+    return "application/octet-stream"
+
+
+_CONTENT_TYPES: Final = tuple(map(_content_type, (*FileTypeChoices.values, None)))
+
+
 class DownloadView(AuthFilterAPIView):
     """Return the comic archive file as an attachment."""
-
-    content_type = "application/vnd.comicbook+zip"
 
     AS_ATTACHMENT: bool = True
 
@@ -38,7 +49,7 @@ class DownloadView(AuthFilterAPIView):
             reason = f"Comic {pk} file could not be read."
             raise Http404(reason) from err
 
-    @extend_schema(responses={(200, content_type): OpenApiTypes.BINARY})
+    @extend_schema(responses={(200, *_CONTENT_TYPES): OpenApiTypes.BINARY})
     def get(self, *_args, **kwargs) -> FileResponse:
         """Download a comic archive."""
         pk = kwargs.get("pk")
@@ -55,19 +66,11 @@ class DownloadView(AuthFilterAPIView):
             raise Http404(reason) from err
 
         comic_file = self._open_comic_file(pk, comic.path)
-        content_type = "application/"
-        if comic.file_type == "PDF":
-            content_type += "pdf"
-        elif comic.file_type:
-            content_type += "vnd.comicbook+" + comic.file_type.lower()
-        else:
-            content_type += "octet-stream"
-
         filename = comic.get_filename()
         return FileResponse(
             comic_file,
             as_attachment=self.AS_ATTACHMENT,
-            content_type=content_type,
+            content_type=_content_type(comic.file_type),
             filename=filename,
         )
 
