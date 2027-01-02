@@ -33,6 +33,21 @@ _PARAMS: Final = {
     "ids": {},
 }
 
+# The tally of a scan that has looked nothing up.
+_BATCH: Final = {
+    "total": 0,
+    "completed": 0,
+    "matched": 0,
+    "needs_review": 0,
+    "no_match": 0,
+    "error": 0,
+    "queued": 0,
+    "sources": ["metron"],
+    "match_mode": "auto",
+    "merge_all_sources": False,
+    "eta_epoch": None,
+}
+
 
 def _v4(response):
     """Unwrap the v4 ``{data, meta, errors}`` envelope and return ``data``."""
@@ -189,7 +204,7 @@ class TagSnapshotResumableTestCase(TestCase):
                 "session_id": "sid-x",
                 "active": False,
                 "resumable": True,
-                "batch": {"total": 2, "completed": 0, "queued": 2},
+                "batch": {**_BATCH, "total": 2, "queued": 2},
                 "sources": [],
                 "comics": [
                     {"pk": 1, "path": "/c/1.cbz", "status": "queued"},
@@ -258,7 +273,7 @@ class TagSnapshotSeriesReviewTestCase(TestCase):
             {
                 "session_id": "sid-series",
                 "active": False,
-                "batch": {"total": 2, "completed": 2, "needs_review": 0},
+                "batch": {**_BATCH, "total": 2, "completed": 2, "no_match": 2},
                 "sources": [],
                 "comics": [
                     {"pk": 1, "path": "/c/1.cbz", "status": "no_match"},

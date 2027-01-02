@@ -13,16 +13,30 @@ display label backend-side via the comicbox ID-source map.
 """
 
 from collections.abc import Iterable, Mapping
-from typing import Any, override
+from types import MappingProxyType
+from typing import Any, Final, override
 
 from comicbox.enums.maps.identifiers import ID_SOURCE_NAME_MAP
-from rest_framework.fields import CharField, SerializerMethodField
-from rest_framework.serializers import IntegerField, ListField, Serializer, URLField
+from drf_spectacular.drainage import set_override
+from drf_spectacular.utils import extend_schema_field
+from rest_framework.fields import (
+    BooleanField,
+    CharField,
+    DateTimeField,
+    DictField,
+    Field,
+    SerializerMethodField,
+)
+from rest_framework.serializers import IntegerField, ListField, Serializer
 
 from codex.models.identifier import to_comicbox_id_type
 from codex.serializers.browser.mixins import BrowserAggregateSerializerMixin
 from codex.serializers.models.comic import ComicSerializer
 from codex.serializers.models.named import StoryArcNumberSerializer
+from codex.serializers.reading_lists import (
+    ReadingListDetailsSerializer,
+    ReadingListMembershipSerializer,
+)
 from codex.views.admin.identifier_parse import parse_identifier_url
 
 PREFETCH_PREFIX = "attached_"
@@ -183,13 +197,60 @@ def shape_identifiers(
     return out
 
 
+class MetadataCreditPersonSerializer(Serializer):
+    """A person in a role, as the API schema describes :func:`pivot_credits`."""
+
+    pk = IntegerField(read_only=True)
+    name = CharField(read_only=True)
+    url = CharField(read_only=True)
+    primary = BooleanField(read_only=True)
+
+
+class MetadataIdentifierSerializer(Serializer):
+    """An identifier, as the API schema describes :func:`shape_identifiers`."""
+
+    pk = IntegerField(read_only=True)
+    source = CharField(read_only=True)
+    type = CharField(read_only=True)
+    code = CharField(read_only=True)
+    display_name = CharField(read_only=True)
+    url = CharField(read_only=True)
+
+
 class CollectionSerializer(Serializer):
-    """Serialize a collection pk and name."""
+    """Serialize a collection's pks and name."""
 
     ids = ListField(child=IntegerField(), read_only=True)
     name = CharField(read_only=True)
-    number_to = CharField(read_only=True)
-    url = URLField(read_only=True)
+
+
+class VolumeCollectionSerializer(Serializer):
+    """Serialize a volume's pks and number, which can be a range."""
+
+    ids = ListField(child=IntegerField(), read_only=True)
+    name = CharField(read_only=True, allow_null=True)
+    number_to = CharField(read_only=True, allow_null=True)
+
+
+# What the API schema is told of the fields that can be null. Told to DRF,
+# ``allow_null`` would send null for a field that the selection lacks, in
+# place of leaving it out.
+_SOMETIMES_NULL: Final[Mapping[str, Field]] = MappingProxyType(
+    {
+        "finished": BooleanField(allow_null=True),
+        "parent_folder_id": IntegerField(allow_null=True),
+        "series_volume_count": IntegerField(allow_null=True),
+        "series_start_year": IntegerField(allow_null=True),
+        "series_end_year": IntegerField(allow_null=True),
+        "volume_issue_count": IntegerField(allow_null=True),
+        "path": CharField(allow_null=True),
+        "name": CharField(allow_null=True),
+        "sort_name": CharField(allow_null=True),
+        "created_at": DateTimeField(allow_null=True),
+        "updated_at": DateTimeField(allow_null=True),
+        "summary": CharField(allow_null=True),
+    }
+)
 
 
 class MetadataSerializer(BrowserAggregateSerializerMixin, ComicSerializer):
@@ -200,14 +261,16 @@ class MetadataSerializer(BrowserAggregateSerializerMixin, ComicSerializer):
     described in :mod:`codex.serializers.browser.metadata`.
     """
 
-    file_name = CharField(read_only=True)
+    # Only comics have a file name, and only comics and folders a parent folder.
+    file_name = CharField(read_only=True, required=False)
     parent_folder_id = IntegerField(read_only=True, required=False)
-    series_volume_count = IntegerField(read_only=True)
-    series_start_year = IntegerField(read_only=True)
-    series_end_year = IntegerField(read_only=True)
-    series_status = CharField(read_only=True)
-    series_summary = CharField(read_only=True)
-    volume_issue_count = IntegerField(read_only=True)
+    # Left out unless the selected comics' series, or volumes, agree.
+    series_volume_count = IntegerField(read_only=True, required=False)
+    series_start_year = IntegerField(read_only=True, required=False)
+    series_end_year = IntegerField(read_only=True, required=False)
+    series_status = CharField(read_only=True, required=False)
+    series_summary = CharField(read_only=True, required=False)
+    volume_issue_count = IntegerField(read_only=True, required=False)
 
     # cover_pk and cover_custom_pk are annotated on collection queryset by
     # BrowserAnnotateCoverView; Comic metadata skips the annotation and
@@ -240,10 +303,12 @@ class MetadataSerializer(BrowserAggregateSerializerMixin, ComicSerializer):
     # One reading list's own details, when the selection is that list.
     reading_list_details = SerializerMethodField(read_only=True)
 
+    @extend_schema_field(ReadingListDetailsSerializer(allow_null=True))
     def get_reading_list_details(self, obj) -> dict | None:
         """Return the list's details, or None for any other selection."""
         return getattr(obj, "reading_list_details", None)
 
+    @extend_schema_field(ReadingListMembershipSerializer(many=True))
     def get_reading_lists(self, obj) -> list[dict]:
         """Return the reading lists the selection is in."""
         return list(getattr(obj, "reading_lists", None) or ())
@@ -251,7 +316,7 @@ class MetadataSerializer(BrowserAggregateSerializerMixin, ComicSerializer):
     publisher_list = CollectionSerializer(many=True, required=False)
     imprint_list = CollectionSerializer(many=True, required=False)
     series_list = CollectionSerializer(many=True, required=False)
-    volume_list = CollectionSerializer(many=True, required=False)
+    volume_list = VolumeCollectionSerializer(many=True, required=False)
     folder_list = CollectionSerializer(many=True, required=False)
     reading_list_list = CollectionSerializer(many=True, required=False)
     publisher = None  # pyright: ignore[reportIncompatibleUnannotatedOverride]
@@ -268,7 +333,7 @@ class MetadataSerializer(BrowserAggregateSerializerMixin, ComicSerializer):
     @override
     def get_fields(self):
         """
-        Reset ``source_attrs`` on the method fields.
+        Reset ``source_attrs`` on the method fields and describe the others.
 
         ``ModelSerializer`` resolves field sources at metaclass time;
         replacing ``credits``/``identifiers`` with
@@ -277,18 +342,31 @@ class MetadataSerializer(BrowserAggregateSerializerMixin, ComicSerializer):
         machinery still wires up a ``source_attrs`` derived from the
         attached_* prefetch path. Clearing them here ensures the
         method bodies receive the Comic instance directly.
+
+        The fields replaced here keep their place, and so the order of the
+        keys. Declaring them on this class would move them.
         """
         fields = super().get_fields()
         for name in ("credits", "identifiers"):
             field = fields.get(name)
             if field is not None:
                 field.source_attrs = []
+        # Comics are not counted. Only comics and folders are in one library.
+        fields["child_count"] = IntegerField(read_only=True, required=False)
+        fields["library"] = type(fields["library"])(read_only=True, required=False)
+        for name, described in _SOMETIMES_NULL.items():
+            set_override(fields[name], "field", described)
+        set_override(fields["urls"], "field", ListField(child=CharField()))
         return fields
 
+    @extend_schema_field(
+        DictField(child=MetadataCreditPersonSerializer(many=True, read_only=True))
+    )
     def get_credits(self, obj):
         """Pivot the prefetched credits list."""
         return pivot_credits(getattr(obj, "attached_credits", None))
 
+    @extend_schema_field(MetadataIdentifierSerializer(many=True))
     def get_identifiers(self, obj):
         """Reshape the prefetched identifiers list."""
         return shape_identifiers(

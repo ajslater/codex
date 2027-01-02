@@ -23,6 +23,7 @@ from rest_framework.fields import (
 from rest_framework.serializers import Serializer
 
 from codex.choices.limits import MAX_NAME_LEN
+from codex.choices.readinglists import ReadingListSourceKind
 from codex.models.readinglist import ITEM_COLLECTIONS, ReadingListMatchTier
 from codex.serializers.fields.base import CodexChoiceField
 
@@ -120,6 +121,71 @@ ReadingListContinueSerializer: Final = inline_serializer(
     "ReadingListContinue",
     {"continue": ReadingListContinueComicSerializer(read_only=True, allow_null=True)},
 )
+
+
+class ReadingListMembershipSerializer(Serializer):
+    """A list that holds any of the selected comics."""
+
+    pk = IntegerField(read_only=True)
+    name = CharField(read_only=True)
+    # Only for a single comic.
+    position = IntegerField(read_only=True, allow_null=True)
+    count = IntegerField(read_only=True)
+    editable = BooleanField(read_only=True)
+
+
+class ReadingListSourceSerializer(Serializer):
+    """Where a list's entries came from."""
+
+    kind = ChoiceField(choices=ReadingListSourceKind.choices, read_only=True)
+    label = CharField(read_only=True)
+    attribution = CharField(read_only=True)
+    attribution_url = CharField(read_only=True)
+
+
+class ReadingListNeighborSerializer(Serializer):
+    """The list before or after this one."""
+
+    # Null if the library does not have it.
+    pk = IntegerField(read_only=True, allow_null=True)
+    name = CharField(read_only=True)
+
+
+class ReadingListDetailsSerializer(Serializer):
+    """What a list is, and how much of it the viewer has."""
+
+    pk = IntegerField(read_only=True)
+    name = CharField(read_only=True)
+    description = CharField(read_only=True)
+    list_type = CharField(read_only=True)
+    start_year = IntegerField(read_only=True, allow_null=True)
+    end_year = IntegerField(read_only=True, allow_null=True)
+    sources = ReadingListSourceSerializer(many=True, read_only=True)
+    items = IntegerField(read_only=True)
+    total = IntegerField(read_only=True)
+    in_library = IntegerField(read_only=True)
+    missing = IntegerField(read_only=True)
+    read = IntegerField(read_only=True)
+    previous = ReadingListNeighborSerializer(read_only=True, allow_null=True)
+    next = ReadingListNeighborSerializer(read_only=True, allow_null=True)
+    # Why there is no comic to continue from. Blank if there is one.
+    continue_blocked = ChoiceField(
+        choices=("none_in_library", "filtered", "all_read"),
+        allow_blank=True,
+        read_only=True,
+    )
+    editable = BooleanField(read_only=True)
+    personal = BooleanField(read_only=True)
+
+    @override
+    def get_fields(self) -> dict[str, Field]:
+        """Add the key that is a Python keyword."""
+        return {
+            **super().get_fields(),
+            "continue": ReadingListContinueComicSerializer(
+                read_only=True, allow_null=True
+            ),
+        }
 
 
 class ReadingListComicSerializer(Serializer):

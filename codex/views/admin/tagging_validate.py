@@ -3,6 +3,7 @@
 from dataclasses import asdict
 
 from comicbox.online_session import OnlineCredentials
+from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 
 from codex.librarian.onlinetag.credential_validator import (
@@ -32,6 +33,10 @@ def _merge_credentials(
 class AdminTaggingValidateView(AdminAPIView):
     """POST: validate online-source credentials."""
 
+    @extend_schema(
+        request=TaggingValidateRequestSerializer,
+        responses={200: TaggingValidateResponseSerializer},
+    )
     def post(self, request):
         """
         Validate one or all known sources; return per-source ok/error.

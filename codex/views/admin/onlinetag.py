@@ -5,10 +5,10 @@ import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import fields
 from datetime import datetime
-from enum import StrEnum
 from types import MappingProxyType
 from typing import Any, Final
 
+from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.status import HTTP_202_ACCEPTED, HTTP_409_CONFLICT
 
@@ -39,6 +39,15 @@ from codex.serializers.admin.tagging import (
     OnlineTagPromptResponseSerializer,
     OnlineTagStartSerializer,
 )
+from codex.serializers.admin.tagging_responses import (
+    FileCoverStatus,
+    OnlineTagActiveSerializer,
+    OnlineTagPromptsSerializer,
+    OnlineTagResumedSerializer,
+    OnlineTagSnapshotResponseSerializer,
+    OnlineTagStartedSerializer,
+)
+from codex.serializers.detail import DetailSerializer
 from codex.views.admin.auth import AdminAPIView
 from codex.views.admin.identifier_parse import parse_identifier_input
 from codex.views.admin.tagwrite import FilteredComicPksView
@@ -57,6 +66,7 @@ _FLAG_DEFAULT_FIELDS: Final = MappingProxyType(
 class AdminOnlineTagActiveView(AdminAPIView):
     """Return the in-flight online tagging scan id, if any."""
 
+    @extend_schema(responses=OnlineTagActiveSerializer)
     def get(self, _request):
         """Return the active scan id from the cache."""
         sid = get_active_scan_id() or None
@@ -85,6 +95,7 @@ def _review_sources_by_pk() -> dict[int, tuple[str, ...]]:
 class AdminOnlineTagSnapshotView(AdminAPIView):
     """Return the live (or last-finished) online tagging session snapshot."""
 
+    @extend_schema(responses=OnlineTagSnapshotResponseSerializer)
     def get(self, _request):
         """Return the session snapshot, reconciled with current resolutions."""
         snapshot = get_snapshot()
@@ -217,6 +228,9 @@ class AdminOnlineTagStartView(FilteredComicPksView):
             return str(defaults.default_effort)
         return ComicboxTaggingDefaults.EffortChoices.AUTO.value
 
+    @extend_schema(
+        request=OnlineTagStartSerializer, responses={202: OnlineTagStartedSerializer}
+    )
     def post(self, request):
         """Validate and enqueue a BulkOnlineTagTask."""
         serializer = OnlineTagStartSerializer(data=request.data)
@@ -283,6 +297,7 @@ class AdminOnlineTagAbortView(AdminAPIView):
     rest are left resumable via the resume descriptor the daemon persists.
     """
 
+    @extend_schema(responses={202: DetailSerializer})
     def delete(self, _request, session_id):
         """Enqueue an abort (pause) task for the running scan."""
         LIBRARIAN_QUEUE.put(OnlineTagAbortTask(session_id=session_id))
@@ -313,6 +328,7 @@ def _resume_task_params(resume: dict) -> dict:
 class AdminOnlineTagResumeView(AdminAPIView):
     """Resume a paused/interrupted scan over the comics it never reached."""
 
+    @extend_schema(request=None, responses={202: OnlineTagResumedSerializer})
     def post(self, _request):
         """Rebuild a scan task from the stored resume descriptor and enqueue it."""
         if get_active_scan_id():
@@ -345,40 +361,25 @@ class AdminOnlineTagResumeView(AdminAPIView):
 class AdminOnlineTagDismissView(AdminAPIView):
     """Clear the status-table snapshot and resume descriptor."""
 
+    @extend_schema(request=None, responses={202: DetailSerializer})
     def post(self, _request):
         """Enqueue a dismiss task (leaves pending prompts intact)."""
         LIBRARIAN_QUEUE.put(OnlineTagDismissTask())
         return Response({"detail": "Dismiss signal sent."}, status=HTTP_202_ACCEPTED)
 
 
-class _FileCoverStatus(StrEnum):
-    """
-    Whether a prompt's own comic has a thumb on disk yet.
-
-    Consumed by the review dialog's file-cover thumb
-    (``frontend/src/components/online-tag/file-cover-thumb.vue``). Mirrors how
-    ``CoverView`` answers the same thumb: a present file is served, a missing
-    one is queued with a 202, and a zero-byte one is the cover thread's
-    failure marker and a 404 until it is old enough to retry.
-    """
-
-    READY = "ready"
-    PENDING = "pending"
-    FAILED = "failed"
-
-
-def _file_cover_status(pk: int) -> _FileCoverStatus:
+def _file_cover_status(pk: int) -> FileCoverStatus:
     """Classify the comic's thumb without reading it."""
     cover_path = CoverPathMixin.get_cover_path(pk, custom=False)
     try:
         size = cover_path.stat().st_size
     except OSError:
-        return _FileCoverStatus.PENDING
+        return FileCoverStatus.PENDING
     if size:
-        return _FileCoverStatus.READY
+        return FileCoverStatus.READY
     if CoverPathMixin.is_cover_pending(cover_path):
-        return _FileCoverStatus.PENDING
-    return _FileCoverStatus.FAILED
+        return FileCoverStatus.PENDING
+    return FileCoverStatus.FAILED
 
 
 def _prompt_pk(prompt: Mapping[str, Any]) -> int | None:
@@ -428,6 +429,7 @@ def _with_file_covers(prompts: Sequence[Mapping[str, Any]]) -> list[dict[str, An
 class AdminOnlineTagPromptsView(AdminAPIView):
     """List every pending deferred prompt (independent of any running scan)."""
 
+    @extend_schema(responses=OnlineTagPromptsSerializer)
     def get(self, _request):
         """Return all pending prompts from the cache, with each file's cover."""
         prompts = _with_file_covers(list(get_pending_prompts().values()))
@@ -473,6 +475,9 @@ class AdminOnlineTagPromptResponseView(AdminAPIView):
                 pass
         return payload
 
+    @extend_schema(
+        request=OnlineTagPromptResponseSerializer, responses={202: DetailSerializer}
+    )
     def post(self, request, fingerprint):
         """Enqueue a prompt response task."""
         serializer = OnlineTagPromptResponseSerializer(data=request.data)
@@ -502,6 +507,7 @@ class AdminOnlineTagPromptResponseView(AdminAPIView):
 class AdminOnlineTagSkipAllPromptsView(AdminAPIView):
     """Skip every pending deferred prompt in one shot."""
 
+    @extend_schema(request=None, responses={202: DetailSerializer})
     def post(self, _request):
         """Enqueue a skip-all-prompts task."""
         LIBRARIAN_QUEUE.put(OnlineTagSkipAllPromptsTask())
