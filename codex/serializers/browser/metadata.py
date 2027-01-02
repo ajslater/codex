@@ -351,9 +351,8 @@ class MetadataSerializer(BrowserAggregateSerializerMixin, ComicSerializer):
             field = fields.get(name)
             if field is not None:
                 field.source_attrs = []
-        # Comics are not counted. Only comics and folders are in one library.
+        # Comics are not counted.
         fields["child_count"] = IntegerField(read_only=True, required=False)
-        fields["library"] = type(fields["library"])(read_only=True, required=False)
         for name, described in _SOMETIMES_NULL.items():
             set_override(fields[name], "field", described)
         set_override(fields["urls"], "field", ListField(child=CharField()))

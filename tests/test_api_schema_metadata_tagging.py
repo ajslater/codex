@@ -7,6 +7,7 @@ Nothing here reaches an online source: the tasks go to a mocked queue.
 """
 
 import json
+from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Final, override
@@ -17,6 +18,7 @@ from django.contrib.auth.models import User
 from django.core.cache import caches
 from django.test import TestCase
 
+from codex.choices.admin import AdminFlagChoices
 from codex.librarian.onlinetag.session_cache import (
     set_active_scan_id,
     set_pending_prompts,
@@ -46,6 +48,7 @@ from codex.models import (
     Volume,
 )
 from codex.models.identifier import Identifier, IdentifierSource, IdentifierType
+from tests.api_key_fixtures import set_flag
 from tests.onlinetag_session_fakes import double
 from tests.test_reading_lists import ReadingListFixture
 
@@ -326,7 +329,6 @@ class MetadataAreaTests(ReadingListFixture):
                 is_comic = collection == "comics"
                 assert ("fileName" in data) is is_comic
                 assert ("childCount" in data) is not is_comic
-                assert ("library" in data) is (collection in {"comics", "folders"})
 
     def test_a_whole_collection(self) -> None:
         for collection in self._selections():
@@ -465,10 +467,27 @@ class MetadataAreaTests(ReadingListFixture):
         )
         self._get("arcs", reading_list.pk, status_code=_NOT_FOUND)
 
-    def test_a_visitor(self) -> None:
+    def test_the_library_stays_private(self) -> None:
+        """Nobody is sent the library, and only staff its folder on the server."""
         selections = self._selections()
-        self.client.logout()
-        for collection, pk in selections.items():
-            with self.subTest(collection=collection):
-                data = self._get(collection, pk)
-                assert self.library.path not in data["path"]
+        set_flag(AdminFlagChoices.NON_USERS, on=True)
+        user = User.objects.create_user(username="reader", password=_PW)
+        staff = User.objects.get(username="admin")
+        viewers = {"staff": staff, "user": user, "visitor": None}
+        for (viewer, login), folder_view, (collection, pk), parents in product(
+            viewers.items(), (True, False), selections.items(), (True, False)
+        ):
+            with self.subTest(
+                viewer=viewer,
+                folder_view=folder_view,
+                collection=collection,
+                parents=parents,
+            ):
+                set_flag(AdminFlagChoices.FOLDER_VIEW, on=folder_view)
+                self.client.logout()
+                if login:
+                    self.client.force_login(login)
+                data = self._get(collection, *([pk] if parents else []))
+                assert "library" not in data
+                if viewer != "staff":
+                    assert self.library.path not in json.dumps(data)
