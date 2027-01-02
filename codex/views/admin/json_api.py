@@ -21,6 +21,7 @@ from rest_framework_json_api.renderers import (
     JSONRenderer as _JsonApiJSONRenderer,
 )
 
+from codex.views.admin.json_api_schema import JSONAPIAutoSchema
 from codex.views.envelope import EnvelopeJSONRenderer
 from codex.views.pagination import CodexCursorPagination
 
@@ -71,3 +72,4 @@ class AdminJsonApiMixin(AdminEnvelopeMixin):
 
     renderer_classes = (AdminJSONAPIRenderer,)  # pyright: ignore[reportIncompatibleUnannotatedOverride]
     parser_classes = (AdminJSONAPIParser,)
+    schema = JSONAPIAutoSchema()

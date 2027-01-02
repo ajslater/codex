@@ -9,6 +9,7 @@ import pytest
 from django.test import Client, SimpleTestCase
 
 from codex.startup import init_admin_flags, init_timestamps
+from tests import api_schema_check
 from tests.api_schema import area_of
 from tests.api_schema_check import (
     PLUGIN_NAME,
@@ -21,12 +22,11 @@ from tests.api_schema_exempt import EXEMPT
 
 _URL: Final = "/api/v4/version"
 _OPERATION: Final = f"GET {_URL} 200"
-_LISTED: Final = EXEMPT["admin"][0]
 _NEIGHBOUR: Final = "test_api_schema.py"
 
 
 class ExemptListTests(SimpleTestCase):
-    """The list stays in order, so that an area PR finds all of its entries."""
+    """If the list ever has entries again, they are in order."""
 
     def test_entries_are_in_their_area(self) -> None:
         for area, operations in EXEMPT.items():
@@ -110,12 +110,9 @@ def test_a_mismatch_fails(check, planted) -> None:
 
 def test_a_listed_mismatch_passes(check, planted) -> None:
     """The list lets an operation mismatch."""
-    method, path, status = _LISTED.split(" ")
-    planted.request["REQUEST_METHOD"] = method
-    planted.resolver_match = SimpleNamespace(route=path.removeprefix("/"))
-    planted.status_code = int(status)
-    check.check(planted)
-    assert check.seen.mismatched == {_LISTED}
+    with patch.object(api_schema_check, "_LISTED", frozenset({_OPERATION})):
+        check.check(planted)
+    assert check.seen.mismatched == {_OPERATION}
 
 
 @pytest.mark.usefixtures("_version_rows")

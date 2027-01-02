@@ -1,67 +1,18 @@
 """
-Operations whose responses the API schema does not describe truthfully yet.
+Operations whose responses the API schema does not describe truthfully.
 
-An entry is a method, the path as the schema spells it and the status that was
-sent. :mod:`tests.api_schema_check` lets these mismatch and nothing else, and a
-full run of the suite fails on an entry that no longer does. So this list only
-shrinks: fix the schema, or the view if that is what is wrong, and delete the
-entry. An area is done when it has none.
+There are none, so every response that a test receives has to match the schema.
+Keep it so: when a test fails because a response does not, fix the schema, or
+the view if that is what is wrong, instead of listing the operation here.
 
-Delete an entry to see what is wrong with it: the tests that get that response
-then fail and say so.
+An entry, by area, is a method, the path as the schema spells it and the status
+that was sent, such as ``"GET /api/v4/version 200"``.
+:mod:`tests.api_schema_check` lets these mismatch and nothing else, and a full
+run of the suite fails on an entry that no longer does.
 """
 
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final
 
-EXEMPT: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
-    {
-        "admin": (
-            "GET /api/v4/admin/custom-covers 200",
-            "POST /api/v4/admin/custom-covers/bulk-delete 204",
-            "POST /api/v4/admin/custom-covers/upload 201",
-            "PUT /api/v4/admin/email-settings 200",
-            "PATCH /api/v4/admin/flags/{key} 200",
-            "PATCH /api/v4/admin/flags/{key} 400",
-            "GET /api/v4/admin/groups 200",
-            "POST /api/v4/admin/groups 201",
-            "POST /api/v4/admin/groups 400",
-            "PATCH /api/v4/admin/groups/{id} 200",
-            "GET /api/v4/admin/libraries 200",
-            "POST /api/v4/admin/libraries 201",
-            "POST /api/v4/admin/libraries 400",
-            "PATCH /api/v4/admin/libraries/{id} 200",
-            "PATCH /api/v4/admin/libraries/{id} 400",
-            "GET /api/v4/admin/oidc-settings 200",
-            "PUT /api/v4/admin/oidc-settings 200",
-            "POST /api/v4/admin/oidc-settings/test 200",
-            "GET /api/v4/admin/pending-deletes 200",
-            "POST /api/v4/admin/pending-deletes/{collection}/{id}/revive 200",
-            "GET /api/v4/admin/reading-lists 200",
-            "POST /api/v4/admin/reading-lists/bulk 200",
-            "POST /api/v4/admin/reading-lists/combine 200",
-            "POST /api/v4/admin/reading-lists/import 202",
-            "POST /api/v4/admin/reading-lists/preview 200",
-            "POST /api/v4/admin/reading-lists/series-mappings 201",
-            "DELETE /api/v4/admin/reading-lists/{id} 200",
-            "PATCH /api/v4/admin/reading-lists/{id} 200",
-            "POST /api/v4/admin/reading-lists/{id}/sources/{source_pk} 200",
-            "POST /api/v4/admin/reading-lists/{id}/{action} 200",
-            "GET /api/v4/admin/settings-defaults 200",
-            "PUT /api/v4/admin/settings-defaults 200",
-            "GET /api/v4/admin/settings-defaults/reach 200",
-            "GET /api/v4/admin/tasks 200",
-            "GET /api/v4/admin/tasks/all 200",
-            "PUT /api/v4/admin/throttle-settings 200",
-            "GET /api/v4/admin/users 200",
-            "GET /api/v4/admin/users 403",
-            "POST /api/v4/admin/users 201",
-            "POST /api/v4/admin/users 400",
-            "DELETE /api/v4/admin/users/{id} 400",
-            "PATCH /api/v4/admin/users/{id} 400",
-            "POST /api/v4/admin/users/{id}/password 202",
-            "POST /api/v4/admin/users/{id}/revoke-keys 200",
-        ),
-    }
-)
+EXEMPT: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType({})

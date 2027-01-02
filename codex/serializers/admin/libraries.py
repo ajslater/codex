@@ -18,9 +18,10 @@ from codex.serializers.models.base import BaseModelSerializer
 class LibrarySerializer(BaseModelSerializer):
     """Library Serializer."""
 
-    comic_count = IntegerField(read_only=True)
-    failed_count = IntegerField(read_only=True)
-    missing_count = IntegerField(read_only=True)
+    # Annotated by AdminLibraryViewSet's queryset; absent on a fresh create.
+    comic_count = IntegerField(read_only=True, required=False)
+    failed_count = IntegerField(read_only=True, required=False)
+    missing_count = IntegerField(read_only=True, required=False)
 
     class Meta(BaseModelSerializer.Meta):
         """Specify Model."""
@@ -126,3 +127,9 @@ class AdminFolderSerializer(Serializer):
             or show_hidden == "true"
             or self.initial_data.get("showHidden") == "true"
         )
+
+
+class FailedImportsSeenSerializer(Serializer):
+    """When an admin last cleared the warning. Blank if no one has."""
+
+    seen_at = CharField(read_only=True)

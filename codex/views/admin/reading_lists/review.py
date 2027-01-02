@@ -3,6 +3,7 @@
 from typing import Any
 
 from comicbox.readinglists import ReadingListError, combine
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
@@ -17,6 +18,15 @@ from codex.models.readinglist import (
     ReadingListEntry,
     ReadingListMatchTier,
     ReadingListSeriesMapping,
+)
+from codex.serializers.admin.reading_lists import (
+    AdminReadingListCombineInputSerializer,
+    AdminReadingListCombineSerializer,
+    AdminReadingListMappingDeletedSerializer,
+    AdminReadingListMappingInputSerializer,
+    AdminReadingListMappingSerializer,
+    AdminReadingListMappingsSerializer,
+    AdminReadingListPairsSerializer,
 )
 from codex.views.admin.auth import AdminAPIView
 from codex.views.admin.reading_lists.table import get_list, notify_lists_changed
@@ -57,6 +67,10 @@ class AdminReadingListCombineView(AdminAPIView):
     others are deleted. Removing a source later undoes it.
     """
 
+    @extend_schema(
+        request=AdminReadingListCombineInputSerializer,
+        responses=AdminReadingListCombineSerializer,
+    )
     def post(self, *_args, **_kwargs) -> Response:
         """Combine, or preview combining."""
         data = self.request.data
@@ -79,6 +93,7 @@ class AdminReadingListCombineView(AdminAPIView):
 class AdminReadingListSuggestionsView(AdminAPIView):
     """GET pairs of lists that look like one reading order."""
 
+    @extend_schema(responses=AdminReadingListPairsSerializer)
     def get(self, *_args, **_kwargs) -> Response:
         """Return the suggested combinations."""
         found = suggestions()
@@ -124,6 +139,7 @@ class AdminReadingListSeriesMappingsView(AdminAPIView):
     again now, and every other list's missing rows soon after.
     """
 
+    @extend_schema(responses=AdminReadingListMappingsSerializer)
     def get(self, *_args, **_kwargs) -> Response:
         """Return every mapping."""
         mappings = ReadingListSeriesMapping.objects.select_related(
@@ -131,6 +147,10 @@ class AdminReadingListSeriesMappingsView(AdminAPIView):
         ).order_by("series_key", "year")
         return Response({"mappings": [_mapping_repr(m) for m in mappings]})
 
+    @extend_schema(
+        request=AdminReadingListMappingInputSerializer,
+        responses={201: AdminReadingListMappingSerializer},
+    )
     def post(self, *_args, **_kwargs) -> Response:
         """Save a mapping from a review row and rematch its series."""
         data = self.request.data
@@ -171,6 +191,10 @@ class AdminReadingListSeriesMappingsView(AdminAPIView):
         LIBRARIAN_QUEUE.put(ReadingListRematchTask())
         return Response(_mapping_repr(mapping), status=201)
 
+    @extend_schema(
+        parameters=[OpenApiParameter("pk", int, required=True)],
+        responses={200: AdminReadingListMappingDeletedSerializer},
+    )
     def delete(self, *_args, **_kwargs) -> Response:
         """Forget a mapping. Rows it matched keep their comics."""
         pk = self.request.query_params.get("pk") or self.request.data.get("pk")

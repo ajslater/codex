@@ -1,6 +1,7 @@
 """Admin Pending Deletes View."""
 
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
@@ -13,6 +14,7 @@ from codex.librarian.pending_deletes import (
 from codex.librarian.scribe.tasks import UpdateCollectionsTask
 from codex.models import Comic, Folder
 from codex.serializers.admin.pending_deletes import PendingDeleteSerializer
+from codex.serializers.detail import DetailSerializer
 from codex.views.admin.auth import AdminAPIView
 
 #: The two models that can carry a stamp, keyed by the ``collection``
@@ -57,7 +59,9 @@ class AdminPendingDeletesView(AdminAPIView):
     """
 
     serializer_class = PendingDeleteSerializer
+    pagination_class = None  # pyright: ignore[reportIncompatibleUnannotatedOverride]
 
+    @extend_schema(responses=PendingDeleteSerializer(many=True))
     def get(self, _request, *_args, **_kwargs) -> Response:
         """Return every pending delete, comics and folders together."""
         rows = _rows(Comic, "comics") + _rows(Folder, "folders")
@@ -69,6 +73,15 @@ class AdminPendingDeletesView(AdminAPIView):
 class AdminPendingDeleteReviveView(AdminAPIView):
     """Clear one row's stamp by hand."""
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "collection", location=OpenApiParameter.PATH, enum=tuple(_MODELS)
+            )
+        ],
+        request=None,
+        responses=DetailSerializer,
+    )
     def post(self, _request, collection: str, pk: int, *_args, **_kwargs) -> Response:
         """
         Put a row back, whether or not its file has returned.

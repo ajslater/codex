@@ -4,6 +4,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.mail import EmailMessage
+from drf_spectacular.utils import extend_schema
 from loguru import logger
 from rest_framework.response import Response
 
@@ -22,12 +23,16 @@ from codex.views.admin.auth import AdminAPIView
 class AdminEmailSettingsView(AdminAPIView):
     """GET/PUT for the EmailSettings singleton."""
 
+    @extend_schema(responses=EmailSettingsSerializer)
     def get(self, _request):
         """Return the current email settings."""
         row = EmailSettings.objects.get(pk=1)
         serializer = EmailSettingsSerializer(row)
         return Response(serializer.data)
 
+    @extend_schema(
+        request=EmailSettingsSerializer(partial=True), responses=EmailSettingsSerializer
+    )
     def put(self, request):
         """Update email settings and refresh dependent feature gates."""
         row = EmailSettings.objects.get(pk=1)
@@ -87,6 +92,10 @@ def _resolve_subject_prefix(payload: dict[str, Any]) -> str:
 class AdminEmailTestSendView(AdminAPIView):
     """POST a test message through the configured SMTP backend."""
 
+    @extend_schema(
+        request=EmailTestSendRequestSerializer,
+        responses=EmailTestSendResponseSerializer,
+    )
     def post(self, request):
         """Send a test email and report success/error."""
         req = EmailTestSendRequestSerializer(data=request.data)

@@ -4,7 +4,10 @@ from pathlib import Path
 
 from rest_framework.serializers import (
     CharField,
+    ChoiceField,
+    FileField,
     IntegerField,
+    Serializer,
     SerializerMethodField,
 )
 
@@ -102,3 +105,26 @@ class CustomCoverSerializer(BaseModelSerializer):
     def get_mtime(self, obj: CustomCover) -> float | None:
         """File mtime from the saved stat tuple."""
         return self._stat_entry(obj, 8)
+
+
+# These only describe, for the API schema, what the views read and build.
+
+
+class CustomCoverTargetsInputSerializer(Serializer):
+    """The collections of one kind to act on."""
+
+    collection = ChoiceField(choices=CustomCover.CollectionChoices.choices)
+    # Separated by commas.
+    pks = CharField()
+
+
+class CustomCoverUploadInputSerializer(CustomCoverTargetsInputSerializer):
+    """An image, and the collections to give it to."""
+
+    image = FileField()
+
+
+class CustomCoverUploadSerializer(Serializer):
+    """The cover that was made."""
+
+    custom_cover_pk = IntegerField(read_only=True)

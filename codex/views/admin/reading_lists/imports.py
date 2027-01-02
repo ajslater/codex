@@ -21,6 +21,7 @@ from comicbox.exceptions import OnlineLookupAbortedError, ReadingListError
 from comicbox.readinglists import loads
 from djangorestframework_camel_case.parser import CamelCaseJSONParser
 from djangorestframework_camel_case.util import underscoreize
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
@@ -43,6 +44,14 @@ from codex.models.readinglist import (
     ReadingList,
     ReadingListSource,
     ReadingListSourceKind,
+)
+from codex.serializers.admin.reading_lists import (
+    AdminReadingListImportInputSerializer,
+    AdminReadingListImportSerializer,
+    AdminReadingListPreviewInputSerializer,
+    AdminReadingListPreviewSerializer,
+    AdminReadingListPreviewUploadSerializer,
+    AdminReadingListResultsSerializer,
 )
 from codex.settings import COMICBOX_ONLINE_CONFIG
 from codex.views.admin.auth import AdminAPIView
@@ -135,6 +144,14 @@ def _catalog_rows(session, query: str) -> list[dict[str, Any]]:
 class AdminReadingListSearchView(AdminAPIView):
     """GET ``?source=metron|catalog&q=``: lists to import."""
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("source", enum=("catalog", "metron"), default="catalog"),
+            OpenApiParameter("q"),
+            OpenApiParameter("curator", description="Only for Metron."),
+        ],
+        responses=AdminReadingListResultsSerializer,
+    )
     def get(self, *_args, **_kwargs) -> Response:
         """Search Metron's reading lists or the DieselTech catalog."""
         source = self.request.GET.get("source", "catalog")
@@ -289,6 +306,13 @@ class AdminReadingListPreviewView(AdminAPIView):
         with reading_list_session() as session:
             return [_fetched_card(session, source, matcher) for source in fetch_now]
 
+    @extend_schema(
+        request={
+            "application/json": AdminReadingListPreviewInputSerializer,
+            "multipart/form-data": AdminReadingListPreviewUploadSerializer,
+        },
+        responses=AdminReadingListPreviewSerializer,
+    )
     def post(self, *_args, **_kwargs) -> Response:
         """Return a card per list; nothing is saved."""
         sources = self._sources()
@@ -370,6 +394,10 @@ class AdminReadingListImportView(AdminAPIView):
     fetched first, as a background job.
     """
 
+    @extend_schema(
+        request=AdminReadingListImportInputSerializer,
+        responses={202: AdminReadingListImportSerializer},
+    )
     def post(self, *_args, **_kwargs) -> Response:
         """Queue the writes and the fetches."""
         specs = self.request.data.get("items") or ()

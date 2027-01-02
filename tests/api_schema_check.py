@@ -5,8 +5,8 @@ Check every API response that a test receives against the OpenAPI schema.
 client for the whole session, so no test has to ask:
 
 * A response that the schema does not describe fails its test on the spot,
-  unless ``tests/api_schema_exempt.py`` lists the operation.
-* A run of the whole suite also fails on an entry of that list that no response
+  unless ``tests/api_schema_exempt.py`` lists the operation. It lists none.
+* A run of the whole suite also fails on any entry of that list that no response
   needed. Some responses of one operation can match while others do not, so only
   the whole suite can tell, and a partial run never judges the list.
 
@@ -209,6 +209,9 @@ class ResponseCheck:
         if unlisted:
             # Their tests failed, unless something caught the failure.
             self._summary += ["Mismatched and not listed:", *unlisted]
+        if not _LISTED:
+            self._summary.append(f"{_EXEMPT_FILE} lists no operation.")
+            return bool(unlisted)
         if self.seen.partial:
             reason = f"this was not a full run that passed: {self.seen.partial}"
             self._summary.append(f"{_EXEMPT_FILE} was not judged, as {reason}.")
