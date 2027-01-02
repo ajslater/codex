@@ -48,9 +48,6 @@
       },
     },
   },
-  "overrides": {
-    "typescript": "~6.0.3",
-  },
   "packages": {
     "@babel/helper-string-parser": ["@babel/helper-string-parser@8.1.8", "", {}, "sha512-yChLiSYYpijYyl5NaJLhLMhO6gklmgKBG1BwibczlNPZ1U2PHMbv/y32xaHRabHOYVnicMkJdjRuXz0YrEXrjA=="],
 

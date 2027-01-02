@@ -40,9 +40,6 @@
       }
     ]
   },
-  "overrides": {
-    "typescript": "~6.0.3"
-  },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint/js": "^10.0.1",
