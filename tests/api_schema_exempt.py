@@ -17,22 +17,6 @@ from typing import Final
 
 EXEMPT: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
     {
-        "reading lists": (
-            "GET /api/v4/reading-lists/ 200",
-            "POST /api/v4/reading-lists/ 201",
-            "DELETE /api/v4/reading-lists/{id} 200",
-            "PATCH /api/v4/reading-lists/{id} 200",
-            "GET /api/v4/reading-lists/{id}/continue 200",
-            "POST /api/v4/reading-lists/{id}/duplicate 201",
-            "GET /api/v4/reading-lists/{id}/entries 200",
-            "POST /api/v4/reading-lists/{id}/entries/accept 200",
-            "POST /api/v4/reading-lists/{id}/entries/reorder 200",
-            "DELETE /api/v4/reading-lists/{id}/entries/{entry_pk} 200",
-            "PATCH /api/v4/reading-lists/{id}/entries/{entry_pk} 200",
-            "GET /api/v4/reading-lists/{id}/entries/{entry_pk}/candidates 200",
-            "GET /api/v4/reading-lists/{id}/export 200",
-            "PATCH /api/v4/reading-lists/{id}/items 200",
-        ),
         "metadata and tagging": (
             "GET /api/v4/admin/tag-prompts 200",
             "POST /api/v4/admin/tag-prompts/skip-all 202",
