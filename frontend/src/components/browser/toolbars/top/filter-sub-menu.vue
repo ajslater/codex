@@ -55,7 +55,6 @@
             v-if="hasAnyChoices"
             v-model="search"
             placeholder="Filter"
-            full-width
             density="compact"
             filled
             rounded
