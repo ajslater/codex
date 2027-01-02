@@ -54,7 +54,6 @@ _EXEMPT: Final[Mapping[str, tuple[int, int]]] = MappingProxyType(
     {
         "admin": (32, 1),
         "metadata and tagging": (15, 2),
-        "reading lists": (11, 0),
     }
 )
 # Exempt from warnings for good. They are about the ids and path params of feeds

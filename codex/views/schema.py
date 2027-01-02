@@ -277,14 +277,19 @@ class CodexAutoSchema(AutoSchema):
     def _get_response_for_code(
         self, serializer, status_code, media_types=None, direction="response"
     ):
-        """Wrap what the envelope renderer renders."""
+        """
+        Wrap what the envelope renderer renders.
+
+        A response declared with its own media types is one that the view
+        writes itself, so it goes out as it is.
+        """
         response: dict[str, Any] = dict(
             super()._get_response_for_code(
                 serializer, status_code, media_types, direction
             )
         )
         enveloped = self._envelope_media_types()
-        if not enveloped or status_code in _BODILESS_CODES:
+        if media_types or not enveloped or status_code in _BODILESS_CODES:
             return response
         if serializer is None and not self._unknown_response:
             # Declared empty: the renderer still sends the envelope.

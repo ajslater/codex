@@ -15,6 +15,7 @@ from typing import Any, Final, override
 
 from django.db import transaction
 from django.db.models import Q
+from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.fields import DictField, IntegerField, ListField
 from rest_framework.response import Response
@@ -34,6 +35,7 @@ from codex.librarian.scribe.readinglists.live import (
 from codex.librarian.scribe.readinglists.tasks import ReadingListLiveSyncTask
 from codex.models import Comic
 from codex.models.readinglist import ReadingList, ReadingListSource
+from codex.serializers.reading_lists import ReadingListItemsResultSerializer
 from codex.views.auth import GroupACLMixin
 from codex.views.readinglists.access import ReadingListAccessView, visible_lists
 from codex.views.readinglists.entries import add_comics, entry_count, remove_comics
@@ -172,6 +174,9 @@ class ReadingListItemsView(ReadingListAccessView):
         reconcile_includers(reading_list)
         return False
 
+    @extend_schema(
+        request=ReadingListItemsSerializer, responses=ReadingListItemsResultSerializer
+    )
     def patch(self, *_args, **_kwargs) -> Response:
         """Apply ``{add: {collection: [pks]}, remove: {collection: [pks]}}``."""
         reading_list = self.get_reading_list()
