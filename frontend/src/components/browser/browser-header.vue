@@ -10,11 +10,11 @@
 </template>
 
 <script>
+import AppBanner from "@/components/banner.vue";
 import BrowserBreadcrumbsToolbar from "@/components/browser/toolbars/breadcrumbs/browser-toolbar-breadcrumbs.vue";
 import BrowserTitleToolbar from "@/components/browser/toolbars/browser-toolbar-title.vue";
 import BrowserSearchToolbar from "@/components/browser/toolbars/search/browser-toolbar-search.vue";
 import BrowserSelectManyToolbar from "@/components/browser/toolbars/select-many/browser-toolbar-select-many.vue";
-import AppBanner from "@/components/banner.vue";
 import BrowserTopToolbar from "@/components/browser/toolbars/top/browser-toolbar-top.vue";
 
 export default {

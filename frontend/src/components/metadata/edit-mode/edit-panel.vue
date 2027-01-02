@@ -80,7 +80,7 @@
             />
           </div>
           <div v-if="renameFile" class="renameInfo">
-            <template v-if="renameChanges.length">
+            <template v-if="renameChanges.length > 0">
               <div class="renameWarning">
                 Renaming rewrites files on disk and can't be undone
                 automatically.
@@ -111,7 +111,7 @@
                 …and {{ confirmInfo.total - renamePreviews.length }} more.
               </div>
             </template>
-            <div v-else-if="renamePreviews.length" class="renameHelpText">
+            <div v-else-if="renamePreviews.length > 0" class="renameHelpText">
               All selected files already match the comicbox scheme — nothing to
               rename.
             </div>
@@ -717,7 +717,7 @@
       </div>
       <v-spacer />
       <v-btn
-        v-if="creditRoles.length"
+        v-if="creditRoles.length > 0"
         variant="text"
         size="x-small"
         @click="clearField('credits')"
@@ -1075,7 +1075,7 @@
             <td class="key">Protagonist</td>
             <td>
               <v-tooltip
-                v-if="!protagonistItems.length"
+                v-if="protagonistItems.length === 0"
                 text="Add characters or teams above first"
                 location="top"
               >
@@ -1200,7 +1200,7 @@
       </div>
       <v-spacer />
       <v-btn
-        v-if="universes.length"
+        v-if="universes.length > 0"
         variant="text"
         size="x-small"
         @click="clearField('universes')"
@@ -1302,7 +1302,7 @@
       </div>
       <v-spacer />
       <v-btn
-        v-if="reprints.length"
+        v-if="reprints.length > 0"
         variant="text"
         size="x-small"
         @click="clearField('reprints')"
@@ -1380,7 +1380,7 @@
       </div>
       <v-spacer />
       <v-btn
-        v-if="identifiers.length"
+        v-if="identifiers.length > 0"
         variant="text"
         size="x-small"
         @click="clearField('identifiers')"
@@ -1501,18 +1501,8 @@
 
 <script>
 import { mapActions, mapState } from "pinia";
-
-import ClearFieldIcon from "@/components/metadata/edit-mode/clear-field-icon.vue";
-import TagNameCombobox from "@/components/metadata/edit-mode/tag-name-combobox.vue";
-import {
-  isWriteFormatDisabled,
-  KEEP_FORMAT,
-  KEEP_FORMAT_HINT,
-  namedFormats,
-  WRITE_FORMAT_CHOICES,
-} from "@/components/metadata/edit-mode/write-formats";
-import { capitalCase } from "text-case";
 import prettyBytes from "pretty-bytes";
+import { capitalCase } from "text-case";
 
 import { HTTP } from "@/api/v4/base";
 import COUNTRIES from "@/choices/countries.json";
@@ -1523,11 +1513,21 @@ import IDENTIFIER_TYPE_BY_CODEX_NAME from "@/choices/identifier-type-by-codex-na
 import IDENTIFIER_TYPES from "@/choices/identifier-types.json";
 import LANGUAGES from "@/choices/languages.json";
 import SERIES_STATUSES from "@/choices/series-statuses.json";
+import ClearFieldIcon from "@/components/metadata/edit-mode/clear-field-icon.vue";
+import TagNameCombobox from "@/components/metadata/edit-mode/tag-name-combobox.vue";
+import {
+  isWriteFormatDisabled,
+  KEEP_FORMAT,
+  KEEP_FORMAT_HINT,
+  namedFormats,
+  WRITE_FORMAT_CHOICES,
+} from "@/components/metadata/edit-mode/write-formats";
 import { getDateTime } from "@/datetime";
 import { useAdminStore } from "@/stores/admin";
 import { useBrowserStore } from "@/stores/browser";
 import { useCommonStore } from "@/stores/common";
 import { useMetadataStore } from "@/stores/metadata";
+import { leadingInteger } from "@/util";
 
 const TAG_KEYS = [
   "genres",
@@ -1597,9 +1597,9 @@ const NULL_CLEARED_FIELDS = Object.freeze(
   new Set([
     "community_rating",
     "community_rating_count",
-    "year",
-    "month",
     "day",
+    "month",
+    "year",
   ]),
 );
 
@@ -1639,18 +1639,19 @@ const choiceValueForTitle = (choices, named) => {
   // pycountry-backed fields arrive as their long name; fall back to the raw
   // value for a code the serializer could not expand.
   const title = named?.name;
-  if (!title) return null;
-  return choices.find((choice) => choice.title === title)?.value ?? title;
+  return title
+    ? (choices.find((choice) => choice.title === title)?.value ?? title)
+    : null;
 };
 
 // "Portuguese (BR)": a language's name with the rest of its BCP 47 tag.
-const TAGGED_LANGUAGE_RE = /^(.+) \(([\dA-Za-z-]+)\)$/;
+const TAGGED_LANGUAGE_RE = /^(?<title>.+) \((?<subtags>[\d\-a-z]+)\)$/iu;
 
 const languageValueForTitle = (named) => {
   // A BCP 47 tag arrives named like "Portuguese (BR)"; rebuild "pt-BR" so an
   // untouched language writes back the tag it came from.
   const value = choiceValueForTitle(LANGUAGES, named);
-  const [, title, subtags] = TAGGED_LANGUAGE_RE.exec(value ?? "") ?? [];
+  const { title, subtags } = TAGGED_LANGUAGE_RE.exec(value ?? "")?.groups ?? {};
   const primary = title && LANGUAGES.find((choice) => choice.title === title);
   return primary ? `${primary.value}-${subtags}` : value;
 };
@@ -1777,15 +1778,14 @@ export default {
       // CommunityRating requires AverageRating), so block count-only edits.
       return [
         (v) => {
-          if (v === null || v === "" || v === undefined) return true;
+          if (["", null, undefined].includes(v)) return true;
           const n = Number(v);
-          if (!Number.isInteger(n) || n < 1)
+          if (!Number.isSafeInteger(n) || n < 1)
             return "Must be a whole number ≥ 1";
           const average = this.patch.community_rating;
-          if (average === null || average === "") {
-            return "Requires a community rating";
-          }
-          return true;
+          return average === null || average === ""
+            ? "Requires a community rating"
+            : true;
         },
       ];
     },
@@ -1803,10 +1803,9 @@ export default {
       const showCI = this.enabledFormats.includes("COMIC_INFO");
       if (!showCI) return items;
       return items.map((item) => {
-        if (item.ci) {
-          return { ...item, title: `${item.value} (${item.ci})` };
-        }
-        return item;
+        return item.ci
+          ? { ...item, title: `${item.value} (${item.ci})` }
+          : item;
       });
     },
     formatsMessages() {
@@ -1822,7 +1821,7 @@ export default {
       return messages;
     },
     formatsError() {
-      return namedFormats(this.selectedFormats).length
+      return namedFormats(this.selectedFormats).length > 0
         ? []
         : ["Choose at least one format"];
     },
@@ -1886,10 +1885,10 @@ export default {
       const orig = this.origSnapshot;
       const curPatch = JSON.parse(cur.patch);
       const origPatch = JSON.parse(orig.patch);
-      for (const k of Object.keys(curPatch)) {
+      for (const [k, value] of Object.entries(curPatch)) {
         if (
           this.clearedFields.has(k) ||
-          JSON.stringify(curPatch[k]) !== JSON.stringify(origPatch[k])
+          JSON.stringify(value) !== JSON.stringify(origPatch[k])
         ) {
           changed.add(k);
         }
@@ -1933,10 +1932,7 @@ export default {
       // Tag edits are always saveable. Otherwise the rename toggle enables
       // Save on its own (a pure "fix my filename" action) — except when we
       // already know that single-comic rename is a no-op.
-      if (this.hasChanges) {
-        return true;
-      }
-      return this.renameFile && !this.renameSingleNoop;
+      return this.hasChanges ? true : this.renameFile && !this.renameSingleNoop;
     },
     comicCount() {
       // A tag edit spans either an explicit multi-selection (book.ids) or a
@@ -2002,10 +1998,9 @@ export default {
       );
     },
     renamePreviewTitle() {
-      if (this.renameFile && this.previewLabel && !this.renameWillChange) {
-        return "Already matches the comicbox scheme";
-      }
-      return this.previewLabel;
+      return this.renameFile && this.previewLabel && !this.renameWillChange
+        ? "Already matches the comicbox scheme"
+        : this.previewLabel;
     },
     renameNoop() {
       // Rename-only where every previewed file already matches: confirming
@@ -2023,16 +2018,15 @@ export default {
       // toggle is off so the (moderately heavy) patch build is skipped and the
       // preview watcher clears. The pending patch and delete keys are both
       // included so the preview tracks unsaved edits and clears alike.
-      if (!this.renameFile) {
-        return "";
-      }
-      return `${this.enabledFormats.join(",")}|${JSON.stringify(this.buildPatch())}`;
+      return this.renameFile
+        ? `${this.enabledFormats.join(",")}|${JSON.stringify(this.buildPatch())}`
+        : "";
     },
     currentFileName() {
       // Basename of the opened comic's path (empty for multi-comic groups
       // that carry no single path).
       const path = this.md?.path || "";
-      return path ? path.split(/[/\\]/).pop() : "";
+      return path ? path.split(/[/\\]/u).pop() : "";
     },
     previewLabel() {
       // The single-comic inline pill: the comicbox-scheme name the tags would
@@ -2112,14 +2106,13 @@ export default {
     endYearConflict(value) {
       // MetronInfo forbids these end years and comicbox drops them from the
       // file without an error, so stop the save and say why instead.
-      const endYear = parseInt(value, 10);
-      if (isNaN(endYear)) return true;
+      const endYear = leadingInteger(value);
+      if (Number.isNaN(endYear)) return true;
       if (this.patch.series_status === ONGOING_STATUS) {
         return "An Ongoing series has no end year";
       }
-      const startYear = parseInt(this.patch.start_year, 10);
-      if (endYear < startYear) return "End year precedes start year";
-      return true;
+      const startYear = leadingInteger(this.patch.start_year);
+      return endYear < startYear ? "End year precedes start year" : true;
     },
     tagLabel(key) {
       if (key === "series_groups") return "Series Groups";
@@ -2143,10 +2136,12 @@ export default {
         if (!vals) continue;
         for (const item of vals) {
           const v = typeof item === "string" ? item : item.value;
-          if (!seen.has(v)) {
-            seen.add(v);
-            result.push(item);
+          if (seen.has(v)) {
+            continue;
           }
+
+          seen.add(v);
+          result.push(item);
         }
       }
       return result;
@@ -2197,13 +2192,14 @@ export default {
       }
     },
     onFieldInput(field) {
-      if (this.patch[field]) {
+      const value = this.patch[field];
+      if (value) {
         this.clearedFields.delete(field);
       }
     },
     clearField(field) {
       this.clearedFields.add(field);
-      if (field in this.patch) {
+      if (Object.hasOwn(this.patch, field)) {
         const val = this.patch[field];
         if (Array.isArray(val)) {
           this.patch[field] = [];
@@ -2215,22 +2211,36 @@ export default {
           this.patch[field] = "";
         }
       }
-      if (field === "credits") {
-        this.creditsByRole = {};
-      } else if (field === "story_arcs") {
-        this.storyArcNames = [];
-      } else if (field === "universes") {
-        this.universes = [];
-      } else if (field === "reprints") {
-        this.reprints = [];
-      } else if (field === "identifiers") {
-        this.identifiers = [];
-      } else if (field === "urls") {
-        this.urls = [];
+      switch (field) {
+        case "credits": {
+          this.creditsByRole = {};
+          break;
+        }
+        case "identifiers": {
+          this.identifiers = [];
+          break;
+        }
+        case "reprints": {
+          this.reprints = [];
+          break;
+        }
+        case "story_arcs": {
+          this.storyArcNames = [];
+          break;
+        }
+        case "universes": {
+          this.universes = [];
+          break;
+        }
+        case "urls": {
+          this.urls = [];
+          break;
+        }
+        // No default
       }
     },
     addRole(role) {
-      if (role && !(role in this.creditsByRole)) {
+      if (role && !Object.hasOwn(this.creditsByRole, role)) {
         this.creditsByRole[role] = [];
       }
       this.selectedNewRole = null;
@@ -2246,7 +2256,7 @@ export default {
       const names = [];
       for (const o of list) {
         const n = o?.name;
-        if (n === null || n === undefined || n === "") continue;
+        if (["", null, undefined].includes(n)) continue;
         const key = String(n);
         if (seen.has(key)) continue;
         seen.add(key);
@@ -2274,6 +2284,8 @@ export default {
         ? "Multiple — select one to apply to all"
         : undefined;
     },
+    // One flat step per field; splitting it would only hide the list.
+    // eslint-disable-next-line sonarjs/cognitive-complexity
     initFromMetadata() {
       if (!this.md) return;
 
@@ -2320,7 +2332,9 @@ export default {
 
       // Tags
       for (const key of TAG_KEYS) {
-        const camelKey = key.replace(/_(\w)/g, (_, c) => c.toUpperCase());
+        const camelKey = key.replaceAll(/_\w/gu, (match) =>
+          match.charAt(1).toUpperCase(),
+        );
         const tags = this.md[camelKey];
         if (tags?.length) {
           this.patch[key] = tags.map((t) => t.name);
@@ -2336,7 +2350,7 @@ export default {
         for (const arc of this.md.storyArcNumbers) {
           const name = arc.arcName ?? arc.name;
           if (!names.includes(name)) names.push(name);
-          if (arc.number != null && !(name in numbers)) {
+          if (arc.number != null && !Object.hasOwn(numbers, name)) {
             numbers[name] = arc.number;
           }
         }
@@ -2349,7 +2363,7 @@ export default {
         const grouped = {};
         for (const c of this.md.credits) {
           const role = c.role?.name || "Other";
-          if (!(role in grouped)) {
+          if (!Object.hasOwn(grouped, role)) {
             grouped[role] = [];
           }
           grouped[role].push(c.person?.name || "");
@@ -2440,14 +2454,16 @@ export default {
           continue;
         }
         const reprint = { series: { name: row.series_name } };
-        const number = parseInt(row.volume, 10);
-        if (!isNaN(number)) reprint.volume = { number };
+        const number = leadingInteger(row.volume);
+        if (!Number.isNaN(number)) reprint.volume = { number };
         if (row.issue) reprint.issue = row.issue;
         if (row.language) reprint.language = row.language;
         reprints.push(reprint);
       }
       return { reprints, alternativeNames };
     },
+    // One step per comicbox key, in order. Splitting it is its own change.
+    // eslint-disable-next-line sonarjs/cognitive-complexity
     buildPatch() {
       // Returns { patch, deleteKeys }. A merge write can only add or replace
       // values — comicbox prunes empty patch values on schema load — so
@@ -2468,8 +2484,9 @@ export default {
         "manga_volume",
       ]) {
         if (!changed.has(key)) continue;
-        if (cleared.has(key) || !this.patch[key]) deleteKeys.push(key);
-        else cbPatch[key] = this.patch[key];
+        const value = this.patch[key];
+        if (!value || cleared.has(key)) deleteKeys.push(key);
+        else cbPatch[key] = value;
       }
 
       // Tag arrays — only include if changed
@@ -2486,19 +2503,20 @@ export default {
       // Groups — only include if changed
       for (const key of ["publisher", "imprint"]) {
         if (!changed.has(key)) continue;
-        if (cleared.has(key) || !this.patch[key]) deleteKeys.push(key);
-        else cbPatch[key] = { name: this.patch[key] };
+        const name = this.patch[key];
+        if (!name || cleared.has(key)) deleteKeys.push(key);
+        else cbPatch[key] = { name };
       }
       if (SERIES_FIELDS.some((field) => changed.has(field))) {
         const series = {};
         if (this.patch.series) series.name = this.patch.series;
         if (this.patch.volume_count) {
-          const vc = parseInt(this.patch.volume_count, 10);
-          if (!isNaN(vc)) series.volume_count = vc;
+          const vc = leadingInteger(this.patch.volume_count);
+          if (!Number.isNaN(vc)) series.volume_count = vc;
         }
         for (const field of ["start_year", "end_year"]) {
-          const year = parseInt(this.patch[field], 10);
-          if (!isNaN(year)) series[field] = year;
+          const year = leadingInteger(this.patch[field]);
+          if (!Number.isNaN(year)) series[field] = year;
         }
         // The editor's names differ from comicbox's series keys.
         if (this.patch.series_status) {
@@ -2507,17 +2525,17 @@ export default {
         if (this.patch.series_summary) {
           series.summary = this.patch.series_summary;
         }
-        if (Object.keys(series).length) cbPatch.series = series;
+        if (Object.keys(series).length > 0) cbPatch.series = series;
         else deleteKeys.push("series");
       }
       if (changed.has("volume") || changed.has("volume_issue_count")) {
         if (this.patch.volume) {
-          const num = parseInt(this.patch.volume, 10);
-          if (!isNaN(num)) {
+          const num = leadingInteger(this.patch.volume);
+          if (!Number.isNaN(num)) {
             const vol = { number: num };
             if (this.patch.volume_issue_count) {
-              const ic = parseInt(this.patch.volume_issue_count, 10);
-              if (!isNaN(ic)) vol.issue_count = ic;
+              const ic = leadingInteger(this.patch.volume_issue_count);
+              if (!Number.isNaN(ic)) vol.issue_count = ic;
             }
             cbPatch.volume = vol;
           }
@@ -2539,10 +2557,9 @@ export default {
           const num = Number(this.patch[numberField]);
           if (Number.isFinite(num)) issue.number = num;
         }
-        if (!cleared.has(suffixField) && this.patch[suffixField]) {
-          issue.suffix = this.patch[suffixField];
-        }
-        if (Object.keys(issue).length) cbPatch[key] = issue;
+        const suffix = this.patch[suffixField];
+        if (suffix && !cleared.has(suffixField)) issue.suffix = suffix;
+        if (Object.keys(issue).length > 0) cbPatch[key] = issue;
         else deleteKeys.push(key);
       }
 
@@ -2570,7 +2587,7 @@ export default {
           const [min, max] = DATE_PART_BOUNDS[part];
           date[part] = Math.min(max, Math.max(min, num));
         }
-        if (Object.keys(date).length) cbPatch.date = date;
+        if (Object.keys(date).length > 0) cbPatch.date = date;
         else deleteKeys.push("date");
       }
 
@@ -2596,7 +2613,8 @@ export default {
         for (const [role, persons] of Object.entries(this.creditsByRole)) {
           for (const person of persons) {
             if (!person) continue;
-            if (!(person in credits)) credits[person] = { roles: {} };
+            if (!Object.hasOwn(credits, person))
+              credits[person] = { roles: {} };
             if (role) credits[person].roles[role] = {};
           }
         }
@@ -2623,7 +2641,7 @@ export default {
       // Reprints — only include if changed
       if (changed.has("reprints")) {
         const { reprints, alternativeNames } = this.buildReprints();
-        if (reprints.length) cbPatch.reprints = reprints;
+        if (reprints.length > 0) cbPatch.reprints = reprints;
         else deleteKeys.push("reprints");
         /*
          * The other names live under the series, and codex writes in
@@ -2631,7 +2649,7 @@ export default {
          * object has to carry everything codex knows about the series,
          * not just the names that changed.
          */
-        if (alternativeNames.length) {
+        if (alternativeNames.length > 0) {
           const series = cbPatch.series || {};
           if (!series.name && this.patch.series)
             series.name = this.patch.series;
@@ -2673,8 +2691,9 @@ export default {
         "age_rating",
       ]) {
         if (!changed.has(key)) continue;
-        if (cleared.has(key) || !this.patch[key]) deleteKeys.push(key);
-        else cbPatch[key] = this.patch[key];
+        const value = this.patch[key];
+        if (!value || cleared.has(key)) deleteKeys.push(key);
+        else cbPatch[key] = value;
       }
       // Monochrome is a tri-state tag: yes, no, or absent. Clearing must
       // remove it rather than write a false, which would assert the comic
@@ -2706,7 +2725,7 @@ export default {
           const count = cleared.has("community_rating_count")
             ? null
             : Number(this.patch.community_rating_count);
-          if (Number.isInteger(count) && count >= 1) {
+          if (Number.isSafeInteger(count) && count >= 1) {
             community.rating_count = count;
           }
           cbPatch.community_rating = community;

@@ -51,12 +51,17 @@ export default {
   },
   methods: {
     ...mapActions(useMetadataStore, ["lazyImport"]),
-    onMouseEnter() {
-      if (this.lazyImportEnabled) {
-        const ids = this.book.ids || [this.book.pk];
-        this.lazyImport({ collection: this.book.collection, ids }).then(() => {
-          this.lazyImportStarted = true;
-        });
+    async onMouseEnter() {
+      if (!this.lazyImportEnabled) {
+        return;
+      }
+
+      const ids = this.book.ids || [this.book.pk];
+      try {
+        await this.lazyImport({ collection: this.book.collection, ids });
+        this.lazyImportStarted = true;
+      } catch (error) {
+        console.warn(error);
       }
     },
   },

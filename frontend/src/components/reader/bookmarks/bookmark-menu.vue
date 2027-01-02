@@ -23,7 +23,7 @@
         </template>
       </v-list-item>
     </v-list>
-    <template v-if="items.length">
+    <template v-if="items.length > 0">
       <v-divider />
       <NameListEditor
         class="bookmarkList"

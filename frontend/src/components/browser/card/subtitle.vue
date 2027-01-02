@@ -60,8 +60,9 @@ export default {
     listCoverage() {
       // A reading list with gaps: how much of it the library has.
       const { listInLibrary, listTotal } = this.item;
-      if (!listTotal || listInLibrary >= listTotal) return "";
-      return `${listInLibrary} of ${listTotal}`;
+      return !listTotal || listInLibrary >= listTotal
+        ? ""
+        : `${listInLibrary} of ${listTotal}`;
     },
     listCoverageTitle() {
       const { listInLibrary, listTotal } = this.item;
@@ -77,52 +78,46 @@ export default {
       alwaysShowFilename: (state) => state.settings.alwaysShowFilename,
     }),
     seriesName() {
-      if (
-        (this.topCollection === "arcs" ||
-          (this.orderByName && !this.showSeries)) &&
+      return (this.topCollection === "arcs" ||
+        (this.orderByName && !this.showSeries)) &&
         ["comics", "volumes"].includes(this.item.collection) &&
         this.item.seriesName
-      ) {
-        return this.item.seriesName;
-      }
-      return false;
+        ? this.item.seriesName
+        : false;
     },
     volumeName() {
-      if (
-        (this.topCollection === "arcs" ||
-          (this.orderByName && !this.showVolume)) &&
+      return (this.topCollection === "arcs" ||
+        (this.orderByName && !this.showVolume)) &&
         this.item.collection === "comics" &&
         this.item.volumeName
-      ) {
-        return formattedVolumeName(
-          this.item.volumeName,
-          this.item.volumeNumberTo,
-        );
-      }
-      return false;
+        ? formattedVolumeName(this.item.volumeName, this.item.volumeNumberTo)
+        : false;
     },
     headerName() {
       let hn;
       switch (this.item.collection) {
-        case "imprints":
-          hn = this.item.publisherName;
-          break;
-        case "volumes":
-          hn = this.item.seriesName;
-          break;
-        case "comics":
+        case "comics": {
           hn =
             this.$route.params.collection === "folders"
               ? getFullComicName(this.item, this.zeroPad)
               : getIssueName(this.item, this.zeroPad);
           break;
-        default:
+        }
+        case "imprints": {
+          hn = this.item.publisherName;
+          break;
+        }
+        case "volumes": {
+          hn = this.item.seriesName;
+          break;
+        }
+        default: {
           hn = "";
+        }
       }
-      if (hn && this.item.ids && this.item.ids.length > 1) {
-        return "(Multiple)";
-      }
-      return hn;
+      return hn && this.item.ids && this.item.ids.length > 1
+        ? "(Multiple)"
+        : hn;
     },
     displayName() {
       return this.item.collection === "volumes"

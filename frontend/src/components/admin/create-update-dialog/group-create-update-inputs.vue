@@ -55,8 +55,8 @@
 import { mapState } from "pinia";
 
 import LIMITS from "@/choices/limits.json";
-import AdminRelationPicker from "@/components/admin/create-update-dialog/relation-picker.vue";
 import createUpdateInputsMixin from "@/components/admin/create-update-dialog/create-update-inputs-mixin.js";
+import AdminRelationPicker from "@/components/admin/create-update-dialog/relation-picker.vue";
 import GroupChip from "@/components/admin/group-chip.vue";
 import { useAdminStore } from "@/stores/admin";
 import { useCommonStore } from "@/stores/common";

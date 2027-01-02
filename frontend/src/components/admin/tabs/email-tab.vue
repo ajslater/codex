@@ -239,6 +239,7 @@ import AdminSection from "@/components/admin/tabs/admin-section.vue";
 import ConfirmDialog from "@/components/confirm-dialog.vue";
 import { useAdminStore } from "@/stores/admin";
 import { useCommonStore } from "@/stores/common";
+import { isEmailLike } from "@/util";
 
 const EDITABLE_FIELDS = Object.freeze([
   "host",
@@ -250,7 +251,6 @@ const EDITABLE_FIELDS = Object.freeze([
   "fromAddress",
   "subjectPrefix",
 ]);
-const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 // Fields with their own :error-messages binding, so the summary below
 // the form does not repeat them.
 const _BOUND_ERROR_FIELDS = Object.freeze([
@@ -278,11 +278,11 @@ const TIMEOUT_RULES = Object.freeze([
   ],
 ]);
 const EMAIL_RULES = Object.freeze([
-  (v) => !v || EMAIL_REGEX.test(v) || "Enter a valid email address",
+  (v) => !v || isEmailLike(v) || "Enter a valid email address",
 ]);
 const RECIPIENT_RULES = Object.freeze([
   (v) => !!v || "Recipient is required",
-  (v) => EMAIL_REGEX.test(v) || "Enter a valid email address",
+  (v) => isEmailLike(v) || "Enter a valid email address",
 ]);
 
 function pickFields(source) {
@@ -302,7 +302,7 @@ export default {
   },
   data() {
     return {
-      draft: pickFields(undefined),
+      draft: pickFields(),
       passwordDraft: "",
       testRecipient: "",
       testing: false,
@@ -336,8 +336,10 @@ export default {
       return Boolean(this.testRecipient && this.draft?.host);
     },
     hasChanges() {
-      if (this.passwordDraft) return true;
-      return !dequal(this.draft, pickFields(this.settings));
+      return (
+        Boolean(this.passwordDraft) ||
+        !dequal(this.draft, pickFields(this.settings))
+      );
     },
     passwordHint() {
       if (this.passwordDraft) {

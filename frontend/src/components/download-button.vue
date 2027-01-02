@@ -51,28 +51,23 @@ export default {
     downloadFn() {
       if (this.isOneComic) {
         return this.item.name;
-      } else {
-        const collectionName = this.collectionNames[this.item?.collection];
-        return `${collectionName} - ${this.item.name} Comics.zip`;
       }
+      const collectionName = this.collectionNames[this.item?.collection];
+      return `${collectionName} - ${this.item.name} Comics.zip`;
     },
     downloadURL() {
-      let url = "";
       if (this.isOneComic) {
         const pk = this.item.ids[0];
-        url = getComicDownloadURL({ pk }, this.downloadFn, this.item?.mtime);
-      } else {
-        const collection = this.item?.collection;
-        const pks = this.item?.ids;
-        const settings = this.filterOnlySettings;
-        url = getCollectionDownloadURL(
-          { collection, pks },
-          this.downloadFn,
-          settings,
-          this.item?.mtime,
-        );
+        return getComicDownloadURL({ pk }, this.downloadFn, this.item?.mtime);
       }
-      return url;
+      const collection = this.item?.collection;
+      const pks = this.item?.ids;
+      return getCollectionDownloadURL(
+        { collection, pks },
+        this.downloadFn,
+        this.filterOnlySettings,
+        this.item?.mtime,
+      );
     },
     formattedChildren() {
       return NUMBER_FORMAT.format(this.item?.childCount);
@@ -88,10 +83,7 @@ export default {
       return this.item?.childCount > CHILD_WARNING_LIMIT;
     },
     confirmText() {
-      if (!this.confirm) {
-        return "";
-      }
-      return `Download ${this.formattedChildren} books`;
+      return this.confirm ? `Download ${this.formattedChildren} books` : "";
     },
   },
   methods: {

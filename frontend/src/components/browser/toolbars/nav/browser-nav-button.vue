@@ -77,11 +77,7 @@ export default {
       };
     },
     disabled() {
-      if (this.back) {
-        return this.toPage < 1;
-      } else {
-        return this.toPage > this.numPages;
-      }
+      return this.back ? this.toPage < 1 : this.toPage > this.numPages;
     },
     showMore() {
       return this.more && this.isSearchMode && this.toPage === this.numPages;

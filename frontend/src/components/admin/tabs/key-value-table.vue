@@ -54,7 +54,7 @@ export default {
       return typeof key === "string" && key[0] === "+";
     },
     label(key) {
-      return typeof key === "string" ? key.replace(/^\+/, "") : key;
+      return typeof key === "string" ? key.replace(/^\+/u, "") : key;
     },
     nf(value) {
       return typeof value === "number" ? NUMBER_FORMAT.format(value) : value;

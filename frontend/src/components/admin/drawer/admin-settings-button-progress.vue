@@ -21,14 +21,14 @@ export default {
       return this.activeLibrarianStatuses.length > 0;
     },
     progress: function () {
-      let complete = 0;
-      let total = 0;
       if (
         !this.activeLibrarianStatuses ||
         this.activeLibrarianStatuses.length === 0
       ) {
         return;
       }
+      let complete = 0;
+      let total = 0;
       for (const status of this.activeLibrarianStatuses) {
         if (
           status.total === null ||

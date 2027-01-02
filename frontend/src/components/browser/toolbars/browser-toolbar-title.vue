@@ -34,7 +34,7 @@ export default {
     MetadataDialog,
   },
   head() {
-    const titleSuffix = this.subtitle ? this.subtitle : this.title;
+    const titleSuffix = this.subtitle || this.title;
     const title = "Browse / " + titleSuffix;
     const names = ["browse comics", this.title, this.subtitle];
     const content = names.filter(Boolean).join(" ");

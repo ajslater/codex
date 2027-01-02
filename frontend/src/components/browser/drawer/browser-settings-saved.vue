@@ -221,10 +221,9 @@ export default {
       );
     },
     optionsItem() {
-      if (this.optionsPk == null) {
-        return null;
-      }
-      return this.savedItems.find((item) => item.pk === this.optionsPk) || null;
+      return this.optionsPk == null
+        ? null
+        : this.savedItems.find((item) => item.pk === this.optionsPk) || null;
     },
     showOptions: {
       get() {

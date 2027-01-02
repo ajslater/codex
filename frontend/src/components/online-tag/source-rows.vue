@@ -249,8 +249,9 @@ export default {
     misplacedMessage(target) {
       const name = sourceLabel(target);
       const reason = this.disabledSources[target];
-      if (reason) return `That is a ${name} ID. ${reason}`;
-      return `That is a ${name} ID, which can't be used here.`;
+      return reason
+        ? `That is a ${name} ID. ${reason}`
+        : `That is a ${name} ID, which can't be used here.`;
     },
     place(state, source) {
       // Settle the token in ``source``'s field: keep it, move it to the

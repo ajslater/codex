@@ -30,9 +30,9 @@
 import { dequal } from "dequal";
 import { mapActions } from "pinia";
 
+import { deepClone } from "@/api/v4/common";
 import AdminCreateUpdateButton from "@/components/admin/create-update-dialog/create-update-button.vue";
 import SubmitFooter from "@/components/submit-footer.vue";
-import { deepClone } from "@/api/v4/common";
 import { useAdminStore } from "@/stores/admin";
 import { useCommonStore } from "@/stores/common";
 
@@ -99,29 +99,27 @@ export default {
   methods: {
     ...mapActions(useAdminStore, ["createRow", "updateRow"]),
     ...mapActions(useCommonStore, ["clearErrors"]),
-    validate() {
-      let changed = false;
+    async validate() {
+      let isChanged = false;
       for (const [key, value] of Object.entries(this.row)) {
-        if (!(this.oldRow && dequal(Reflect.get(this.oldRow, key), value))) {
-          changed = true;
+        if (!this.oldRow || !dequal(Reflect.get(this.oldRow, key), value)) {
+          isChanged = true;
           break;
         }
       }
-      if (!changed) {
+      if (!isChanged) {
         return false;
       }
       const form = this.$refs.form;
       if (!form) {
         return false;
       }
-      return form
-        .validate()
-        .then(({ valid }) => {
-          return valid;
-        })
-        .catch(() => {
-          return false;
-        });
+      try {
+        const { valid } = await form.validate();
+        return valid;
+      } catch {
+        return false;
+      }
     },
     async change(event) {
       this.row = event;
@@ -171,23 +169,19 @@ export default {
         this.showDialog = false;
       }
     },
-    submit: function () {
+    async submit() {
       const form = this.$refs.form;
       if (!form) {
         return;
       }
-      form
-        .validate()
-        .then(({ valid }) => {
-          if (!valid) {
-            return;
-          } else if (this.oldRow) {
-            return this.doUpdate();
-          } else {
-            return this.doCreate();
-          }
-        })
-        .catch(console.warn);
+      try {
+        const { valid } = await form.validate();
+        if (valid) {
+          await (this.oldRow ? this.doUpdate() : this.doCreate());
+        }
+      } catch (error) {
+        console.warn(error);
+      }
     },
   },
 };

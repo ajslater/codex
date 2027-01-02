@@ -298,10 +298,10 @@ export default {
     },
     onDelete(item) {
       this.menuPk = null;
-      if (!this.confirmUnnamedDelete && !item.name) {
-        this.$emit("delete", item.pk);
-      } else {
+      if (this.confirmUnnamedDelete || item.name) {
         this.deleteTarget = item;
+      } else {
+        this.$emit("delete", item.pk);
       }
     },
     onDeleteDialog(open) {

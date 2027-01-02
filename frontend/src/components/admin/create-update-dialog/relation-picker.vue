@@ -35,10 +35,11 @@ export default {
   },
   computed: {
     vuetifyItems() {
-      const result = [];
-      for (const obj of this.objs) {
-        result.push({ ...obj, value: obj.pk, title: obj[this.titleKey] });
-      }
+      const result = Array.from(this.objs, (obj) => ({
+        ...obj,
+        value: obj.pk,
+        title: obj[this.titleKey],
+      }));
       return result;
     },
   },

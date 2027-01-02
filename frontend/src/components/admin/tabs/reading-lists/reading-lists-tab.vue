@@ -11,7 +11,7 @@
           Add Lists
         </v-btn>
       </template>
-      <div v-if="suggestions.length" class="suggestionLine">
+      <div v-if="suggestions.length > 0" class="suggestionLine">
         <v-btn
           size="small"
           variant="text"
@@ -55,7 +55,7 @@
           <v-btn size="small" variant="text" @click="clearErrors">Clear</v-btn>
         </div>
       </div>
-      <div v-if="listStatuses.length" class="adminCard progressCard">
+      <div v-if="listStatuses.length > 0" class="adminCard progressCard">
         <StatusListItem
           v-for="status of listStatuses"
           :key="status.id"
@@ -70,7 +70,7 @@
             A mapping says a list's series is a library series. Review saves
             one; every list then matches that series' issues in it.
           </p>
-          <div v-if="!mappings.length" class="adminNoData">
+          <div v-if="mappings.length === 0" class="adminNoData">
             No saved series mappings.
           </div>
           <div v-for="mapping in mappings" :key="mapping.pk" class="mappingRow">
@@ -164,7 +164,7 @@
       />
     </div>
 
-    <div v-if="selected.length" class="bulkBar">
+    <div v-if="selected.length > 0" class="bulkBar">
       <span class="bulkCount">{{ selected.length }} selected</span>
       <v-btn
         size="small"
@@ -186,7 +186,7 @@
       <v-btn
         size="small"
         variant="text"
-        :disabled="!selectedWritable.length"
+        :disabled="selectedWritable.length === 0"
         @click="confirmWrite(selectedWritable)"
       >
         Write to Files
@@ -202,7 +202,7 @@
         @confirm="bulk('delete')"
       />
       <!-- Why a button here is off, in words: a title never shows. -->
-      <p v-if="bulkHints.length" class="adminHint bulkHint">
+      <p v-if="bulkHints.length > 0" class="adminHint bulkHint">
         {{ bulkHints.join(" ") }}
       </p>
     </div>
@@ -401,18 +401,18 @@ import {
 } from "@mdi/js";
 import { mapActions, mapState } from "pinia";
 
+import StatusListItem from "@/components/admin/drawer/status-list-item.vue";
 import AdminSection from "@/components/admin/tabs/admin-section.vue";
 import AdminTable from "@/components/admin/tabs/admin-table.vue";
 import DateTimeColumn from "@/components/admin/tabs/datetime-column.vue";
-import StatusListItem from "@/components/admin/drawer/status-list-item.vue";
 import AdminExpandToggle from "@/components/admin/tabs/expand-toggle.vue";
 import AddListsDialog from "@/components/admin/tabs/reading-lists/add-lists-dialog.vue";
 import CombineDialog from "@/components/admin/tabs/reading-lists/combine-dialog.vue";
 import DetailsDialog from "@/components/admin/tabs/reading-lists/details-dialog.vue";
 import ReviewDialog from "@/components/admin/tabs/reading-lists/review-dialog.vue";
 import SourcesDialog from "@/components/admin/tabs/reading-lists/sources-dialog.vue";
-import ConfirmDialog from "@/components/confirm-dialog.vue";
 import { useNowTimer } from "@/components/admin/use-now-timer";
+import ConfirmDialog from "@/components/confirm-dialog.vue";
 import ReadingListExportMenu from "@/components/reading-list-export-menu.vue";
 import { useAdminStore } from "@/stores/admin";
 import {
@@ -420,6 +420,7 @@ import {
   SOURCE_KINDS,
   useReadingListsStore,
 } from "@/stores/reading-lists";
+import { compareText } from "@/util";
 
 // The Source row for lists with no source, made by hand or of items only.
 const NO_SOURCE = "none";
@@ -448,7 +449,7 @@ const HEADERS = Object.freeze([
 const WRITE_NONE_HINT =
   "Only global lists with issues in your library are written to files.";
 // The librarian jobs of reading lists: sync, fetch, import, match.
-const LIST_STATUS_TYPES = new Set(["RLS", "RLF", "RLI", "RLM"]);
+const LIST_STATUS_TYPES = new Set(["RLF", "RLI", "RLM", "RLS"]);
 
 export default {
   name: "AdminReadingListsTab",
@@ -525,7 +526,7 @@ export default {
       const counts = {};
       for (const list of this.lists) {
         const kinds = new Set(list.sources.map(({ kind }) => kind));
-        if (!kinds.size) kinds.add(NO_SOURCE);
+        if (kinds.size === 0) kinds.add(NO_SOURCE);
         for (const kind of kinds) {
           counts[kind] = (counts[kind] ?? 0) + 1;
         }
@@ -550,14 +551,14 @@ export default {
       const owners = new Set([...Object.keys(this.ownerCounts), ...ticked]);
       owners.delete(GLOBAL_OWNER);
       const names = { [GLOBAL_OWNER]: "Global" };
-      for (const owner of [...owners].toSorted()) {
+      for (const owner of [...owners].toSorted(compareText)) {
         names[owner] = owner;
       }
       return checklistItems(names, this.ownerCounts, ticked);
     },
     noDataText() {
       // Say why the table is empty: no lists, or the filters hide them.
-      return this.lists.length
+      return this.lists.length > 0
         ? "No lists match these filters."
         : "No reading lists yet. Add lists, or tag comics with story arcs.";
     },
@@ -570,7 +571,7 @@ export default {
     bulkHints() {
       const hints = [];
       if (this.selected.length < 2) hints.push(this.COMBINE_TWO_HINT);
-      if (!this.selectedWritable.length) hints.push(this.WRITE_NONE_HINT);
+      if (this.selectedWritable.length === 0) hints.push(this.WRITE_NONE_HINT);
       return hints;
     },
     selectedWritable() {
@@ -595,14 +596,14 @@ export default {
       const kinds = new Set(this.kindFilter);
       const owners = new Set(this.ownerFilter);
       const hasKind = (list) =>
-        list.sources.length
+        list.sources.length > 0
           ? list.sources.some((source) => kinds.has(source.kind))
           : kinds.has(NO_SOURCE);
       return this.lists.filter(
         (list) =>
           (!search || list.name.toLowerCase().includes(search)) &&
-          (!kinds.size || hasKind(list)) &&
-          (!owners.size || owners.has(ownerOf(list))) &&
+          (kinds.size === 0 || hasKind(list)) &&
+          (owners.size === 0 || owners.has(ownerOf(list))) &&
           (!this.missingOnly || list.matched < list.total) &&
           (!this.reviewOnly || list.needsReview > 0),
       );

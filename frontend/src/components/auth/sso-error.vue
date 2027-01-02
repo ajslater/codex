@@ -31,7 +31,7 @@ const MESSAGES = Object.freeze({
     "The identity provider could not be reached or returned an error. Try again later.",
 });
 // Retrying immediately can't succeed for these; hide the retry button.
-const NO_RETRY = Object.freeze(new Set(["signup_disabled", "email_exists"]));
+const NO_RETRY = Object.freeze(new Set(["email_exists", "signup_disabled"]));
 
 export default {
   name: "SsoError",

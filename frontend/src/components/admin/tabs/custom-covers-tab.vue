@@ -137,7 +137,7 @@ export default {
     },
     maxUploadMb() {
       const raw = this.maxUploadFlag?.value;
-      if (raw === undefined || raw === null || raw === "") return "";
+      if (["", null, undefined].includes(raw)) return "";
       const n = Number(raw);
       return Number.isFinite(n) ? n : "";
     },
@@ -190,7 +190,7 @@ export default {
       return `${V4_BASE}covers/custom/${item.pk}?ts=${item.mtime ?? 0}`;
     },
     mtimeIso(mtime) {
-      if (!mtime) return undefined;
+      if (!mtime) return;
       return new Date(mtime * 1000).toISOString();
     },
     formatSize(bytes) {

@@ -190,7 +190,8 @@ export default {
       const nodes = [];
       const visit = (node) => {
         nodes.push(node);
-        for (const child of node.children || []) {
+        const children = node.children || [];
+        for (const child of children) {
           if (opened.has(child.value) && child.children) {
             visit(child);
           }
@@ -302,7 +303,7 @@ export default {
       );
       const entry = root.children?.[index];
       if (entry && !entry.library) {
-        root.children.splice(index, 1, { ...oldRoot, title: entry.title });
+        root.children[index] = { ...oldRoot, title: entry.title };
       }
       this.opened = [root.value, ...opened];
     },

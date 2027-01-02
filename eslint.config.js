@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import baseConfig, { SHARED_RULES } from "./cfg/eslint.config.base.js";
-import vueConfig, { VUE_FILES } from "./cfg/eslint.config.vue.js";
+import vueConfig from "./cfg/eslint.config.vue.js";
 import webConfig, { browserFloor } from "./cfg/eslint.config.web.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -100,83 +100,15 @@ export default defineConfig([
     },
   },
   {
-    // Rules vueConfig added to .vue files that existing components break. They
-    // are off for now: a follow-up fixes or waives them one rule at a time.
-    files: VUE_FILES,
-    name: "codex/vue-pending",
+    // Preset rules that clash with Options API components.
+    files: ["**/*.vue"],
+    name: "codex/vue-style",
     rules: {
-      "de-morgan/no-negated-conjunction": "off",
-      "no-undef": "off",
-      "no-useless-assignment": "off",
-      "perfectionist/sort-array-includes": "off",
-      "perfectionist/sort-imports": "off",
-      "perfectionist/sort-modules": "off",
-      "perfectionist/sort-named-imports": "off",
-      "perfectionist/sort-sets": "off",
-      "perfectionist/sort-switch-case": "off",
-      "promise/always-return": "off",
-      "promise/catch-or-return": "off",
-      "promise/no-callback-in-promise": "off",
-      "regexp/no-super-linear-backtracking": "off",
-      "regexp/no-super-linear-move": "off",
-      "regexp/prefer-named-capture-group": "off",
-      "regexp/require-unicode-regexp": "off",
-      "regexp/sort-character-class-elements": "off",
-      "regexp/use-ignore-case": "off",
-      "sonarjs/cognitive-complexity": "off",
-      "sonarjs/no-inverted-boolean-check": "off",
-      "sonarjs/no-nested-conditional": "off",
+      // The components share code through mixins; there are no composables
+      // to move to until they leave the Options API.
       "sonarjs/no-vue-mixins": "off",
-      "sonarjs/super-linear-regex": "off",
+      // A bare `void this.version` read makes a computed depend on a value.
       "sonarjs/void-use": "off",
-      "unicorn/consistent-boolean-name": "off",
-      "unicorn/consistent-existence-index-check": "off",
-      "unicorn/consistent-function-scoping": "off",
-      "unicorn/consistent-optional-chaining": "off",
-      "unicorn/explicit-length-check": "off",
-      "unicorn/no-array-callback-reference": "off",
-      "unicorn/no-computed-property-existence-check": "off",
-      "unicorn/no-confusing-array-splice": "off",
-      "unicorn/no-declarations-before-early-exit": "off",
-      "unicorn/no-for-loop": "off",
-      "unicorn/no-immediate-mutation": "off",
-      "unicorn/no-negated-array-predicate": "off",
-      "unicorn/no-negated-condition": "off",
-      "unicorn/no-new-array": "off",
-      "unicorn/no-unnecessary-global-this": "off",
-      "unicorn/no-unnecessary-parameters": "off",
-      "unicorn/no-unreadable-for-of-expression": "off",
-      "unicorn/no-useless-collection-argument": "off",
-      "unicorn/no-useless-else": "off",
-      "unicorn/no-useless-fallback-in-spread": "off",
-      "unicorn/no-useless-spread": "off",
-      "unicorn/no-useless-template-literals": "off",
-      "unicorn/no-useless-undefined": "off",
-      "unicorn/numeric-separators-style": "off",
-      "unicorn/operator-assignment": "off",
-      "unicorn/prefer-array-from-map": "off",
-      "unicorn/prefer-at": "off",
-      "unicorn/prefer-await": "off",
-      "unicorn/prefer-combined-guards": "off",
-      "unicorn/prefer-continue": "off",
-      "unicorn/prefer-early-return": "off",
-      "unicorn/prefer-global-number-constants": "off",
-      "unicorn/prefer-includes-over-repeated-comparisons": "off",
-      "unicorn/prefer-logical-operator-over-ternary": "off",
-      "unicorn/prefer-number-coercion": "off",
-      "unicorn/prefer-number-is-safe-integer": "off",
-      "unicorn/prefer-number-properties": "off",
-      "unicorn/prefer-object-iterable-methods": "off",
-      "unicorn/prefer-query-selector": "off",
-      "unicorn/prefer-simple-condition-first": "off",
-      "unicorn/prefer-split-limit": "off",
-      "unicorn/prefer-string-replace-all": "off",
-      "unicorn/prefer-structured-clone": "off",
-      "unicorn/prefer-switch": "off",
-      "unicorn/prefer-ternary": "off",
-      "unicorn/require-array-sort-compare": "off",
-      "unicorn/require-css-escape": "off",
-      "unicorn/switch-case-braces": "off",
     },
   },
   /*

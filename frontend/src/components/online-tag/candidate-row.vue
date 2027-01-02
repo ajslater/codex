@@ -146,13 +146,12 @@ export default {
         seriesStartYear,
         seriesIssueCount,
       } = this.candidate.summary;
+      const issueUnit = seriesIssueCount === 1 ? "issue" : "issues";
       return [
         seriesPublisher || publisher,
         seriesType,
         seriesStartYear ? `Series began ${seriesStartYear}` : "",
-        seriesIssueCount
-          ? `${seriesIssueCount} ${seriesIssueCount === 1 ? "issue" : "issues"}`
-          : "",
+        seriesIssueCount ? `${seriesIssueCount} ${issueUnit}` : "",
       ]
         .filter(Boolean)
         .join(" · ");

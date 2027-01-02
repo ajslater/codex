@@ -40,8 +40,8 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from "vue";
 import { mapActions, mapState } from "pinia";
+import { defineAsyncComponent } from "vue";
 
 import CloseButton from "@/components/close-button.vue";
 import MetadataActivator from "@/components/metadata/metadata-activator.vue";
@@ -106,10 +106,11 @@ export default {
     ...mapState(useAuthStore, ["isUserAdmin"]),
     ...mapState(useReadingListsStore, ["membershipVersion"]),
     editPanelComponent() {
-      if (!this.editing) return null;
-      return defineAsyncComponent(
-        () => import("@/components/metadata/edit-mode/edit-panel.vue"),
-      );
+      return this.editing
+        ? defineAsyncComponent(
+            () => import("@/components/metadata/edit-mode/edit-panel.vue"),
+          )
+        : null;
     },
     showContainer() {
       return this.md?.loaded || false;

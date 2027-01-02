@@ -80,6 +80,7 @@ import BrowserFilterSubMenu from "@/components/browser/toolbars/top/filter-sub-m
 import ToolbarSelect from "@/components/toolbar-select.vue";
 import { useAuthStore } from "@/stores/auth";
 import { MATCH_ALL_FILTER, useBrowserStore } from "@/stores/browser";
+import { compareText } from "@/util";
 
 const ARROW_STEPS = Object.freeze({ ArrowDown: 1, ArrowUp: -1 });
 /*
@@ -138,7 +139,7 @@ export default {
           }
         }
         // Add selected filters to choices if they aren't there already.
-        if (this.filters && Object.keys(this.filters).length) {
+        if (this.filters && Object.keys(this.filters).length > 0) {
           for (const [filterKey, filterValue] of Object.entries(this.filters)) {
             if (
               filterKey !== "readState" &&
@@ -160,13 +161,13 @@ export default {
          * group. Then drop the standalone ``ageRatingTagged`` entry.
          */
         const taggedIdx = names.indexOf("ageRatingTagged");
-        if (taggedIdx >= 0) {
+        if (taggedIdx !== -1) {
           names.splice(taggedIdx, 1);
           if (!names.includes("ageRatingMetron")) {
             names.push("ageRatingMetron");
           }
         }
-        return names.toSorted();
+        return names.toSorted(compareText);
       },
     }),
     padRight() {

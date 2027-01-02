@@ -36,7 +36,7 @@ export default {
       // donor tier, so it's the number worth showing; VerseDB reports an
       // hourly window.
       const limits = this.result.rateLimits;
-      if (!this.result.ok || !limits) return "";
+      if (!limits || !this.result.ok) return "";
       const parts = [];
       if (limits.burst?.limit != null) {
         // Burst remaining is noise for a one-shot check; show the cap.

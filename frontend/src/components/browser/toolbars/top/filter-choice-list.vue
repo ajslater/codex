@@ -46,8 +46,8 @@
 import { mapActions, mapState } from "pinia";
 
 import { VUETIFY_NULL_CODE } from "@/choices/browser-choices.json";
-import { toVuetifyItems } from "@/vuetify-items";
 import { useBrowserStore } from "@/stores/browser";
+import { toVuetifyItems } from "@/vuetify-items";
 
 /*
  * Filters whose choices come in an order that means something: Metron's
@@ -71,7 +71,7 @@ const FIXED_ORDER_FILTERS = Object.freeze(
 const NONE_UNDER_ALL_REASON = "Not with Match all";
 // Keys a VList moves focus with.
 const NAVIGATION_KEYS = Object.freeze(
-  new Set(["ArrowDown", "ArrowUp", "Home", "End"]),
+  new Set(["ArrowDown", "ArrowUp", "End", "Home"]),
 );
 const NUMERIC_FILTERS = new Set([
   "decade",
@@ -79,6 +79,12 @@ const NUMERIC_FILTERS = new Set([
   "seriesStartYear",
   "year",
 ]);
+
+// What the age rating rows need besides their title and value.
+const COPY_KEYS = Object.freeze({
+  ageRatingMetron: ["index"],
+  ageRatingTagged: ["metronName", "index"],
+});
 
 export default {
   name: "BrowserFilterChoiceList",
@@ -132,6 +138,11 @@ export default {
     isNumeric() {
       return NUMERIC_FILTERS.has(this.name);
     },
+    sortBy() {
+      if (this.isNumeric) return "numeric";
+      if (SERVER_ORDERED_FILTERS.has(this.name)) return "";
+      return this.name === "ageRatingTagged" ? "index" : "title";
+    },
     offeredItems() {
       /*
        * The choices on offer now as rows, sorted, before the search box.
@@ -148,20 +159,11 @@ export default {
         this.name === "universes"
           ? this.fixUniverseTitles(this.choices)
           : this.choices;
-      const sortBy = this.isNumeric
-        ? "numeric"
-        : SERVER_ORDERED_FILTERS.has(this.name)
-          ? ""
-          : this.name == "ageRatingTagged"
-            ? "index"
-            : "title";
-      const copyKeys =
-        this.name === "ageRatingMetron"
-          ? ["index"]
-          : this.name === "ageRatingTagged"
-            ? ["metronName", "index"]
-            : [];
-      return toVuetifyItems({ items, sortBy, copyKeys });
+      return toVuetifyItems({
+        items,
+        sortBy: this.sortBy,
+        copyKeys: COPY_KEYS[this.name] ?? [],
+      });
     },
     vuetifyItems() {
       const offered = this.offeredItems;
@@ -169,13 +171,14 @@ export default {
       const ticked = new Set(this.filter);
       const search = this.search?.toLowerCase();
       const shown = [];
-      for (const source of this.matchAll ? this.keptItems : offered) {
+      const sources = this.matchAll ? this.keptItems : offered;
+      for (const source of sources) {
         if (search && !source.title.toLowerCase().includes(search)) {
           continue;
         }
         shown.push(this._row(source, ticked, offeredValues));
       }
-      if (FIXED_ORDER_FILTERS.has(this.name) || !this.tickedOnOpen.size) {
+      if (FIXED_ORDER_FILTERS.has(this.name) || this.tickedOnOpen.size === 0) {
         return shown;
       }
       const isFirst = (item) => this.tickedOnOpen.has(item.value);
@@ -191,7 +194,7 @@ export default {
       handler(items) {
         const kept = new Set(this.keptItems.map((item) => item.value));
         const added = items.filter((item) => !kept.has(item.value));
-        if (added.length) {
+        if (added.length > 0) {
           this.keptItems = [...this.keptItems, ...added];
         }
       },
@@ -226,10 +229,10 @@ export default {
       if (from === -1 || to === -1) {
         return;
       }
-      const wrapped =
+      const hasWrapped =
         (event.key === "ArrowDown" && to < from) ||
         (event.key === "ArrowUp" && to > from);
-      if (wrapped) {
+      if (hasWrapped) {
         before.focus({ preventScroll: true });
         return;
       }
@@ -270,7 +273,8 @@ export default {
     itemTitle(item) {
       if (this.name === "readingDirection") {
         return this.readingDirectionTitles[item.value];
-      } else if (this.name === "identifierSource") {
+      }
+      if (this.name === "identifierSource") {
         return this.identifierSourceTitle(item.title);
       }
       return item.title;

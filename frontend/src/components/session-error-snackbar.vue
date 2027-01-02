@@ -41,7 +41,7 @@ export default {
       this.clearSessionError();
     },
     reload() {
-      globalThis.location.reload();
+      location.reload();
     },
   },
 };

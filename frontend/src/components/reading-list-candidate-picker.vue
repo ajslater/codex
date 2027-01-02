@@ -29,7 +29,7 @@
             :subtitle="comic.name"
             @click="pick(comic)"
           />
-          <v-list-item v-if="loaded && !candidates.length">
+          <v-list-item v-if="loaded && candidates.length === 0">
             No comics found. Search by another series name.
           </v-list-item>
         </v-list>
@@ -74,10 +74,12 @@ export default {
   },
   watch: {
     modelValue(value) {
-      if (value) {
-        this.query = "";
-        this.load();
+      if (!value) {
+        return;
       }
+
+      this.query = "";
+      this.load();
     },
   },
   mounted() {

@@ -69,7 +69,7 @@ export default {
     },
     statsUrl() {
       const path = this.urls?.stats || `${V4_BASE}admin/stats`;
-      return globalThis.location.origin + path;
+      return location.origin + path;
     },
     note() {
       // Which APIs are on is unknown until the URLs load.

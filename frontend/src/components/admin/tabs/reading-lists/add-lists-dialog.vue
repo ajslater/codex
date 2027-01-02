@@ -5,7 +5,7 @@
         {{ into ? `Add a source to ${into.name}` : "Add Reading Lists" }}
       </v-card-title>
       <v-card-text>
-        <template v-if="!cards.length">
+        <template v-if="cards.length === 0">
           <v-tabs v-model="tab" density="compact">
             <v-tab value="catalog">DieselTech Catalog</v-tab>
             <v-tab value="files">Files</v-tab>
@@ -191,17 +191,17 @@
         </template>
       </v-card-text>
       <v-card-actions>
-        <v-btn v-if="cards.length" variant="text" @click="cards = []">
+        <v-btn v-if="cards.length > 0" variant="text" @click="cards = []">
           Back
         </v-btn>
         <span v-if="previewing" class="pickSummary">
           {{ previewProgress }}
         </span>
-        <span v-else-if="!cards.length && pickedCount" class="pickSummary">
+        <span v-else-if="cards.length === 0 && pickedCount" class="pickSummary">
           {{ pickSummary }}
         </span>
         <!-- Why Preview or Import is off, in words: a title never shows. -->
-        <span v-else-if="!cards.length" class="pickSummary">
+        <span v-else-if="cards.length === 0" class="pickSummary">
           {{ pickNoneHint }}
         </span>
         <span v-else-if="!importable" class="pickSummary">
@@ -210,7 +210,7 @@
         <v-spacer />
         <v-btn variant="text" @click="show = false">Cancel</v-btn>
         <v-btn
-          v-if="!cards.length"
+          v-if="cards.length === 0"
           variant="tonal"
           :loading="previewing"
           :disabled="!pickedCount"
@@ -248,17 +248,17 @@ const METRON_HEADERS = Object.freeze([
   { title: "Rating", key: "rating" },
 ]);
 // A Comic Vine arc's id, alone or in its address (…/4045-55766/).
-const COMICVINE_ARC_RE = /(?:^|4045-)(\d+)\/?$/;
-const METRON_ARC_RE = /^(\d+)$/;
+const COMICVINE_ARC_RE = /(?:^|4045-)(?<id>\d+)\/?$/u;
+const METRON_ARC_RE = /^(?<id>\d+)$/u;
 
 /*
- * The ids a textarea holds, one per line, by ``pattern``'s first group.
+ * The ids a textarea holds, one per line, by ``pattern``'s ``id`` group.
  * Lines that are not an id are skipped.
  */
 const arcIds = (text, pattern) =>
   text
     .split("\n")
-    .map((line) => pattern.exec(line.trim())?.[1])
+    .map((line) => pattern.exec(line.trim())?.groups.id)
     .filter(Boolean);
 
 // Why a database's inputs are off, and where to turn them on.
@@ -279,9 +279,9 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
  */
 const PREVIEW_BATCH = 5;
 
-const batches = (items, size) =>
-  Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
-    items.slice(index * size, (index + 1) * size),
+const previewBatches = (items) =>
+  Array.from({ length: Math.ceil(items.length / PREVIEW_BATCH) }, (_, index) =>
+    items.slice(index * PREVIEW_BATCH, (index + 1) * PREVIEW_BATCH),
   );
 
 const CATALOG_HEADERS = Object.freeze([
@@ -397,10 +397,11 @@ export default {
       ].filter(Boolean);
     },
     catalogShown() {
-      if (!this.catalogPublisher) return this.catalogResults;
-      return this.catalogResults.filter(
-        (row) => row.publisher === this.catalogPublisher,
-      );
+      return this.catalogPublisher
+        ? this.catalogResults.filter(
+            (row) => row.publisher === this.catalogPublisher,
+          )
+        : this.catalogResults;
     },
     importable() {
       return this.cards.some((card) => !card.error);
@@ -421,7 +422,7 @@ export default {
       this.tab = "catalog";
       useAdminStore().loadTaggingDefaults();
       // The catalog lists itself: browse first, search to narrow.
-      if (!this.catalogResults.length) this.search("catalog");
+      if (this.catalogResults.length === 0) this.search("catalog");
     },
     reset() {
       this.stopPreview();
@@ -495,8 +496,8 @@ export default {
       const sources = this.sources();
       // Files, then sources, a batch to a request, one request at a time.
       const requests = [
-        ...batches(files, PREVIEW_BATCH).map((batch) => [batch, []]),
-        ...batches(sources, PREVIEW_BATCH).map((batch) => [[], batch]),
+        ...previewBatches(files).map((batch) => [batch, []]),
+        ...previewBatches(sources).map((batch) => [[], batch]),
       ];
       this.previewed = 0;
       this.previewTotal = files.length + sources.length;

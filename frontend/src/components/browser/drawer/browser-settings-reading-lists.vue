@@ -61,8 +61,8 @@
 import { mdiPlus } from "@mdi/js";
 import { mapActions, mapState } from "pinia";
 
-import ReviewDialog from "@/components/admin/tabs/reading-lists/review-dialog.vue";
 import LIMITS from "@/choices/limits.json";
+import ReviewDialog from "@/components/admin/tabs/reading-lists/review-dialog.vue";
 import ListNameInput from "@/components/list-name-input.vue";
 import NameListEditor from "@/components/name-list-editor.vue";
 import ReadingListExportMenu from "@/components/reading-list-export-menu.vue";

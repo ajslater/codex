@@ -54,7 +54,7 @@ export default {
           const collection = crumb.collection;
           // The root crumb is the unique top-level one (no parent ids); it
           // resolves to the publishers collection.
-          const isTop = !(crumb.parentIds?.length > 0);
+          const isTop = (crumb.parentIds?.length ?? 0) === 0;
           const icon = this.getIcon(isTop, text, collection);
           let tooltipText;
           if (collection === "publishers" && isTop) {
@@ -68,7 +68,7 @@ export default {
           vueCrumbs.push(displayCrumb);
           parentPks = crumb.parentIds?.length ? crumb.parentIds.join(",") : "";
         }
-        if (!vueCrumbs.length && this.isBelowTop) {
+        if (vueCrumbs.length === 0 && this.isBelowTop) {
           /*
            * Nothing to climb, and not at the top. A trail is only as
            * good as the rows it was built from: a group whose parents
@@ -101,9 +101,10 @@ export default {
       const parentIds = crumb.parentIds || [];
       const to = {
         name: "browser",
-        params: parentIds.length
-          ? { collection: crumb.collection, parentIds: parentIds.join(",") }
-          : { collection: crumb.collection },
+        params:
+          parentIds.length > 0
+            ? { collection: crumb.collection, parentIds: parentIds.join(",") }
+            : { collection: crumb.collection },
       };
       const query = { ts: this.timestamp };
       if (crumb.page && Number(crumb.page) !== 1) {

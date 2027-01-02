@@ -74,10 +74,10 @@ const M2M_COLUMNS = new Set([
   "genres",
   "identifiers",
   "locations",
+  "reading_lists",
   "reprints",
   "series_groups",
   "stories",
-  "reading_lists",
   "tags",
   "teams",
   "universes",
@@ -90,9 +90,9 @@ const DATE_COLUMNS = new Set(["date"]);
 // Columns whose value is a full ISO timestamp.
 const DATETIME_COLUMNS = new Set([
   "created_at",
-  "updated_at",
-  "metadata_mtime",
   "last_read_at",
+  "metadata_mtime",
+  "updated_at",
 ]);
 /*
  * Columns whose stored value is an enum code (ltr / rtl / …) and
@@ -102,20 +102,22 @@ const ENUM_COLUMN_LABELS = Object.freeze({
   reading_direction: READING_DIRECTION,
 });
 
-function snakeToCamel(s) {
-  return s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
-}
-
-function formatSize(value) {
-  if (typeof value !== "number" || !Number.isFinite(value)) return "";
-  return prettyBytes(value);
-}
-
 function formatDateTime(value, twentyFourHour) {
   if (!value) return "";
   const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value);
-  return getDateTime(d, twentyFourHour);
+  return Number.isNaN(d.getTime())
+    ? String(value)
+    : getDateTime(d, twentyFourHour);
+}
+
+function formatSize(value) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? prettyBytes(value)
+    : "";
+}
+
+function snakeToCamel(s) {
+  return s.replaceAll(/_[a-z]/gu, (match) => match.charAt(1).toUpperCase());
 }
 
 export default {
@@ -162,10 +164,9 @@ export default {
     },
     coverSrc() {
       const { coverPk, coverCustomPk } = this.row;
-      if (!coverPk && !coverCustomPk) {
-        return this.placeholderSrc;
-      }
-      return getCoverSrc({ coverPk, coverCustomPk });
+      return coverPk || coverCustomPk
+        ? getCoverSrc({ coverPk, coverCustomPk })
+        : this.placeholderSrc;
     },
     imgSrc() {
       return this.imgErrored ? this.placeholderSrc : this.coverSrc;
@@ -188,7 +189,7 @@ export default {
        */
       const ids = this.row?.ids;
       if (Array.isArray(ids) && ids.length === 1) return ids[0];
-      if (Array.isArray(ids)) return undefined;
+      if (Array.isArray(ids)) return;
       return this.row?.pk;
     },
     rowAttrName() {
@@ -203,7 +204,7 @@ export default {
     },
     rawValue() {
       const name = this.rowAttrName;
-      if (!Object.hasOwn(this.row, name)) return undefined;
+      if (!Object.hasOwn(this.row, name)) return;
 
       return this.row[name];
     },
@@ -215,8 +216,9 @@ export default {
     },
     listValue() {
       const value = this.rawValue;
-      if (!Array.isArray(value) || value.length === 0) return "";
-      return value.join(", ");
+      return !Array.isArray(value) || value.length === 0
+        ? ""
+        : value.join(", ");
     },
     boolValue() {
       if (this.rawValue === true) return "Yes";
@@ -259,15 +261,11 @@ export default {
        */
       if (Object.hasOwn(ENUM_COLUMN_LABELS, this.column)) {
         const labels = ENUM_COLUMN_LABELS[this.column];
-        if (Object.hasOwn(labels, value)) {
-          return labels[value];
-        }
-        return String(value);
+        return Object.hasOwn(labels, value) ? labels[value] : String(value);
       }
-      if (DATETIME_COLUMNS.has(this.column)) {
-        return formatDateTime(value, this.twentyFourHourTime);
-      }
-      return String(value);
+      return DATETIME_COLUMNS.has(this.column)
+        ? formatDateTime(value, this.twentyFourHourTime)
+        : String(value);
     },
   },
   watch: {

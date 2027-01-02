@@ -104,10 +104,7 @@ export default {
       // makes expandable.
       const maxHeight =
         this.maxHeight > 0 && !this.expanded ? this.maxHeight : 0;
-      if (maxHeight) {
-        return "max-height: " + maxHeight + "px;";
-      }
-      return "";
+      return maxHeight ? "max-height: " + maxHeight + "px;" : "";
     },
     textValueRefName() {
       const name = "mdTextValue" + this.label.replaceAll(" ", "");
@@ -120,6 +117,12 @@ export default {
       const pks = this.value.ids || [this.value.pk];
       return pks.join(",");
     },
+    isCollectionShown() {
+      if (this.collection === "arcs") return true;
+      return this.collection === "folders"
+        ? Boolean(this.folderViewEnabled)
+        : this.browserShow[this.collection] === true;
+    },
     clickable() {
       const params = this.$router.currentRoute.value.params;
       const routeCollection = collectionForRoute({
@@ -127,19 +130,12 @@ export default {
         parentIds: params.parentIds,
       }).collection;
 
-      // Validate collection
-      if (
-        !this.collection ||
-        routeCollection === this.collection ||
-        (this.collection === "folders" && !this.folderViewEnabled) ||
-        (!["arcs", "folders"].includes(this.collection) &&
-          !this.browserShow[this.collection])
-      ) {
-        return false;
-      }
-
-      // Get & validate pks
-      return Boolean(this.linkPks?.length);
+      return Boolean(
+        this.collection &&
+        routeCollection !== this.collection &&
+        this.isCollectionShown &&
+        this.linkPks?.length,
+      );
     },
     classes() {
       return {
@@ -191,7 +187,7 @@ export default {
      * sibling field in the metadata dialog batch into one
      * reflow rather than each forcing its own.
      */
-    this._overflowFrame = globalThis.requestAnimationFrame(() => {
+    this._overflowFrame = requestAnimationFrame(() => {
       this._overflowFrame = 0;
       const el = this.$refs[this.textValueRefName];
       if (el) {
@@ -200,10 +196,12 @@ export default {
     });
   },
   beforeUnmount() {
-    if (this._overflowFrame) {
-      globalThis.cancelAnimationFrame(this._overflowFrame);
-      this._overflowFrame = 0;
+    if (!this._overflowFrame) {
+      return;
     }
+
+    cancelAnimationFrame(this._overflowFrame);
+    this._overflowFrame = 0;
   },
   methods: {
     ...mapActions(useBrowserStore, ["routeWithSettings", "getTopCollection"]),

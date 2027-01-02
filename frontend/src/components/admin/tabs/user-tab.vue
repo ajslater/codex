@@ -260,7 +260,7 @@ export default {
       };
     },
     sendVerification(item) {
-      this.sendUserVerificationEmail(item.pk).catch(console.error);
+      void this.sendUserVerificationEmail(item.pk).catch(console.error);
     },
     ageRatingName(pk) {
       if (pk == undefined) {

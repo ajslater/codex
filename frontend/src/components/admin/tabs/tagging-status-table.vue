@@ -20,7 +20,7 @@
          row the snapshot itself marked, so a table that knew matches were
          waiting could still offer nothing to click. -->
       <v-btn
-        v-if="pendingPrompts.length"
+        v-if="pendingPrompts.length > 0"
         size="small"
         variant="tonal"
         color="warning"
@@ -235,8 +235,8 @@ import {
 import { mapActions, mapState, mapWritableState } from "pinia";
 
 import { nf } from "@/components/admin/status-helpers";
-import { useNowTimer } from "@/components/admin/use-now-timer";
 import AdminSection from "@/components/admin/tabs/admin-section.vue";
+import { useNowTimer } from "@/components/admin/use-now-timer";
 import ConfirmDialog from "@/components/confirm-dialog.vue";
 import { sourceLabel } from "@/components/online-tag/source-labels";
 import { useCommonStore } from "@/stores/common";
@@ -319,8 +319,7 @@ const LIVE_CELL_STATUSES = new Set(["in_flight", "waiting"]);
 
 /** Whole seconds from `now` (ms) until an epoch-seconds target, clamped at 0. */
 const secondsUntil = (epoch, now) => {
-  if (!epoch) return null;
-  return Math.max(0, Math.round((epoch * 1000 - now) / 1000));
+  return epoch ? Math.max(0, Math.round((epoch * 1000 - now) / 1000)) : null;
 };
 
 /** Coarse "~Xh Ym" / "~Xm Ys" / "~Ys" remaining string. */
@@ -446,8 +445,9 @@ export default {
     },
     pauseReason() {
       // Only meaningful while the scan is stopped and picking-up-able.
-      if (this.snapshot?.active || !this.resumable) return "";
-      return this.snapshot?.pauseReason || "";
+      return this.snapshot?.active || !this.resumable
+        ? ""
+        : this.snapshot?.pauseReason || "";
     },
     heldReason() {
       // Comics not written because a stored id did not fetch: their rows
@@ -455,11 +455,10 @@ export default {
       // the sources as the columns do.
       const held = this.snapshot?.held;
       if (!held?.count) return "";
-      const sources = held.sources.map(sourceLabel).join(", ");
-      if (held.count === 1) {
-        return `1 comic not written: its stored issue id could not be fetched from ${sources}. Resume tries it again; if the id is gone, tag it by ID.`;
-      }
-      return `${nf(held.count)} comics not written: their stored issue ids could not be fetched from ${sources}. Resume tries them again; if an id is gone, tag that comic by ID.`;
+      const sources = held.sources.map((id) => sourceLabel(id)).join(", ");
+      return held.count === 1
+        ? `1 comic not written: its stored issue id could not be fetched from ${sources}. Resume tries it again; if the id is gone, tag it by ID.`
+        : `${nf(held.count)} comics not written: their stored issue ids could not be fetched from ${sources}. Resume tries them again; if an id is gone, tag that comic by ID.`;
     },
     total() {
       return this.batch.total || 0;
@@ -471,8 +470,9 @@ export default {
       return Boolean(this.snapshot?.active) && !this.total;
     },
     progressPct() {
-      if (!this.total || this.indeterminate) return 0;
-      return (100 * this.completed) / this.total;
+      return !this.total || this.indeterminate
+        ? 0
+        : (100 * this.completed) / this.total;
     },
     etaText() {
       if (!this.snapshot?.active) return "";
@@ -485,7 +485,8 @@ export default {
     // merge-all-sources one comic can be waiting on a prompt from each source.
     reviewByPk() {
       const map = new Map();
-      for (const prompt of this.pendingPrompts || []) {
+      const prompts = this.pendingPrompts || [];
+      for (const prompt of prompts) {
         // One question covers a whole series, so every comic it names is
         // waiting on it — not just the one whose candidates are rendered.
         for (const comic of promptComics(prompt)) {
@@ -540,7 +541,7 @@ export default {
     // Pull the current snapshot when the tab opens; socket task.progress keeps
     // it fresh thereafter while this tab is active. Promise.resolve guards
     // against a non-thenable return (e.g. stubbed action under test).
-    Promise.resolve(useOnlineTagStore().loadSnapshot()).catch(() => {});
+    void Promise.resolve(useOnlineTagStore().loadSnapshot()).catch(() => {});
   },
   methods: {
     ...mapActions(useOnlineTagStore, [
@@ -582,8 +583,9 @@ export default {
       // (covers a drifted re-queue); then an optimistic local resolution that
       // the daemon hasn't recorded yet; otherwise the server's status (which
       // already carries user_matched/user_skipped once reconciled).
-      if (this.reviewByPk.has(comic.pk)) return "needs_review";
-      return this.locallyResolved[comic.pk]?.status ?? comic.status;
+      return this.reviewByPk.has(comic.pk)
+        ? "needs_review"
+        : (this.locallyResolved[comic.pk]?.status ?? comic.status);
     },
     // What one source did with one comic, or null for "unknown".
     // Mirrors effectiveStatus's precedence, one source deep.
@@ -599,8 +601,9 @@ export default {
         // daemon scrubs these on the way out, but a snapshot frozen by a hard
         // kill still carries them until it next starts — the same defense
         // rateText applies to the retry countdowns.
-        if (!this.liveScan && LIVE_CELL_STATUSES.has(status)) return "queued";
-        return status;
+        return !this.liveScan && LIVE_CELL_STATUSES.has(status)
+          ? "queued"
+          : status;
       }
       return this.cellFallback(item, source);
     },
@@ -641,7 +644,7 @@ export default {
     filename(path) {
       if (!path) return "Unknown";
       const parts = path.split("/");
-      return parts[parts.length - 1];
+      return parts.at(-1);
     },
     statusLabel(status) {
       return STATUS_META[status]?.label || status;

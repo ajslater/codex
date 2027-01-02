@@ -57,10 +57,9 @@ export default {
     ...mapState(useAuthStore, ["isUserAdmin"]),
     ...mapState(useBrowserStore, ["collectionNames"]),
     affectedCount() {
-      if (this.item.collection === "comics") {
-        return this.item.ids?.length || 0;
-      }
-      return this.item.childCount || 0;
+      return this.item.collection === "comics"
+        ? this.item.ids?.length || 0
+        : this.item.childCount || 0;
     },
     show() {
       return (

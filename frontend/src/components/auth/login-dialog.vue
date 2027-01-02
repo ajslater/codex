@@ -108,6 +108,7 @@ import SsoLoginButton from "@/components/auth/sso-login-button.vue";
 import CodexListItem from "@/components/codex-list-item.vue";
 import SubmitFooter from "@/components/submit-footer.vue";
 import { useAuthStore } from "@/stores/auth";
+import { isEmailLike } from "@/util";
 
 export default {
   name: "AuthLoginDialog",
@@ -149,7 +150,7 @@ export default {
             // Minimal shape check — the backend does authoritative
             // validation. Matches the EmailField default behavior of
             // requiring an ``@`` with non-empty local + domain parts.
-            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || "Email is invalid";
+            return isEmailLike(v) || "Email is invalid";
           },
         ],
       },
@@ -189,38 +190,33 @@ export default {
   },
   watch: {
     showLoginDialog(to) {
-      if (to) {
-        this.loadAdminFlags();
-        const form = this.$refs.form;
-        if (form) {
-          this.$refs.form.reset();
-        }
+      if (!to) {
+        return;
+      }
+
+      this.loadAdminFlags();
+      const form = this.$refs.form;
+      if (form) {
+        this.$refs.form.reset();
       }
     },
   },
   methods: {
     ...mapActions(useAuthStore, ["loadAdminFlags", "login", "register"]),
-    doAuth(mode) {
-      return Reflect.get(this, mode)
-        .call(this, this.credentials)
-        .then(() => {
-          this.showLoginDialog = this.formErrors && this.formErrors.length > 0;
-          return this.showLoginDialog;
-        })
-        .catch(console.error);
+    async doAuth(mode) {
+      await Reflect.get(this, mode).call(this, this.credentials);
+      this.showLoginDialog = this.formErrors && this.formErrors.length > 0;
     },
-    submit() {
+    async submit() {
       const form = this.$refs.form;
-      form
-        .validate()
-        .then(({ valid }) => {
-          if (!valid) {
-            return;
-          }
-          const mode = this.registerMode ? "register" : "login";
-          return this.doAuth(mode);
-        })
-        .catch(console.error);
+      try {
+        const { valid } = await form.validate();
+        if (valid) {
+          await this.doAuth(this.registerMode ? "register" : "login");
+        }
+      } catch (error) {
+        console.error(error);
+      }
     },
   },
 };

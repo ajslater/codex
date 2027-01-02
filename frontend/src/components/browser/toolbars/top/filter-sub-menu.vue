@@ -164,9 +164,9 @@ import { capitalCase } from "text-case";
 import BROWSER_CHOICES, {
   VUETIFY_NULL_CODE,
 } from "@/choices/browser-choices.json";
-import { NULL_PKS, toVuetifyItems } from "@/vuetify-items";
 import BrowserFilterChoiceList from "@/components/browser/toolbars/top/filter-choice-list.vue";
 import { MATCH_ALL_FILTER, useBrowserStore } from "@/stores/browser";
+import { NULL_PKS, toVuetifyItems } from "@/vuetify-items";
 
 const FILTER_TITLE_OVERRIDES = {
   ageRatingMetron: "Age Rating",
@@ -245,8 +245,9 @@ export default {
      * surfaces) — then the second tab would duplicate the first.
      */
     hasTaggedChoices() {
-      if (!Array.isArray(this.taggedChoices)) return false;
-      return this.taggedChoices.some((c) => !NULL_PKS.has(c?.pk));
+      return Array.isArray(this.taggedChoices)
+        ? this.taggedChoices.some((c) => !NULL_PKS.has(c?.pk))
+        : false;
     },
     ageRatingPanels() {
       const panels = [
@@ -276,21 +277,17 @@ export default {
       return this.title.toLowerCase();
     },
     isActive() {
-      if (this.isAgeRating) {
-        return this.metronHasSelections || this.taggedHasSelections;
-      }
-      return this.filter && this.filter.length > 0;
+      return this.isAgeRating
+        ? this.metronHasSelections || this.taggedHasSelections
+        : this.filter && this.filter.length > 0;
     },
     filterMenuIcon() {
       return this.isActive ? mdiChevronRightCircle : mdiChevronRight;
     },
     tickedCount() {
-      if (this.isAgeRating) {
-        return (
-          (this.metronFilter?.length ?? 0) + (this.taggedFilter?.length ?? 0)
-        );
-      }
-      return this.filter?.length ?? 0;
+      return this.isAgeRating
+        ? (this.metronFilter?.length ?? 0) + (this.taggedFilter?.length ?? 0)
+        : (this.filter?.length ?? 0);
     },
     isOpen() {
       return this.filterMode === this.name;
@@ -302,24 +299,20 @@ export default {
       return this.isTagLike && this.matchAllFilters.includes(this.name);
     },
     isClearable() {
-      if (this.isAgeRating) {
-        return this.metronHasSelections || this.taggedHasSelections;
-      }
-      return this.filter?.length;
+      return this.isAgeRating
+        ? this.metronHasSelections || this.taggedHasSelections
+        : this.filter?.length;
     },
     hasAnyChoices() {
-      if (this.isAgeRating) {
-        return (
-          typeof this.metronChoices === "object" ||
-          typeof this.taggedChoices === "object"
-        );
-      }
-      return typeof this.choices === "object";
+      return this.isAgeRating
+        ? typeof this.metronChoices === "object" ||
+            typeof this.taggedChoices === "object"
+        : typeof this.choices === "object";
     },
   },
   watch: {
     search(val) {
-      if (!this.isAgeRating || !this.hasTaggedChoices || !val) {
+      if (!val || !this.isAgeRating || !this.hasTaggedChoices) {
         return;
       }
       /*
@@ -330,9 +323,9 @@ export default {
        */
       const metronMatches = this._countMatches(this.metronChoices, val);
       const taggedMatches = this._countMatches(this.taggedChoices, val);
-      if (taggedMatches > 0 && metronMatches === 0) {
+      if (metronMatches === 0 && taggedMatches > 0) {
         this.activeTab = "ageRatingTagged";
-      } else if (metronMatches > 0 && taggedMatches === 0) {
+      } else if (taggedMatches === 0 && metronMatches > 0) {
         this.activeTab = AGE_RATING_DEFAULT_TAB;
       }
     },
@@ -406,7 +399,7 @@ export default {
     },
     _loadIfEmptied(fieldName, value) {
       // Choices replaced while this sub-menu is open load again, in place.
-      if (this.isOpen && typeof value !== "object") {
+      if (typeof value !== "object" && this.isOpen) {
         this.loadFilterChoices(fieldName);
       }
     },

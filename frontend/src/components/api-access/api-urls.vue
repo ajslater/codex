@@ -1,6 +1,6 @@
 <template>
   <!-- One banded block per API: its URL and whatever explains it. -->
-  <div v-if="rows.length" class="apiUrls">
+  <div v-if="rows.length > 0" class="apiUrls">
     <div v-for="row in rows" :key="row.key" class="apiUrlBlock">
       <ClipBoard
         :title="row.title"
@@ -59,7 +59,7 @@ export default {
   },
   computed: {
     rows() {
-      const origin = globalThis.location.origin;
+      const origin = location.origin;
       return API_ROWS.filter((row) => this.urls[row.key]).map((row) => ({
         ...row,
         url: origin + this.urls[row.key],

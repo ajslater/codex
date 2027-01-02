@@ -1,10 +1,10 @@
 <template>
-  <tr v-if="isLoggedIn || readingLists.length" class="readingListsRow">
+  <tr v-if="isLoggedIn || readingLists.length > 0" class="readingListsRow">
     <td class="key">Reading Lists</td>
     <td class="tags">
       <div class="readingListsRowCell">
         <ReadingListMenu
-          v-if="isLoggedIn && targetPks.length"
+          v-if="isLoggedIn && targetPks.length > 0"
           class="readingListsRowMenu"
           :collection="book.collection"
           :pks="targetPks"
@@ -66,7 +66,7 @@ export default {
       return this.lists.map((list) => {
         const place = list.position
           ? `${list.position} of ${list.count}`
-          : `${list.count}`;
+          : String(list.count);
         return {
           pk: list.pk,
           label: `${list.name} · ${place}`,

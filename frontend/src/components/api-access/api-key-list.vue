@@ -4,7 +4,7 @@
       <p>{{ loadError }}</p>
       <v-btn variant="text" text="Retry" @click="loadApiKeys" />
     </div>
-    <div v-else-if="apiKeys.length" class="apiKeyListScroll">
+    <div v-else-if="apiKeys.length > 0" class="apiKeyListScroll">
       <table class="apiKeyList">
         <thead>
           <tr>

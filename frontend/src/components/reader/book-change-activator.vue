@@ -34,8 +34,9 @@ export default {
   },
   computed: {
     show() {
-      if (this.isPinchZoomed || this.isTouchZoomed) return false;
-      return this.bookChangeShow(this.computedDirection);
+      return this.isPinchZoomed || this.isTouchZoomed
+        ? false
+        : this.bookChangeShow(this.computedDirection);
     },
     computedDirection() {
       return this.normalizeDirection(this.direction);

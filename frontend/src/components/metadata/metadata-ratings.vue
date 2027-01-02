@@ -45,11 +45,11 @@ export default {
       // Drop trailing zeros (4.0 -> "4"; 4.5 -> "4.5") then suffix scale.
       const n = Number(cr);
       const trimmed = Number.isFinite(n)
-        ? n.toFixed(1).replace(/\.0$/, "")
+        ? n.toFixed(1).replace(/\.0$/u, "")
         : String(cr);
       const count = this.md.communityRatingCount;
-      const votes =
-        count >= 1 ? ` (${count} rating${count === 1 ? "" : "s"})` : "";
+      const unit = count === 1 ? "rating" : "ratings";
+      const votes = count >= 1 ? ` (${count} ${unit})` : "";
       return `${trimmed} / 5${votes}`;
     },
     displayAgeRating() {

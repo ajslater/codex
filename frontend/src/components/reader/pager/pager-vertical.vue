@@ -29,8 +29,8 @@
 </template>
 
 <script>
-import { mapActions, mapState } from "pinia";
 import { useThrottleFn, useWindowSize } from "@vueuse/core";
+import { mapActions, mapState } from "pinia";
 
 import BookPage from "@/components/reader/pager/page/page.vue";
 import ScaleForScroll from "@/components/reader/pager/scale-for-scroll.vue";
@@ -137,11 +137,13 @@ export default {
       "setBookChangeFlag",
     ]),
     onIntersect(isIntersecting, entries) {
-      if (isIntersecting && this.intersectorOn) {
-        const entry = entries[0];
-        const page = +entry.target.dataset.page;
-        this.setActivePage(page, false);
+      if (!isIntersecting || !this.intersectorOn) {
+        return;
       }
+
+      const entry = entries[0];
+      const page = +entry.target.dataset.page;
+      this.setActivePage(page, false);
     },
     catchUpPage(el) {
       // A pinch around another page than the current one can leave that page on
@@ -149,7 +151,7 @@ export default {
       const pages = [...el.querySelectorAll(".pageTracker")]
         .filter((tracker) => isTracked(tracker))
         .map((tracker) => +tracker.dataset.page);
-      if (pages.length && !pages.includes(this.storePage)) {
+      if (pages.length > 0 && !pages.includes(this.storePage)) {
         this.setActivePage(pages[0], false);
       }
     },
@@ -179,7 +181,7 @@ export default {
         this.catchUpPage(el);
       }
       const scrollTop = el.scrollTop;
-      if (this.storePage === 0 && scrollTop === 0) {
+      if (scrollTop === 0 && this.storePage === 0) {
         this.setBookChangeFlag("prev");
       } else if (this.storePage === this.book.maxPage) {
         const scrollTopMax = el.scrollTopMax || el.scrollHeight - el.clientTop;

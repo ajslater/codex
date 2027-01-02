@@ -107,7 +107,7 @@ export default {
   data() {
     return {
       scopes: SCOPES,
-      draft: pickFields(undefined),
+      draft: pickFields(),
       saving: false,
       rangeRules: RATE_RULES,
     };

@@ -13,16 +13,15 @@
 import { mapActions, mapState } from "pinia";
 import { capitalCase } from "text-case";
 
-import AdminKeyValueTable from "@/components/admin/tabs/key-value-table.vue";
-import { useAdminStore } from "@/stores/admin";
-import { useCommonStore } from "@/stores/common";
-
 import {
   ORDER_BY,
   TOP_COLLECTION,
   VIEW_MODE,
 } from "@/choices/browser-map.json";
 import { FIT_TO, READING_DIRECTION } from "@/choices/reader-map.json";
+import AdminKeyValueTable from "@/components/admin/tabs/key-value-table.vue";
+import { useAdminStore } from "@/stores/admin";
+import { useCommonStore } from "@/stores/common";
 
 const TABLE_COVER_SIZE = Object.freeze({ sm: "Small" });
 // Buckets keyed by a boolean arrive as the strings "true" and "false", which
@@ -178,8 +177,8 @@ const DEPLOYMENT_LABELS = Object.freeze({
 const INDENT_KEYS = Object.freeze(
   new Set([
     "creditPersonCount",
-    "creditRoleCount",
     "creditPrimaryCount",
+    "creditRoleCount",
     "identifierSourceCount",
     "reprintAlternativeNameCount",
     "storyArcNumberCount",
@@ -237,7 +236,8 @@ export default {
     }),
     platformTable() {
       const table = {};
-      for (const [key, value] of Object.entries(this.stats?.platform ?? {})) {
+      const platform = this.stats?.platform ?? {};
+      for (const [key, value] of Object.entries(platform)) {
         const label = this.keyToLabel(key);
         const labelValue =
           key === "system" ? `${value.name} ${value.release}` : value;
@@ -259,16 +259,15 @@ export default {
       // the keys, and the table rendered empty under its caption.
       return this.settingsTable(this.stats?.perUser, (key) => {
         const setting = key
-          .replace(/^(browser|reader)(Chosen|Global)?/, "")
-          .replace(/Users$/, "");
+          .replace(/^(?:browser|reader)(?:Chosen|Global)?/u, "")
+          .replace(/Users$/u, "");
         return setting.charAt(0).toLowerCase() + setting.slice(1);
       });
     },
     browserCollectionsTable() {
       const table = {};
-      for (const [key, value] of Object.entries(
-        this.stats?.collections ?? {},
-      )) {
+      const collections = this.stats?.collections ?? {};
+      for (const [key, value] of Object.entries(collections)) {
         let label = this.keyToLabel(key);
         if (label !== "Series") {
           label += "s";
@@ -279,7 +278,8 @@ export default {
     },
     fileTypesTable() {
       const table = {};
-      for (const [key, value] of Object.entries(this.stats?.fileTypes ?? {})) {
+      const fileTypes = this.stats?.fileTypes ?? {};
+      for (const [key, value] of Object.entries(fileTypes)) {
         const label =
           key === "unknown"
             ? capitalCase(key)
@@ -290,13 +290,14 @@ export default {
     },
     metadataTable() {
       const table = {};
-      for (const [key, value] of Object.entries(this.stats?.metadata ?? {})) {
+      const metadata = this.stats?.metadata ?? {};
+      for (const [key, value] of Object.entries(metadata)) {
         // Most metadata keys are "<tag>Count" and pluralize by adding an s.
         // The ones that don't are named outright.
         let label =
           Reflect.get(METADATA_LABELS, key) ?? this.keyToLabel(key) + "s";
         if (INDENT_KEYS.has(key)) {
-          label = label.replace(/^\w+ /, "+");
+          label = label.replace(/^\w+ /u, "+");
         }
         Reflect.set(table, label, value);
       }
@@ -307,10 +308,9 @@ export default {
     },
     identifiersTable() {
       const table = {};
-      for (const [key, value] of Object.entries(
-        this.stats?.identifiers ?? {},
-      )) {
-        const [source, idType] = key.split(":");
+      const identifiers = this.stats?.identifiers ?? {};
+      for (const [key, value] of Object.entries(identifiers)) {
+        const [source, idType] = key.split(":", 2);
         const label = `${capitalCase(source)}: ${capitalCase(idType)}`;
         Reflect.set(table, label, value);
       }
@@ -360,7 +360,8 @@ export default {
     },
     settingsTable(section, lookupFor = (key) => key) {
       const table = {};
-      for (const [key, value] of Object.entries(section ?? {})) {
+      const entries = Object.entries(section ?? {});
+      for (const [key, value] of entries) {
         const label = this.keyToLabel(key);
         if (typeof value !== "object") {
           Reflect.set(table, label, this.displayValue(key, value));
@@ -380,12 +381,13 @@ export default {
     },
     ...mapActions(useAdminStore, ["loadStats"]),
     keyToLabel(key) {
-      key = key.replace(/Count$/, "");
+      key = key.replace(/Count$/u, "");
       return capitalCase(key);
     },
     labeledTable(section, labels) {
       const table = {};
-      for (const [key, value] of Object.entries(section ?? {})) {
+      const entries = Object.entries(section ?? {});
+      for (const [key, value] of entries) {
         const label = Reflect.get(labels, key) ?? this.keyToLabel(key);
         Reflect.set(table, label, this.displayValue(key, value));
       }

@@ -241,8 +241,9 @@ export default {
     },
     shownRows() {
       const query = (this.query || "").trim().toLowerCase();
-      if (!query) return this.rows;
-      return this.rows.filter((row) => row.name.toLowerCase().includes(query));
+      return query
+        ? this.rows.filter((row) => row.name.toLowerCase().includes(query))
+        : this.rows;
     },
   },
   watch: {
@@ -254,11 +255,13 @@ export default {
       if (to && !this.myListsLoaded) {
         this.loadMyLists();
       }
-      if (!to) {
-        this.creating = false;
-        this.createError = "";
-        this.query = "";
+      if (to) {
+        return;
       }
+
+      this.creating = false;
+      this.createError = "";
+      this.query = "";
     },
   },
   methods: {
@@ -269,8 +272,8 @@ export default {
     ]),
     onToggle(row) {
       // Mixed reads as off, so the first click adds the stragglers.
-      const on = row.state !== "all";
-      this.setTargetsMembership(row.pk, this.targetMap, on);
+      const isMember = row.state !== "all";
+      this.setTargetsMembership(row.pk, this.targetMap, isMember);
     },
     async onCreate(name) {
       this.createError = "";
