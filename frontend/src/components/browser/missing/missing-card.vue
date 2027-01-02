@@ -28,14 +28,14 @@
     </div>
     <footer class="missingFooter">
       <div class="missingTitle">{{ entry.seriesName || "Unknown series" }}</div>
-      <div class="missingSubtitle text-caption">
+      <div class="missingSubtitle text-body-small">
         <span v-if="entry.issue">#{{ entry.issue }}</span>
         <span v-if="entry.year"> ({{ entry.year }})</span>
         <span v-if="entry.entryType" class="missingType">
           {{ entry.entryType }}
         </span>
       </div>
-      <div class="missingPlace text-caption">{{ entry.position + 1 }}</div>
+      <div class="missingPlace text-body-small">{{ entry.position + 1 }}</div>
     </footer>
     <CandidatePicker
       v-if="editable"

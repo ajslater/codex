@@ -1,7 +1,7 @@
 <template>
   <button class="missingRunCard" type="button" @click="$emit('expand', runKey)">
     <span class="missingRunCount">{{ count }} more missing</span>
-    <span class="missingRunHint text-caption">Show them</span>
+    <span class="missingRunHint text-body-small">Show them</span>
   </button>
 </template>
 
