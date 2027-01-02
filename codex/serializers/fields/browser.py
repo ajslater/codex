@@ -6,6 +6,7 @@ from functools import cache
 from typing import ClassVar, Final, override
 
 import pycountry
+from drf_spectacular.utils import extend_schema_field
 from loguru import logger
 from pycountry.db import Database
 from rest_framework.fields import CharField
@@ -20,7 +21,7 @@ from codex.choices.browser import (
     DUMMY_NULL_NAME,
 )
 from codex.serializers.fields.base import CodexChoiceField
-from codex.serializers.route import RouteSerializer
+from codex.serializers.route import RouteOutputSerializer, RouteSerializer
 
 # MetronInfo v1.2's languageCode pattern: a BCP 47 tag.
 _BCP47_RE: Final = re.compile(r"[a-zA-Z]{2,3}(-[a-zA-Z0-9]{1,8})*")
@@ -190,6 +191,7 @@ class LanguageField(PyCountryField):
         return code.lower(), suffix
 
 
+@extend_schema_field(RouteOutputSerializer(many=True))
 class BreadcrumbsField(ListField):
     """An Array of Routes."""
 

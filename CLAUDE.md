@@ -180,6 +180,10 @@ For a quality pass, use the `python-quality-pass` and `js-vue-quality-pass`
 skills.
 
 - **Python:** pytest with Django test runner. Results in `test-results/pytest/`.
+- **API schema:** `tests/test_api_schema.py` is a ratchet: an area's
+  drf-spectacular findings may only go down, and its `_EXEMPT` with them.
+- **API tests:** `assert_matches_schema(response)` from `tests/api_schema.py`
+  checks a test-client response against the schema; use it in new API tests.
 - **Frontend:** vitest. Results in `test-results/`.
 - **Lint:** Ruff (Python), ESLint + Prettier (JS/Vue), shellcheck, hadolint
   (Dockerfile). The root `make fix` and `make lint` cover `frontend/`; its only

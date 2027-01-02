@@ -86,7 +86,7 @@ class BookmarkView(BookmarksView):
         )
         return self._list(comic)
 
-    @extend_schema(request=None, responses=BookmarkSerializer(many=True))
+    @extend_schema(request=None, responses={200: BookmarkSerializer(many=True)})
     def delete(self, *_args, **_kwargs) -> Response:
         """Remove the page's bookmark, if the user has one."""
         comic, page = self._get_page_comic()

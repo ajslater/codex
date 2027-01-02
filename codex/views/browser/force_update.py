@@ -33,7 +33,7 @@ class ForceUpdateView(BrowserFilterView):
         """Retrieve params from the request without saving them to settings."""
         return MappingProxyType(self.load_params_from_settings())
 
-    @extend_schema(request=None, responses=serializer_class)
+    @extend_schema(request=None, responses=None)
     def post(self, *_args, **_kwargs) -> Response:
         """Enqueue a force-update task for every comic matching the filters."""
         collection = self.kwargs.get("collection")
