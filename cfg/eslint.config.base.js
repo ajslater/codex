@@ -38,6 +38,14 @@ export const SHARED_RULES = {
   "unicorn/single-line-block-comment-style": "off",
 };
 
+// This plugin is a getter that returns a new object at each read, and ESLint
+// refuses two plugins under one name, so the preset failed on a file that two
+// configs extended it onto. The spread reads the getter once.
+const MATH_RECOMMENDED = {
+  ...eslintPluginMath.configs.recommended,
+  plugins: { ...eslintPluginMath.configs.recommended.plugins },
+};
+
 // Presets for JavaScript. Each becomes its own flat-config entry through
 // defineConfig's `extends`, so every preset's rules, plugins and
 // languageOptions survive. Spreading them into one object made the last spread
@@ -49,7 +57,7 @@ export const JS_PRESETS = Object.freeze([
   eslintPluginDeMorgan.configs.recommended,
   eslintPluginDepend.configs[FLAT_RECOMMENDED],
   eslintPluginImport.flatConfigs.recommended, // no `all` preset exists
-  eslintPluginMath.configs.recommended,
+  MATH_RECOMMENDED,
   eslintPluginPerfectionist.configs["recommended-natural"],
   eslintPluginPromise.configs[FLAT_RECOMMENDED], // no `flat/all` preset exists
   eslintPluginRegexp.configs.all,
