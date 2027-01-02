@@ -1,12 +1,18 @@
 """Admin site default browser and reader settings."""
 
 from django.db import transaction
+from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 
 from codex.librarian.mp_queue import LIBRARIAN_QUEUE
 from codex.librarian.notifier.tasks import ADMIN_FLAGS_CHANGED_TASK
 from codex.models import SettingsDefaults
-from codex.serializers.admin.settings_defaults import SettingsDefaultsSerializer
+from codex.serializers.admin.settings_defaults import (
+    SettingsDefaultsInputSerializer,
+    SettingsDefaultsReachSerializer,
+    SettingsDefaultsResponseSerializer,
+    SettingsDefaultsSerializer,
+)
 from codex.settings.db import get_browser_defaults, get_reader_defaults
 from codex.views.admin.auth import AdminAPIView
 from codex.views.admin.settings_defaults_catchup import (
@@ -31,11 +37,16 @@ def _broadcast() -> None:
 class AdminSettingsDefaultsView(AdminAPIView):
     """GET/PUT for the SettingsDefaults singleton."""
 
+    @extend_schema(responses=SettingsDefaultsResponseSerializer)
     def get(self, _request):
         """Return the site defaults and the factory values."""
         row, _ = SettingsDefaults.objects.get_or_create(pk=1)
         return Response(_payload(row))
 
+    @extend_schema(
+        request=SettingsDefaultsInputSerializer(partial=True),
+        responses=SettingsDefaultsResponseSerializer,
+    )
     def put(self, request):
         """
         Update the site defaults, and optionally catch up anonymous rows.
@@ -75,6 +86,7 @@ class AdminSettingsDefaultsView(AdminAPIView):
 class AdminSettingsDefaultsReachView(AdminAPIView):
     """GET how many anonymous rows still hold each current site default."""
 
+    @extend_schema(responses=SettingsDefaultsReachSerializer)
     def get(self, _request):
         """Count the rows a catch-up could move, per field."""
         return Response(reach_counts(get_browser_defaults(), get_reader_defaults()))

@@ -20,10 +20,6 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
         "admin": (
             "POST /api/v4/admin/custom-covers/bulk-delete 204",
             "POST /api/v4/admin/custom-covers/upload 201",
-            "PUT /api/v4/admin/email-settings 200",
-            "GET /api/v4/admin/oidc-settings 200",
-            "PUT /api/v4/admin/oidc-settings 200",
-            "POST /api/v4/admin/oidc-settings/test 200",
             "GET /api/v4/admin/pending-deletes 200",
             "POST /api/v4/admin/pending-deletes/{collection}/{id}/revive 200",
             "GET /api/v4/admin/reading-lists 200",
@@ -36,12 +32,8 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
             "PATCH /api/v4/admin/reading-lists/{id} 200",
             "POST /api/v4/admin/reading-lists/{id}/sources/{source_pk} 200",
             "POST /api/v4/admin/reading-lists/{id}/{action} 200",
-            "GET /api/v4/admin/settings-defaults 200",
-            "PUT /api/v4/admin/settings-defaults 200",
-            "GET /api/v4/admin/settings-defaults/reach 200",
             "GET /api/v4/admin/tasks 200",
             "GET /api/v4/admin/tasks/all 200",
-            "PUT /api/v4/admin/throttle-settings 200",
         ),
     }
 )

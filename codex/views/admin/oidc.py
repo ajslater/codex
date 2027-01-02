@@ -2,6 +2,7 @@
 
 import requests
 from django.core.cache import cache
+from drf_spectacular.utils import extend_schema
 from loguru import logger
 from rest_framework.response import Response
 
@@ -18,12 +19,16 @@ from codex.views.admin.auth import AdminAPIView
 class AdminOIDCSettingsView(AdminAPIView):
     """GET/PUT for the OIDCSettings singleton."""
 
+    @extend_schema(responses=OIDCSettingsSerializer)
     def get(self, _request):
         """Return the current OIDC settings."""
         row = OIDCSettings.objects.get(pk=1)
         serializer = OIDCSettingsSerializer(row)
         return Response(serializer.data)
 
+    @extend_schema(
+        request=OIDCSettingsSerializer(partial=True), responses=OIDCSettingsSerializer
+    )
     def put(self, request):
         """Update OIDC settings and drop the cached discovery document."""
         row = OIDCSettings.objects.get(pk=1)
@@ -39,6 +44,9 @@ class AdminOIDCSettingsView(AdminAPIView):
 class AdminOIDCTestView(AdminAPIView):
     """POST a discovery-document probe against the identity provider."""
 
+    @extend_schema(
+        request=OIDCTestRequestSerializer, responses=OIDCTestResponseSerializer
+    )
     def post(self, request):
         """Fetch the discovery document and report the advertised endpoints."""
         req = OIDCTestRequestSerializer(data=request.data)

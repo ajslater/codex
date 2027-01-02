@@ -1,13 +1,15 @@
 """SettingsDefaults admin serializer."""
 
 from collections.abc import Mapping
-from typing import Any, override
+from typing import Any, Final, override
 
 from rest_framework.serializers import (
     BooleanField,
     CharField,
     ChoiceField,
     DictField,
+    Field,
+    IntegerField,
     ListField,
     Serializer,
     ValidationError,
@@ -27,6 +29,22 @@ from codex.serializers.fields import FitToField, ReadingDirectionField
 from codex.settings.db import folder_view_on
 
 _VERTICAL_READING_DIRECTIONS = frozenset({"ttb", "btt"})
+# What :mod:`codex.views.admin.settings_defaults_catchup` counts.
+_CATCH_UP_SETTINGS: Final = (
+    "order_by",
+    "order_reverse",
+    "view_mode",
+    "twenty_four_hour_time",
+    "always_show_filename",
+    "show",
+    "top_collection",
+    "read_state",
+    "fit_to",
+    "reading_direction",
+    "two_pages",
+    "page_transition",
+    "cache_book",
+)
 
 
 class SettingsDefaultsBrowserSerializer(Serializer):
@@ -162,3 +180,51 @@ class SettingsDefaultsSerializer(Serializer):
             setattr(instance, key, value)
         instance.save()
         return instance
+
+
+# These only describe, for the API schema, what the views read and build.
+
+
+class SettingsDefaultsInputSerializer(Serializer):
+    """The site defaults to change."""
+
+    browser = SettingsDefaultsBrowserSerializer(partial=True, required=False)
+    reader = SettingsDefaultsReaderSerializer(partial=True, required=False)
+    # Move the anonymous visitors who still have the old defaults too.
+    apply_to_anonymous = BooleanField(required=False)
+
+
+class SettingsDefaultsReachSerializer(Serializer):
+    """How many anonymous rows still have each site default."""
+
+    @override
+    def get_fields(self) -> dict[str, Field]:
+        """Every setting that a catch-up could move."""
+        return {name: IntegerField(read_only=True) for name in _CATCH_UP_SETTINGS}
+
+
+class SettingsDefaultsAppliedSerializer(Serializer):
+    """How many anonymous rows were moved, by what of them changed."""
+
+    @override
+    def get_fields(self) -> dict[str, Field]:
+        """The settings that were changed, and the last route if that followed."""
+        return {
+            name: IntegerField(read_only=True, required=False)
+            for name in (*_CATCH_UP_SETTINGS, "last_route")
+        }
+
+
+class SettingsDefaultsSectionsSerializer(Serializer):
+    """Every default."""
+
+    browser = SettingsDefaultsBrowserSerializer(read_only=True)
+    reader = SettingsDefaultsReaderSerializer(read_only=True)
+
+
+class SettingsDefaultsResponseSerializer(SettingsDefaultsSectionsSerializer):
+    """The site defaults, and the ones that Codex comes with."""
+
+    factory = SettingsDefaultsSectionsSerializer(read_only=True)
+    # Only after a change that asked for it.
+    applied = SettingsDefaultsAppliedSerializer(read_only=True, required=False)
