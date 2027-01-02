@@ -2,7 +2,7 @@
 
 import re
 
-# Tied to Vite's defaults, which frontend/vite.config.js leaves alone: it writes
+# Tied to Vite's defaults, which frontend/vite.config.ts leaves alone: it writes
 # to assets/ (build.assetsDir) and names every file there name-hash.ext. A name
 # anywhere else can only look hashed: "maskable" did, so browsers kept the old
 # icon for good.

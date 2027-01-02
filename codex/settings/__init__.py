@@ -105,7 +105,7 @@ PERF = not_falsy_env("PERF")
 VITE_HMR = DEBUG and not BUILD
 # The dev page loads its scripts from the Vite dev server at the host the
 # browser used for the page (``IndexView``). ``VITE_HOST`` names one host
-# for every browser instead. ``frontend/vite.config.js`` reads it too.
+# for every browser instead. ``frontend/vite.config.ts`` reads it too.
 VITE_HOST = environ.get("VITE_HOST", "").strip().lower()
 VITE_PORT = port_env("VITE_PORT", 5173)
 TZ = environ.get("TIMEZONE", environ.get("TZ"))

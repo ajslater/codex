@@ -1,0 +1,29 @@
+{
+  "extends": "@vue/tsconfig/tsconfig.dom.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    // What the floor in ../.browserslistrc can run. Intl.DurationFormat is
+    // the newest of it that the app uses.
+    "lib": ["ES2023", "ES2025.Intl", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+
+    /* TypeScript may import unconverted modules, which are not checked. */
+    "allowJs": true,
+    "checkJs": false,
+
+    /* Linting */
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  // TypeScript 7 checks *.vue through this mapper, which tsc runs only with
+  // --runExternalCode.
+  "contentMappers": [
+    { "package": "@vue/content-mapper", "include": ["src/**/*"] }
+  ],
+  "include": ["src/**/*.ts", "src/**/*.js", "src/**/*.vue"]
+}
