@@ -23,7 +23,7 @@ classifiers = [
   "Topic :: Multimedia :: Graphics :: Viewers",
 ]
 dependencies = [
-  "Pillow~=13.0",
+  "Pillow~=13.1",
   "adrf~=0.1.12",
   "asgiref~=3.12",
   "bidict~=0.23",
