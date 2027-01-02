@@ -15,6 +15,7 @@
 
 <script>
 import { getCoverSrc, getPlaceholderSrc } from "@/api/v4/browser";
+import { leadingInteger } from "@/util";
 
 const MAX_RETRIES = 5;
 const DEFAULT_RETRY_AFTER_SEC = 2;
@@ -113,7 +114,7 @@ export default {
       this.abort?.abort();
       this.abort = new AbortController();
       const signal = this.abort.signal;
-      let sawPending = false;
+      let wasPending = false;
       for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
         let resp;
         try {
@@ -131,14 +132,14 @@ export default {
            * its lazy-blur loading state for src.
            */
           this.missing = resp.status === 404;
-          if (sawPending && !this.missing) {
+          if (wasPending && !this.missing) {
             this.retry = attempt + 1;
           }
           return;
         }
-        sawPending = true;
+        wasPending = true;
         const retryAfterSec =
-          Number.parseInt(resp.headers.get("Retry-After"), 10) ||
+          leadingInteger(resp.headers.get("Retry-After")) ||
           DEFAULT_RETRY_AFTER_SEC;
         try {
           await new Promise((resolve, reject) => {

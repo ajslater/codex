@@ -239,6 +239,7 @@
 import { dequal } from "dequal";
 import { mapActions, mapState } from "pinia";
 
+import { deepClone } from "@/api/v4/common";
 import BROWSER_CHOICES from "@/choices/browser-choices.json";
 import AdminActionBar from "@/components/admin/tabs/action-bar.vue";
 import AdminSection from "@/components/admin/tabs/admin-section.vue";
@@ -304,11 +305,8 @@ const BOUND_ERROR_FIELDS = Object.freeze([
   "tableColumns",
 ]);
 
-// JSON-safe values; structuredClone can't copy the reactive proxies.
-const clone = (value) =>
-  value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 const pick = (source, keys) =>
-  Object.fromEntries(keys.map((key) => [key, clone(source?.[key])]));
+  Object.fromEntries(keys.map((key) => [key, deepClone(source?.[key])]));
 export const pickBrowser = (source) => pick(source, BROWSER_KEYS);
 export const pickReader = (source) => pick(source, READER_KEYS);
 
@@ -338,7 +336,7 @@ export default {
   },
   data() {
     return {
-      draft: { browser: pickBrowser(undefined), reader: pickReader(undefined) },
+      draft: { browser: pickBrowser(), reader: pickReader() },
       saving: { browser: false, reader: false },
       applyToAnonymous: { browser: false, reader: false },
       applyLabel: "Also apply to existing anonymous sessions",
@@ -382,13 +380,13 @@ export default {
     folderViewOn() {
       const flag = (this.flags || []).find(({ key }) => key === "FV");
       // Startup seeds Folder View on; a missing row counts as on.
-      return flag ? Boolean(flag.on) : true;
+      return !flag || Boolean(flag.on);
     },
     draftShow() {
       return Object.fromEntries(
         Object.entries(SHOW_KEYS).map(([collection, key]) => [
           collection,
-          Boolean(this.draft.browser[key]),
+          this.draft.browser[key] === true,
         ]),
       );
     },
@@ -418,8 +416,9 @@ export default {
       const title = this.showChoices.find(
         ({ key }) => key === this.lockedShowKey,
       )?.title;
-      if (!title) return "";
-      return `${title} is the Top Collection, so it must stay shown. Choose another Top Collection to hide ${title}.`;
+      return title
+        ? `${title} is the Top Collection, so it must stay shown. Choose another Top Collection to hide ${title}.`
+        : "";
     },
     topCollectionErrors() {
       const reason = this.unavailableReason(this.draft.browser.topCollection);
@@ -481,10 +480,8 @@ export default {
         return "Folder View is off on the Settings tab";
       }
       const showKey = SHOW_KEYS[collection];
-      if (showKey && !this.draft.browser[showKey]) {
-        return "Its Show Collections box is off";
-      }
-      return "";
+      const isShown = !showKey || this.draft.browser[showKey] === true;
+      return isShown ? "" : "Its Show Collections box is off";
     },
     topCollectionItemProps(item) {
       const subtitle = this.unavailableReason(item.value);
@@ -526,9 +523,8 @@ export default {
     setColumns(collection, columns) {
       const { [collection]: _removed, ...rest } =
         this.draft.browser.tableColumns || {};
-      this.draft.browser.tableColumns = columns.length
-        ? { ...rest, [collection]: columns }
-        : rest;
+      this.draft.browser.tableColumns =
+        columns.length > 0 ? { ...rest, [collection]: columns } : rest;
     },
     async save(section) {
       const form = this.$refs[`${section}Form`];
@@ -538,8 +534,9 @@ export default {
       }
       const server =
         section === "browser" ? this.serverBrowser : this.serverReader;
-      const data = { [section]: clone(this.draft[section]) };
-      const reachKeys = this.applyToAnonymous[section]
+      const data = { [section]: deepClone(this.draft[section]) };
+      const shouldApply = this.applyToAnonymous[section];
+      const reachKeys = shouldApply
         ? changedReachKeys(this.draft[section], server)
         : [];
       if (reachKeys.length === 0) {

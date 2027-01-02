@@ -54,10 +54,7 @@ export default {
       return this.item.finished ? mdiBookMinusOutline : mdiBookCheckOutline;
     },
     confirmText() {
-      if (!this.confirm) {
-        return "";
-      }
-      return `Mark ${this.verb}`;
+      return this.confirm ? `Mark ${this.verb}` : "";
     },
     markReadText() {
       const words = ["Mark"];

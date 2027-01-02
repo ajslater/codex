@@ -36,10 +36,7 @@ export default {
       return this.update ? mdiPencil : undefined;
     },
     prependIcon() {
-      return !this.update ? mdiPlus : undefined;
-    },
-    text() {
-      return !this.update ? table : undefined;
+      return this.update ? undefined : mdiPlus;
     },
   },
 };

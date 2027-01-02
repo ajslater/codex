@@ -117,7 +117,7 @@ export default {
     _keyUpListener(event) {
       event.stopPropagation();
       switch (event.key) {
-        case " ":
+        case " ": {
           if (
             !event.shiftKey &&
             window.innerHeight + window.scrollY + 1 >=
@@ -133,26 +133,33 @@ export default {
             this.routeToDirection(PREV);
           }
           break;
-        case "j":
-        case "ArrowRight":
-          this.routeToDirection(NEXT);
-          break;
-        case "k":
-        case "ArrowLeft":
-          this.routeToDirection(PREV);
-          break;
-        case ",":
+        }
+        case ",": {
           this.routeToDirectionOne(PREV);
           break;
-        case ".":
+        }
+        case ".": {
           this.routeToDirectionOne(NEXT);
           break;
-        case "n":
+        }
+        case "ArrowLeft":
+        case "k": {
+          this.routeToDirection(PREV);
+          break;
+        }
+        case "ArrowRight":
+        case "j": {
+          this.routeToDirection(NEXT);
+          break;
+        }
+        case "n": {
           this.routeToBook(NEXT);
           break;
-        case "p":
+        }
+        case "p": {
           this.routeToBook(PREV);
           break;
+        }
         // No default
       }
     },

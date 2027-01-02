@@ -95,8 +95,9 @@ export default {
   },
   computed: {
     thumbSrc() {
-      if (!this.fileCover) return "";
-      return getCoverSrc({ coverPk: this.fileCover.pk }, this.fileCover.mtime);
+      return this.fileCover
+        ? getCoverSrc({ coverPk: this.fileCover.pk }, this.fileCover.mtime)
+        : "";
     },
     fullSrc() {
       if (!this.fileCover) return "";
@@ -109,14 +110,18 @@ export default {
     },
     note() {
       switch (this.state) {
-        case STATE.PROBING:
-          return this.probingNote;
-        case STATE.PENDING:
-          return this.pendingNote;
-        case STATE.MISSING:
+        case STATE.MISSING: {
           return this.fileCover ? this.noCoverNote : this.goneNote;
-        default:
+        }
+        case STATE.PENDING: {
+          return this.pendingNote;
+        }
+        case STATE.PROBING: {
+          return this.probingNote;
+        }
+        default: {
           return "";
+        }
       }
     },
     // A prompt reload hands over a new object each time; only a changed
@@ -142,16 +147,19 @@ export default {
       this.probeAbort?.abort();
       this.probeAbort = null;
       switch (this.fileCover?.status) {
-        case FILE_COVER_STATUS.READY:
-          this.state = STATE.READY;
-          break;
-        case FILE_COVER_STATUS.PENDING:
+        case FILE_COVER_STATUS.PENDING: {
           this.state = STATE.PROBING;
           this.probe();
           break;
-        default:
+        }
+        case FILE_COVER_STATUS.READY: {
+          this.state = STATE.READY;
+          break;
+        }
+        default: {
           // FAILED, or no comic at all.
           this.state = STATE.MISSING;
+        }
       }
     },
     async probe() {

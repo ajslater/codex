@@ -134,12 +134,12 @@ import { HTTP } from "@/api/v4/base";
 import TAGGING_CHOICES from "@/choices/tagging-choices.json";
 import TAGGING_ESTIMATE from "@/choices/tagging-estimate.json";
 import { BY_ID, tokenSource } from "@/components/online-tag/issue-ids";
-import OnlineTagSourceRows from "@/components/online-tag/source-rows.vue";
 import {
   sourceLabel,
   sourceShortLabel,
   SUPPORTED_SOURCES,
 } from "@/components/online-tag/source-labels";
+import OnlineTagSourceRows from "@/components/online-tag/source-rows.vue";
 import { useAdminStore } from "@/stores/admin";
 import { useCommonStore } from "@/stores/common";
 import { useOnlineTagStore } from "@/stores/online-tag";
@@ -335,8 +335,10 @@ export default {
       // Why the action button is disabled.
       if (this.searchDisabled) return ["Pick at least one source"];
       const empty = this.emptyIdSources;
-      if (!empty.length) return [];
-      const names = SOURCE_NAME_AND_LIST.format(empty.map(sourceLabel));
+      if (empty.length === 0) return [];
+      const names = SOURCE_NAME_AND_LIST.format(
+        empty.map((id) => sourceLabel(id)),
+      );
       const them = empty.length === 1 ? "it" : "them";
       return [`Enter an ID for ${names}, or switch ${them} to Search.`];
     },
@@ -362,9 +364,14 @@ export default {
       // The comic's own issue id for each source that can use one,
       // {source: token}: the rows it fills, and starts on By ID.
       const ids = {};
-      for (const row of this.identifiers || []) {
+      const identifiers = this.identifiers || [];
+      for (const row of identifiers) {
         const { source, code } = row;
-        if (!TAGGABLE_SOURCES.has(source) || !code || source in ids) {
+        if (
+          !code ||
+          !TAGGABLE_SOURCES.has(source) ||
+          Object.hasOwn(ids, source)
+        ) {
           continue;
         }
         if (row.type && !ISSUE_TYPES.has(row.type)) {
@@ -372,15 +379,16 @@ export default {
         }
         // A code that reads as its source's own on its own fills the field
         // bare; anything else keeps the prefix that says whose it is.
-        const bare = tokenSource(code, source).source === source;
-        ids[source] = bare ? String(code) : `${source}:${code}`;
+        const isBare = tokenSource(code, source).source === source;
+        ids[source] = isBare ? String(code) : `${source}:${code}`;
       }
       return ids;
     },
     byIdSources() {
       // The checked sources tagged by id. Only a single comic has modes.
-      if (!this.idTaggable) return [];
-      return this.activeSources.filter((s) => this.modes[s] === BY_ID);
+      return this.idTaggable
+        ? this.activeSources.filter((s) => this.modes[s] === BY_ID)
+        : [];
     },
     emptyIdSources() {
       return this.byIdSources.filter(
@@ -415,7 +423,7 @@ export default {
       return this.allById ? "Tag by ID" : "Tag by ID & Search";
     },
     searchDisabled() {
-      return !this.sources.some((s) => this.enabledSources.has(s));
+      return this.sources.every((s) => !this.enabledSources.has(s));
     },
     actionDisabled() {
       // An empty By ID row says why in the group, an id its row can't use
@@ -423,14 +431,15 @@ export default {
       return Boolean(
         this.allSourcesDisabled ||
         this.searchDisabled ||
-        this.emptyIdSources.length ||
+        this.emptyIdSources.length > 0 ||
         (this.idTaggable && this.idsInvalid),
       );
     },
     // --- search hints / estimates ---------------------------------------
     matchModeHint() {
-      if (this.searchControlsDisabled) return this.pinnedControlsHint;
-      return MATCH_MODE_HINTS[this.matchMode] || "";
+      return this.searchControlsDisabled
+        ? this.pinnedControlsHint
+        : MATCH_MODE_HINTS[this.matchMode] || "";
     },
     effortHint() {
       if (this.searchControlsDisabled) return this.pinnedControlsHint;
@@ -439,21 +448,24 @@ export default {
       // cost the same whatever effort asks for, and the hint says so.
       if (this.activeSources.includes("comicvine")) {
         const requests = callsForSource("comicvine", this.effort);
-        if (requests) hint = `${hint} ~${requests} Comic Vine requests/comic.`;
+        if (requests) hint += ` ~${requests} Comic Vine requests/comic.`;
       }
       const blind = this.activeSources.filter((source) =>
         EFFORT_BLIND_SOURCES.has(source),
       );
-      if (blind.length) {
-        const names = SOURCE_NAME_AND_LIST.format(blind.map(sourceShortLabel));
+      if (blind.length > 0) {
+        const names = SOURCE_NAME_AND_LIST.format(
+          blind.map((id) => sourceShortLabel(id)),
+        );
         const verb = blind.length === 1 ? "ignores" : "ignore";
-        hint = `${hint} ${names} ${verb} it.`;
+        hint += ` ${names} ${verb} it.`;
       }
       return hint;
     },
     promptsModeHint() {
-      if (this.searchControlsDisabled) return this.pinnedControlsHint;
-      return PROMPTS_MODE_HINTS[this.promptsMode] || "";
+      return this.searchControlsDisabled
+        ? this.pinnedControlsHint
+        : PROMPTS_MODE_HINTS[this.promptsMode] || "";
     },
     comicCount() {
       return this.book.childCount || 1;
@@ -499,8 +511,9 @@ export default {
       return this.totalCalls / this.slowestRate;
     },
     timeEstimate() {
-      if (this.activeSources.length === 0) return "N/A";
-      return formatDuration(this.estimatedMinutes);
+      return this.activeSources.length === 0
+        ? "N/A"
+        : formatDuration(this.estimatedMinutes);
     },
     rateLimitWarning() {
       if (this.activeSources.length === 0) return "";
@@ -516,18 +529,21 @@ export default {
           warnings.push(`${rate.label} (${rate.perMinute}/min limit)`);
         }
       }
-      if (warnings.length === 0) return "";
-      return `Will be rate-limited by: ${warnings.join(", ")}`;
+      return warnings.length === 0
+        ? ""
+        : `Will be rate-limited by: ${warnings.join(", ")}`;
     },
   },
   watch: {
     dialog(to) {
-      if (to) {
-        this.ids = {};
-        this.modes = {};
-        this.prefillStoredIds();
-        this.initFromDefaults();
+      if (!to) {
+        return;
       }
+
+      this.ids = {};
+      this.modes = {};
+      this.prefillStoredIds();
+      this.initFromDefaults();
     },
     storedIds() {
       // The comic's tags can arrive after the dialog opened.

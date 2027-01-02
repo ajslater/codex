@@ -147,43 +147,35 @@ export default {
   watch: {
     showOnlyThisDialog(to) {
       this.showChangePasswordDialog = to;
-      if (to) {
-        const form = this.$refs.form;
-        if (form) {
-          form.reset();
-        }
-        this.clearErrors();
+      if (!to) {
+        return;
       }
+      this.$refs.form?.reset();
+      this.clearErrors();
     },
   },
   methods: {
     ...mapActions(useAuthStore, ["changePassword"]),
     ...mapActions(useCommonStore, ["clearErrors"]),
     doUserChange() {
-      return useAdminStore()
-        .changeUserPassword(this.user.pk, this.credentials)
-        .catch(console.error);
+      return useAdminStore().changeUserPassword(this.user.pk, this.credentials);
     },
     doSelfChange() {
-      return this.changePassword(this.credentials).catch(console.error);
+      return this.changePassword(this.credentials);
     },
-    submit() {
+    async submit() {
       const form = this.$refs.form;
       if (!form) {
         return;
       }
-      form
-        .validate()
-        .then(({ valid }) => {
-          if (!valid) {
-            return;
-          } else if (this.isAdminMode) {
-            return this.doUserChange();
-          } else {
-            return this.doSelfChange();
-          }
-        })
-        .catch(console.error);
+      try {
+        const { valid } = await form.validate();
+        if (valid) {
+          await (this.isAdminMode ? this.doUserChange() : this.doSelfChange());
+        }
+      } catch (error) {
+        console.error(error);
+      }
     },
   },
 };

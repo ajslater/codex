@@ -122,10 +122,9 @@ export default {
       readingDirectionTitles: (state) => state.choices.static.readingDirection,
     }),
     readingDirectionText() {
-      if (!this.md) {
-        return "Unknown";
-      }
-      return this.readingDirectionTitles[this.md.readingDirection];
+      return this.md
+        ? this.readingDirectionTitles[this.md.readingDirection]
+        : "Unknown";
     },
     /*
      * A book that says nothing about being manga reads as Unknown, which
@@ -148,10 +147,9 @@ export default {
       // Guard both parts: formattedIssue renders a null number as 0.
       const number = this.md?.alternativeIssueNumber;
       const suffix = this.md?.alternativeIssueSuffix;
-      if (number == null && !suffix) {
-        return "";
-      }
-      return "#" + formattedIssue({ issueNumber: number, issueSuffix: suffix });
+      return number == null && !suffix
+        ? ""
+        : "#" + formattedIssue({ issueNumber: number, issueSuffix: suffix });
     },
   },
   methods: {

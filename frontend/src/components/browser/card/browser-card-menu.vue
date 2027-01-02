@@ -129,8 +129,13 @@ export default {
     },
     removablePk() {
       // A comic inside a list this user may change.
-      if (!this.listEditable || !this.openListPk) return;
-      if (this.item?.collection !== "comics") return;
+      if (
+        !this.listEditable ||
+        !this.openListPk ||
+        this.item?.collection !== "comics"
+      ) {
+        return;
+      }
       return this.targetPk;
     },
     listPk() {
@@ -154,7 +159,7 @@ export default {
        * guess at which pk to write.
        */
       const ids = this.item?.ids;
-      if (!Array.isArray(ids) || ids.length !== 1) return undefined;
+      if (!Array.isArray(ids) || ids.length !== 1) return;
       return ids[0];
     },
     _collectionName() {

@@ -86,7 +86,8 @@ export default {
         "Order disagreements": this.result.orderConflicts,
         "Id disagreements": this.result.idConflicts,
       };
-      for (const only of this.result.onlyIn || []) {
+      const onlyIn = this.result.onlyIn || [];
+      for (const only of onlyIn) {
         const name = this.listsByPk[only.pk]?.name || only.pk;
         rows[`Only in ${name}`] = only.count;
       }
@@ -114,7 +115,7 @@ export default {
   },
   methods: {
     async dryRun() {
-      if (!this.primary || !this.others.length) return;
+      if (!this.primary || this.others.length === 0) return;
       try {
         const response = await API.combineLists(
           this.primary,

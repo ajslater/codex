@@ -17,7 +17,7 @@
 </template>
 
 <script>
-import { mdiImagePlus, mdiImageEdit } from "@mdi/js";
+import { mdiImageEdit, mdiImagePlus } from "@mdi/js";
 import { mapActions, mapState } from "pinia";
 
 import CodexListItem from "@/components/codex-list-item.vue";
@@ -26,7 +26,7 @@ import { useBrowserStore } from "@/stores/browser";
 import { useCommonStore } from "@/stores/common";
 
 const UPLOAD_COLLECTIONS = Object.freeze(
-  new Set(["publishers", "imprints", "series", "volumes", "arcs", "folders"]),
+  new Set(["arcs", "folders", "imprints", "publishers", "series", "volumes"]),
 );
 
 export default {

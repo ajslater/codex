@@ -61,7 +61,7 @@ export default {
   computed: {
     ...mapState(useMetadataStore, ["tagNameChoices", "tagNamesLoading"]),
     loading() {
-      return Boolean(this.tagNamesLoading[this.field]);
+      return this.tagNamesLoading[this.field] === true;
     },
     items() {
       const suggestions = this.tagNameChoices(

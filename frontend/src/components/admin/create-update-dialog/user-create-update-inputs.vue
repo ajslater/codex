@@ -93,12 +93,13 @@
 import { mapActions, mapState } from "pinia";
 
 import LIMITS from "@/choices/limits.json";
-import AdminRelationPicker from "@/components/admin/create-update-dialog/relation-picker.vue";
 import createUpdateInputsMixin from "@/components/admin/create-update-dialog/create-update-inputs-mixin.js";
+import AdminRelationPicker from "@/components/admin/create-update-dialog/relation-picker.vue";
 import ConfirmDialog from "@/components/confirm-dialog.vue";
 import { UNRESTRICTED_LABEL, useAdminStore } from "@/stores/admin";
 import { useAuthStore } from "@/stores/auth";
 import { useCommonStore } from "@/stores/common";
+import { isEmailLike } from "@/util";
 
 const UPDATE_KEYS = Object.freeze([
   "username",
@@ -137,7 +138,7 @@ export default {
           ["$maxLength", LIMITS.usernameMaxLength],
         ],
         email: [
-          (v) => !v || /.+@.+\..+/.test(v) || "Enter a valid email address",
+          (v) => !v || isEmailLike(v) || "Enter a valid email address",
           ["$maxLength", LIMITS.emailMaxLength],
         ],
         password: [

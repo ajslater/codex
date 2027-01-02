@@ -170,19 +170,17 @@ export default {
         headers.push({ title: "Missing", key: "missingCount" });
       }
       headers.push(
-        ...[
-          {
-            title: "Watch File Events",
-            key: "events",
-          },
-          {
-            title: "Poll Files Periodically",
-            key: "poll",
-          },
-          { title: "Read Only", key: "readOnly" },
-          { title: "Poll Every", key: "pollEvery" },
-          { title: "Last Poll", key: "lastPoll" },
-        ],
+        {
+          title: "Watch File Events",
+          key: "events",
+        },
+        {
+          title: "Poll Files Periodically",
+          key: "poll",
+        },
+        { title: "Read Only", key: "readOnly" },
+        { title: "Poll Every", key: "pollEvery" },
+        { title: "Last Poll", key: "lastPoll" },
       );
       if (this.isGroups) {
         headers.push({ title: "Groups", key: "groups" });
@@ -194,13 +192,14 @@ export default {
       const display = this.$vuetify.display;
       if (display.xlAndUp) {
         return "x-large";
-      } else if (display.lgAndUp) {
-        return "large";
-      } else if (display.mdAndUp) {
-        return "default";
-      } else {
-        return "small";
       }
+      if (display.lgAndUp) {
+        return "large";
+      }
+      if (display.mdAndUp) {
+        return "default";
+      }
+      return "small";
     },
     isGroups() {
       return Boolean(this.groups?.length);

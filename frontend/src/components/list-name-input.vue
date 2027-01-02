@@ -109,10 +109,9 @@ export default {
       );
     },
     shownError() {
-      if (this.isDuplicate) {
-        return "You already have a reading list with that name.";
-      }
-      return this.serverError;
+      return this.isDuplicate
+        ? "You already have a reading list with that name."
+        : this.serverError;
     },
   },
   watch: {

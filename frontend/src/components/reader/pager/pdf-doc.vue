@@ -17,9 +17,9 @@
 </template>
 
 <script>
+import { useWindowSize } from "@vueuse/core";
 import { mapActions, mapState } from "pinia";
 import VuePdfEmbed from "vue-pdf-embed";
-import { useWindowSize } from "@vueuse/core";
 
 import { useReaderStore, VERTICAL_READING_DIRECTIONS } from "@/stores/reader";
 
@@ -53,24 +53,24 @@ export default {
        * vue-pdf-embed sizes by height when width is 0, so Fit to
        * Screen passes only a height and the CSS caps wide pages.
        */
-      let width = ["W", "O"].includes(this.bookSettings.fitTo)
+      let width = ["O", "W"].includes(this.bookSettings.fitTo)
         ? this.innerWidth
         : 0;
       if (!this.isVertical && this.bookSettings?.twoPages) {
-        width = width / 2;
+        width /= 2;
       }
-      width = width * this.scale;
+      width *= this.scale;
       return width;
     },
     height() {
-      let height = [undefined, "H", "S"].includes(this.bookSettings.fitTo)
+      let height = ["H", "S", undefined].includes(this.bookSettings.fitTo)
         ? this.innerHeight
         : 0;
       if (this.isVertical) {
         // Hack for janky PDF display with vertical scroller.
-        height = height * 0.8;
+        height *= 0.8;
       }
-      height = height * this.scale;
+      height *= this.scale;
       return height;
     },
     classes() {

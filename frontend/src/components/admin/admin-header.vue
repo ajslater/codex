@@ -67,7 +67,7 @@ export default {
   },
   methods: {
     tabSlug(tab) {
-      return tab.toLowerCase().replaceAll(/\s+/g, "-");
+      return tab.toLowerCase().replaceAll(/\s+/gu, "-");
     },
   },
 };

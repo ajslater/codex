@@ -114,7 +114,7 @@ import { mapActions, mapState } from "pinia";
 
 import READER_CHOICES from "@/choices/reader-choices.json";
 import { CAN_RENDER_PDF } from "@/platform";
-import { VERTICAL_READING_DIRECTIONS, useReaderStore } from "@/stores/reader";
+import { useReaderStore, VERTICAL_READING_DIRECTIONS } from "@/stores/reader";
 
 export default {
   name: "ReaderSettingsControls",

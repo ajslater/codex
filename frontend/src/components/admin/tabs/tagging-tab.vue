@@ -295,8 +295,8 @@ import { mapActions, mapState } from "pinia";
 import TAGGING_CHOICES from "@/choices/tagging-choices.json";
 import TAGGING_ESTIMATE from "@/choices/tagging-estimate.json";
 import AdminSection from "@/components/admin/tabs/admin-section.vue";
-import TaggingStatusTable from "@/components/admin/tabs/tagging-status-table.vue";
 import TagWriteErrorsPanel from "@/components/admin/tabs/tag-write-errors-panel.vue";
+import TaggingStatusTable from "@/components/admin/tabs/tagging-status-table.vue";
 import ValidationChip from "@/components/admin/tabs/tagging-validation-chip.vue";
 import ConfirmDialog from "@/components/confirm-dialog.vue";
 import {
@@ -332,7 +332,7 @@ const EDITABLE_FIELDS = Object.freeze([
 function budgetNote(id) {
   const rate = TAGGING_ESTIMATE.sourceRates[id];
   const perComic = TAGGING_ESTIMATE.requestsPerComic[id]?.balanced;
-  if (!rate?.perDay || !perComic) return "";
+  if (!perComic || !rate?.perDay) return "";
   const perHour = NUMBER_FORMAT.format(rate.perHour);
   const perDay = NUMBER_FORMAT.format(rate.perDay);
   return `Free tier: ${perHour} requests an hour and ${perDay} a day, about ${perComic} per comic.`;
@@ -432,7 +432,7 @@ export default {
       dragOrder: null,
       // Read out by screen readers after each move.
       moveAnnouncement: "",
-      draft: pickFields(undefined),
+      draft: pickFields(),
       saving: false,
       pendingSave: false,
       // Each source panel's open state once a person has toggled it. Until
@@ -442,7 +442,7 @@ export default {
       keys: bySource(""),
       urls: bySource(""),
       validating: bySource(false),
-      validationResult: bySource(undefined),
+      validationResult: bySource(),
     };
   },
   computed: {
@@ -464,7 +464,7 @@ export default {
     formatsError() {
       // Only a row saved empty before formats were required gets here. Don't
       // fill in a default, which would auto-save on open; checking a box does.
-      return namedFormats(this.draft.defaultFormats).length
+      return namedFormats(this.draft.defaultFormats).length > 0
         ? []
         : ["Choose at least one format"];
     },
@@ -540,14 +540,17 @@ export default {
       );
     },
     canTest(source) {
-      return Boolean(this.keys[source]) || this.isConfigured(source);
+      const typedKey = this.keys[source];
+      return Boolean(typedKey) || this.isConfigured(source);
     },
     credentialInput(source) {
       // The typed fields, under the names the API takes them by.
       const { key, url } = credentialFields(source);
       const data = {};
-      if (this.keys[source]) data[key] = this.keys[source];
-      if (url && this.urls[source]) data[url] = this.urls[source];
+      const typedKey = this.keys[source];
+      const typedUrl = this.urls[source];
+      if (typedKey) data[key] = typedKey;
+      if (url && typedUrl) data[url] = typedUrl;
       return data;
     },
     hasCredentialInput(source) {
@@ -649,7 +652,7 @@ export default {
     },
     rowMiddle(source) {
       const row = this.$refs.sourcesGroup?.querySelector(
-        `[data-source="${source}"]`,
+        `[data-source="${CSS.escape(source)}"]`,
       );
       const box = row?.getBoundingClientRect();
       return box ? box.top + box.height / 2 : 0;
@@ -707,6 +710,8 @@ export default {
     async saveCredentials(source) {
       const data = this.credentialInput(source);
       this.validationResult[source] = undefined;
+      // Read before the save, which changes the answer.
+      // eslint-disable-next-line unicorn/no-declarations-before-early-exit
       const hadCredentials = this.isConfigured(source);
       // A failed save keeps what was typed, to correct and save again.
       if (!(await this.updateTaggingDefaults(data))) {
@@ -716,10 +721,12 @@ export default {
       this.urls[source] = "";
       // Configuring a brand-new source enables it automatically and folds
       // its panel; re-saving credentials respects the existing checkbox.
-      if (!hadCredentials && this.isConfigured(source)) {
-        this.setSourceEnabled(source, true);
-        this.openPanels[source] = [];
+      if (hadCredentials || !this.isConfigured(source)) {
+        return;
       }
+
+      this.setSourceEnabled(source, true);
+      this.openPanels[source] = [];
     },
     clearCredentials(source) {
       // Clearing the key clears a custom url with it.
@@ -738,8 +745,9 @@ export default {
       this.validationResult[source] = undefined;
       try {
         const results = await this.validateTaggingCredentials(payload);
-        if (results && results[source]) {
-          this.validationResult[source] = results[source];
+        const result = results?.[source];
+        if (result) {
+          this.validationResult[source] = result;
         }
       } finally {
         this.validating[source] = false;

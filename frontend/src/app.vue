@@ -33,8 +33,9 @@ export default {
      * effect, so only what head() itself reads re-runs it.
      */
     const count = this.isUserAdmin ? this.pendingComicCount : 0;
-    if (!count) return {};
-    return { titleTemplate: (title) => pendingTitle(count, title) };
+    return count
+      ? { titleTemplate: (title) => pendingTitle(count, title) }
+      : {};
   },
   computed: {
     ...mapState(useOnlineTagStore, ["pendingComicCount"]),
@@ -55,17 +56,19 @@ export default {
     user: {
       immediate: true,
       handler(to) {
-        if (to) {
-          this.setTimezone();
-          /* If the user changes resubscribe to channels. */
-          useSocketStore().reopen();
-          /*
-           * Warm the user's lists so list buttons render their
-           * persisted state on first paint instead of flashing
-           * empty. ``hydrate`` clears another user's first.
-           */
-          useReadingListsStore().hydrate(to.id);
+        if (!to) {
+          return;
         }
+
+        this.setTimezone();
+        /* If the user changes resubscribe to channels. */
+        useSocketStore().reopen();
+        /*
+         * Warm the user's lists so list buttons render their
+         * persisted state on first paint instead of flashing
+         * empty. ``hydrate`` clears another user's first.
+         */
+        useReadingListsStore().hydrate(to.id);
       },
     },
     nonUsers: {

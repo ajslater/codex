@@ -55,7 +55,7 @@ export default {
       },
     },
     $route() {
-      const refresh = document.getElementById("browsePaneRefreshContainer");
+      const refresh = document.querySelector("#browsePaneRefreshContainer");
       if (refresh) refresh.scrollTop = 0;
       this.loadBrowserPage();
       this.deactivateSelectMany();

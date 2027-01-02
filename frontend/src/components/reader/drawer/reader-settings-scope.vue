@@ -58,11 +58,10 @@
 <script>
 import { mapActions, mapState } from "pinia";
 
+import GLOBAL_DEFAULTS from "@/choices/reader-defaults.json";
 import { useReaderKeyUp } from "@/components/reader/use-reader-keyup";
 import { useAuthStore } from "@/stores/auth";
 import { useReaderStore } from "@/stores/reader";
-
-import GLOBAL_DEFAULTS from "@/choices/reader-defaults.json";
 
 import ReaderSettingsControls from "./reader-settings-controls.vue";
 import SettingsIndicatorDot from "./settings-indicator-dot.vue";
@@ -164,13 +163,10 @@ export default {
       return Boolean(this.intermediateInfo);
     },
     intermediateTitle() {
-      if (!this.intermediateInfo) {
-        return "Collection Settings";
-      }
-      return (
-        SCOPE_TYPE_TITLES[this.intermediateInfo.scopeType] ||
-        "Collection Settings"
-      );
+      return this.intermediateInfo
+        ? SCOPE_TYPE_TITLES[this.intermediateInfo.scopeType] ||
+            "Collection Settings"
+        : "Collection Settings";
     },
     intermediateName() {
       return this.intermediateInfo?.name || "";
@@ -233,41 +229,50 @@ export default {
       event.stopPropagation();
       let updates;
       switch (event.key) {
-        case "w":
-          updates = { fitTo: "W" };
-          break;
-        case "h":
-          updates = { fitTo: "H" };
-          break;
-        case "s":
-          updates = { fitTo: "S" };
-          break;
-        case "o":
-          updates = { fitTo: "O" };
-          break;
-        case "2":
+        case "2": {
           updates = { twoPages: this._toggledTwoPages() };
           break;
-        case "l":
-          updates = {
-            readingDirection: "ltr",
-          };
-          break;
-        case "r":
-          updates = {
-            readingDirection: "rtl",
-          };
-          break;
-        case "t":
-          updates = {
-            readingDirection: "ttb",
-          };
-          break;
-        case "b":
+        }
+        case "b": {
           updates = {
             readingDirection: "btt",
           };
           break;
+        }
+        case "h": {
+          updates = { fitTo: "H" };
+          break;
+        }
+        case "l": {
+          updates = {
+            readingDirection: "ltr",
+          };
+          break;
+        }
+        case "o": {
+          updates = { fitTo: "O" };
+          break;
+        }
+        case "r": {
+          updates = {
+            readingDirection: "rtl",
+          };
+          break;
+        }
+        case "s": {
+          updates = { fitTo: "S" };
+          break;
+        }
+        case "t": {
+          updates = {
+            readingDirection: "ttb",
+          };
+          break;
+        }
+        case "w": {
+          updates = { fitTo: "W" };
+          break;
+        }
       }
       if (updates) {
         this._updateOpenPanelSettings(updates);

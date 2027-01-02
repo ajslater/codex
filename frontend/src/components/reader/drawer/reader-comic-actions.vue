@@ -70,8 +70,8 @@ export default {
       // What the toolbar's tags button starts on hover.
       const { hasMetadata, pk } = this.currentBook;
       if (
-        this.lazyImportMetadata &&
         !hasMetadata &&
+        this.lazyImportMetadata &&
         this.lazyImportedPk !== pk
       ) {
         this.lazyImportedPk = pk;

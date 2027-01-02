@@ -19,8 +19,8 @@
   </button>
 </template>
 <script>
-import { useClipboard } from "@vueuse/core";
 import { mdiClipboardCheckOutline, mdiClipboardOutline } from "@mdi/js";
+import { useClipboard } from "@vueuse/core";
 
 export default {
   name: "ClipBoard",
@@ -53,7 +53,7 @@ export default {
   methods: {
     onClick() {
       if (this.isSupported) {
-        this.copy().catch(console.warn);
+        void this.copy().catch(console.warn);
       }
     },
   },

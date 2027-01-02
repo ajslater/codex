@@ -113,11 +113,14 @@ import CodexListItem from "@/components/codex-list-item.vue";
 import SubmitFooter from "@/components/submit-footer.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useCommonStore } from "@/stores/common";
+import { isEmailLike } from "@/util";
+
+const passes = (rules, value) => rules.every((rule) => rule(value) === true);
 
 const PROFILE_RULES = Object.freeze({
   username: Object.freeze([(v) => Boolean(v) || "Username is required"]),
   email: Object.freeze([
-    (v) => !v || /.+@.+\..+/.test(v) || "Enter a valid email address",
+    (v) => !v || isEmailLike(v) || "Enter a valid email address",
   ]),
 });
 
@@ -159,10 +162,9 @@ export default {
       return Boolean(this.remoteUserEnabled);
     },
     usernameHint() {
-      if (this.usernameLocked) {
-        return "Managed by upstream authentication.";
-      }
-      return "Changing your username will require updating any OPDS or API clients configured with the old name.";
+      return this.usernameLocked
+        ? "Managed by upstream authentication."
+        : "Changing your username will require updating any OPDS or API clients configured with the old name.";
     },
     passwordSectionActive() {
       return this.passwordPanel === "password";
@@ -223,20 +225,18 @@ export default {
       // rules only gate Save once the user actually starts entering a password;
       // an open-but-empty "Change Password" panel shouldn't block a profile
       // edit. submit() still runs the authoritative form.validate().
-      const passes = (rules, value) =>
-        rules.every((rule) => rule(value) === true);
-      if (!passes(this.rules.username, this.profile.username)) {
+      if (
+        !passes(this.rules.username, this.profile.username) ||
+        !passes(this.rules.email, this.profile.email)
+      ) {
         return false;
       }
-      if (!passes(this.rules.email, this.profile.email)) {
-        return false;
-      }
-      const enteringPassword = Boolean(
+      const isEnteringPassword = Boolean(
         this.profile.oldPassword ||
         this.profile.password ||
         this.profile.passwordConfirm,
       );
-      if (enteringPassword) {
+      if (isEnteringPassword) {
         const { oldPassword, password, passwordConfirm } = this.passwordRules;
         if (
           !passes(oldPassword, this.profile.oldPassword) ||
@@ -252,13 +252,13 @@ export default {
       // Enable Save only when there is a change to save AND every field is
       // client-side valid. Each field also validates itself inline as you
       // type (Vuetify's default validate-on="input").
-      const profileChanged = Object.keys(this.diff).length > 0;
+      const hasProfileChanges = Object.keys(this.diff).length > 0;
       const passwordFilled =
         this.passwordSectionActive &&
         this.profile.oldPassword &&
         this.profile.password &&
         this.profile.passwordConfirm;
-      return Boolean(profileChanged || passwordFilled) && this.isValid;
+      return Boolean(hasProfileChanges || passwordFilled) && this.isValid;
     },
   },
   watch: {

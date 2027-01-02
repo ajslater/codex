@@ -109,7 +109,7 @@ import DESC from "@/components/admin/tabs/flag-descriptions.json";
 import { useAdminStore } from "@/stores/admin";
 import { useCommonStore } from "@/stores/common";
 
-const VALUE_CONTROL_KEYS = new Set(["BT", "AR", "AA", "MP"]);
+const VALUE_CONTROL_KEYS = new Set(["AA", "AR", "BT", "MP"]);
 
 export default {
   name: "AdminFlagCard",
@@ -178,7 +178,7 @@ export default {
       // error could never render. The normalized map is keyed by field.
       this.error = this.formFieldErrors?.[field];
     },
-    changeCol(field, val, range) {
+    async changeCol(field, val, range) {
       // This control has no v-form and PATCHes on every keystroke, so
       // rules alone display a message without stopping the write. A
       // saved 0 here is a live 500 -- ``ceil(count / 0)`` -- so the
@@ -190,15 +190,16 @@ export default {
       }
       this.lastUpdate.field = field;
       const data = { [field]: val };
-      this.updateRow("Flag", this.itemKey, data)
-        .then(() => {
-          return this.setError(field);
-        })
-        .catch(console.error);
+      try {
+        await this.updateRow("Flag", this.itemKey, data);
+        this.setError(field);
+      } catch (error) {
+        console.error(error);
+      }
     },
     inRange(val, [low, high]) {
       const num = Number(val);
-      return Number.isInteger(num) && num >= low && num <= high;
+      return Number.isSafeInteger(num) && num >= low && num <= high;
     },
   },
 };

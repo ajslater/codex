@@ -36,7 +36,7 @@ import { useBrowserStore } from "@/stores/browser";
 // publishers collection, so "publishers" covers both root and publishers;
 // comics / folders / arcs routes hide the toggles.
 const SHOW_SETTINGS_COLLECTIONS = Object.freeze(
-  new Set(["publishers", "imprints", "series", "volumes"]),
+  new Set(["imprints", "publishers", "series", "volumes"]),
 );
 
 export default {

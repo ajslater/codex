@@ -253,8 +253,7 @@ export default {
     },
     seriesVolumeCount() {
       const count = this.md.seriesVolumeCount;
-      if (!count) return "";
-      return `of ${count}`;
+      return count ? `of ${count}` : "";
     },
     volumeIssueCount() {
       const count = this.md.volumeIssueCount;

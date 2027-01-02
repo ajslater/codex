@@ -60,7 +60,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useBrowserStore } from "@/stores/browser";
 import { useBrowserSelectManyStore } from "@/stores/browser-select-many";
 
-const CANCEL_TIMEOUT = 5_000;
+const CANCEL_TIMEOUT = 5000;
 
 export default {
   name: "BrowserMain",
@@ -218,11 +218,11 @@ export default {
          * reset visibility so the next request gets its own grace.
          */
         if (this.cancelButtonTimerHandle) {
-          globalThis.clearTimeout(this.cancelButtonTimerHandle);
+          clearTimeout(this.cancelButtonTimerHandle);
           this.cancelButtonTimerHandle = null;
         }
         if (visible) {
-          this.cancelButtonTimerHandle = globalThis.setTimeout(() => {
+          this.cancelButtonTimerHandle = setTimeout(() => {
             this.cancelButtonReady = true;
             this.cancelButtonTimerHandle = null;
           }, CANCEL_TIMEOUT);
@@ -233,10 +233,12 @@ export default {
     },
   },
   beforeUnmount() {
-    if (this.cancelButtonTimerHandle) {
-      globalThis.clearTimeout(this.cancelButtonTimerHandle);
-      this.cancelButtonTimerHandle = null;
+    if (!this.cancelButtonTimerHandle) {
+      return;
     }
+
+    clearTimeout(this.cancelButtonTimerHandle);
+    this.cancelButtonTimerHandle = null;
   },
   methods: {
     ...mapActions(useBrowserStore, ["cancelBrowserPage", "loadMtimes"]),
@@ -249,7 +251,8 @@ export default {
       this.expandedRuns = new Set([...this.expandedRuns, key]);
     },
     async load({ done }) {
-      await this.loadMtimes().then(done);
+      await this.loadMtimes();
+      done();
     },
     onCancelLoading() {
       /*

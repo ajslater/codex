@@ -17,9 +17,9 @@
 <script>
 import { mapActions } from "pinia";
 
-import { toVuetifyItems } from "@/vuetify-items";
 import MetadataChip from "@/components/metadata/metadata-chip.vue";
 import { useBrowserStore } from "@/stores/browser";
+import { toVuetifyItems } from "@/vuetify-items";
 
 export default {
   name: "MetadataTags",
@@ -43,12 +43,10 @@ export default {
   },
   computed: {
     items() {
-      let items;
-      if (this.filter === "universes") {
-        items = this.fixUniverseTitles(this.values);
-      } else {
-        items = this.values;
-      }
+      const items =
+        this.filter === "universes"
+          ? this.fixUniverseTitles(this.values)
+          : this.values;
       // copyKeys keeps a per-item filter override (protagonist chips mix
       // a character and a team in one row).
       return toVuetifyItems({ items, sortBy: "", copyKeys: ["filter"] });

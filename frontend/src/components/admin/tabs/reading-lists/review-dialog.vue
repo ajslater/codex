@@ -99,7 +99,7 @@
                   dragOver: dragOverPk === entry.pk,
                   hidden: entry.ignored,
                 }"
-                :draggable="!filters.length"
+                :draggable="filters.length === 0"
                 @dragstart="dragStart(entry)"
                 @dragover.prevent="dragOverPk = entry.pk"
                 @dragleave="dragOverPk = null"
@@ -123,7 +123,7 @@
                       @change="move(entry, $event.target.value - 1)"
                     />
                     <span
-                      v-if="!filters.length && entry.liveSource == null"
+                      v-if="filters.length === 0 && entry.liveSource == null"
                       class="moveArrows"
                     >
                       <v-btn
@@ -237,7 +237,7 @@
             <tr v-if="rows.length > shown" :ref="observeRow" class="moreRow">
               <td colspan="7" class="adminNoData">{{ moreCaption }}</td>
             </tr>
-            <tr v-if="!rows.length">
+            <tr v-if="rows.length === 0">
               <td colspan="7" class="adminNoData">
                 {{ loading ? "Loading…" : "Nothing here." }}
               </td>
@@ -304,7 +304,7 @@ const FILTER_CHOICES = Object.freeze([
 
 // The ticked filters an opener asks for: "all" ticks none.
 function initialFilters(filter) {
-  return filter in ENTRY_FILTERS ? [filter] : [];
+  return Object.hasOwn(ENTRY_FILTERS, filter) ? [filter] : [];
 }
 
 export default {
@@ -360,7 +360,7 @@ export default {
     },
     entries() {
       // One fetch of every entry; the ticked filters narrow it here.
-      if (!this.filters.length) return this.allEntries;
+      if (this.filters.length === 0) return this.allEntries;
       const tests = this.filters.map((name) => ENTRY_FILTERS[name]);
       return this.allEntries.filter((entry) =>
         tests.some((test) => test?.(entry)),
@@ -375,7 +375,7 @@ export default {
       const rows = this.entries
         .filter((entry) => entry.liveSource == null)
         .map((entry) => ({ key: `e${entry.pk}`, entry, at: entry.position }));
-      if (!this.filters.length) {
+      if (this.filters.length === 0) {
         for (const item of this.items) {
           rows.push({
             key: `i${item.pk}`,
@@ -396,7 +396,7 @@ export default {
        */
       const order = this.ordered;
       // The position of the last row of the block each row starts.
-      const blockEnd = new Array(order.length);
+      const blockEnd = [];
       for (let index = order.length - 1; index >= 0; index--) {
         const next = order[index + 1];
         blockEnd[index] =
@@ -449,10 +449,12 @@ export default {
       this.observeMore();
     },
     modelValue(value) {
-      if (value) {
-        this.filters = initialFilters(this.initialFilter);
-        this.load();
+      if (!value) {
+        return;
       }
+
+      this.filters = initialFilters(this.initialFilter);
+      this.load();
     },
     readingList(value, previous) {
       if (value?.pk === previous?.pk) return;
@@ -548,7 +550,7 @@ export default {
       if (index === -1) {
         await this.load();
       } else {
-        this.allEntries.splice(index, 1, updated);
+        this.allEntries[index] = updated;
       }
       this.$emit("changed");
     },
@@ -601,9 +603,9 @@ export default {
       await this.call(API.acceptEntries(this.readingList.pk));
       await this.changed();
     },
-    find(entry, mapSeries = false) {
+    find(entry, shouldMapSeries = false) {
       this.pickEntry = entry;
-      this.pickMapsSeries = mapSeries;
+      this.pickMapsSeries = shouldMapSeries;
       this.showPicker = true;
     },
     async picked() {

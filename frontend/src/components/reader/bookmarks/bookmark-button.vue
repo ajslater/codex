@@ -102,17 +102,20 @@ export default {
     },
     _keyUpListener(event) {
       switch (event.key) {
-        case "a":
+        case "[": {
+          this.goToAdjacent("prev");
+          break;
+        }
+        case "]": {
+          this.goToAdjacent("next");
+          break;
+        }
+        case "a": {
           if (this.storePage !== undefined) {
             this.onToggle(+this.storePage);
           }
           break;
-        case "[":
-          this.goToAdjacent("prev");
-          break;
-        case "]":
-          this.goToAdjacent("next");
-          break;
+        }
         // No default
       }
     },

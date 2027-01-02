@@ -146,10 +146,7 @@ export default {
         return {};
       }
       const arcIdsInfo = this.arcs[this.arc?.collection];
-      if (!arcIdsInfo) {
-        return {};
-      }
-      return arcIdsInfo[this.arc?.ids];
+      return arcIdsInfo ? arcIdsInfo[this.arc?.ids] : {};
     },
     arcIcon() {
       return ARC_ICONS[this.arc?.collection];

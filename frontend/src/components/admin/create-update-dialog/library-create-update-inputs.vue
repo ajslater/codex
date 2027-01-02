@@ -58,10 +58,10 @@
 import { mapState } from "pinia";
 
 import LIMITS from "@/choices/limits.json";
-import DurationInput from "@/components/admin/create-update-dialog/duration-input.vue";
-import AdminRelationPicker from "@/components/admin/create-update-dialog/relation-picker.vue";
 import createUpdateInputsMixin from "@/components/admin/create-update-dialog/create-update-inputs-mixin.js";
+import DurationInput from "@/components/admin/create-update-dialog/duration-input.vue";
 import { isPathParent } from "@/components/admin/create-update-dialog/path-parent";
+import AdminRelationPicker from "@/components/admin/create-update-dialog/relation-picker.vue";
 import AdminServerFolderTree from "@/components/admin/create-update-dialog/server-folder-tree.vue";
 import { useAdminStore } from "@/stores/admin";
 

@@ -322,8 +322,8 @@
 import { dequal } from "dequal";
 import { mapActions, mapState } from "pinia";
 
-import LIMITS from "@/choices/limits.json";
 import { APP_BASE } from "@/api/v4/base";
+import LIMITS from "@/choices/limits.json";
 import AdminActionBar from "@/components/admin/tabs/action-bar.vue";
 import AdminSection from "@/components/admin/tabs/admin-section.vue";
 import AdminExpandToggle from "@/components/admin/tabs/expand-toggle.vue";
@@ -348,7 +348,7 @@ const EDITABLE_FIELDS = Object.freeze([
   "adminGroup",
   "rpInitiatedLogout",
 ]);
-const URL_REGEX = /^https?:\/\/\S+$/;
+const URL_REGEX = /^https?:\/\/\S+$/u;
 const URL_RULES = Object.freeze([
   (v) => !v || URL_REGEX.test(v) || "Enter a valid https URL",
   ["$maxLength", LIMITS.oidcUrlMaxLength],
@@ -361,8 +361,8 @@ export function canEnableOidc(draft) {
   // button label), a valid server URL, and a client ID.
   return Boolean(
     draft?.providerName &&
-    draft?.clientId &&
-    draft?.serverUrl &&
+    draft.clientId &&
+    draft.serverUrl &&
     URL_REGEX.test(draft.serverUrl),
   );
 }
@@ -387,7 +387,7 @@ export default {
   data() {
     return {
       ACCESS_FLAG_KEYS,
-      draft: pickFields(undefined),
+      draft: pickFields(),
       clientSecretDraft: "",
       testing: false,
       testResult: undefined,
@@ -402,8 +402,10 @@ export default {
       settings: (state) => state.oidcSettings,
     }),
     hasChanges() {
-      if (this.clientSecretDraft) return true;
-      return !dequal(this.draft, pickFields(this.settings));
+      return (
+        Boolean(this.clientSecretDraft) ||
+        !dequal(this.draft, pickFields(this.settings))
+      );
     },
     canEnable() {
       return canEnableOidc(this.draft);
@@ -431,7 +433,7 @@ export default {
     },
     redirectUri() {
       // APP_BASE always ends with a slash ("/" or "/codex/").
-      return `${globalThis.location.origin}${APP_BASE}sso/oidc/login/callback/`;
+      return `${location.origin}${APP_BASE}sso/oidc/login/callback/`;
     },
   },
   watch: {
@@ -442,10 +444,12 @@ export default {
         // Start expanded only for deployments already using OIDC; after
         // that the disclosure is the admin's to drive (saving a disable
         // doesn't slam the panel shut under them).
-        if (value && !this.oidcExpandedInitialized) {
-          this.oidcExpanded = Boolean(value.enabled);
-          this.oidcExpandedInitialized = true;
+        if (!value || this.oidcExpandedInitialized) {
+          return;
         }
+
+        this.oidcExpanded = Boolean(value.enabled);
+        this.oidcExpandedInitialized = true;
       },
     },
   },

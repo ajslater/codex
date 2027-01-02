@@ -94,9 +94,9 @@
 import { mdiClockOutline, mdiClose, mdiDragVertical } from "@mdi/js";
 import { mapActions, mapState } from "pinia";
 
+import { TOP_COLLECTION } from "@/choices/browser-map.json";
 import BROWSER_TABLE_COLUMN_COSTS from "@/choices/browser-table-column-costs.json";
 import BROWSER_TABLE_COLUMNS from "@/choices/browser-table-columns.json";
-import { TOP_COLLECTION } from "@/choices/browser-map.json";
 import {
   resolveTableColumns,
   siteTableColumns,
@@ -219,12 +219,6 @@ const _CANONICAL_RANK = (() => {
   return ranks;
 })();
 
-function _rank(key) {
-  return _CANONICAL_RANK.has(key)
-    ? _CANONICAL_RANK.get(key)
-    : Number.POSITIVE_INFINITY;
-}
-
 /*
  * Decide where to insert ``key`` into ``draft``. If the draft's
  * existing keys are already in strictly-increasing canonical-rank
@@ -236,15 +230,19 @@ function _rank(key) {
  * we don't surprise them by reshuffling around their layout.
  */
 export function smartInsertIndex(draft, key) {
-  const ranks = draft.map(_rank);
+  const ranks = draft.map((column) => _rank(column));
   for (let i = 1; i < ranks.length; i += 1) {
     if (ranks[i - 1] >= ranks[i]) return draft.length;
   }
   const target = _rank(key);
-  for (let i = 0; i < ranks.length; i += 1) {
-    if (target < ranks[i]) return i;
+  for (const [i, rank] of ranks.entries()) {
+    if (target < rank) return i;
   }
   return draft.length;
+}
+
+function _rank(key) {
+  return _CANONICAL_RANK.has(key) ? _CANONICAL_RANK.get(key) : Infinity;
 }
 
 export default {
@@ -466,10 +464,12 @@ export default {
       event.dataTransfer.dropEffect = "move";
     },
     onDragLeave(index) {
-      if (this.dropOverIndex === index) {
-        this.dropOverIndex = null;
-        this.dropOverPos = null;
+      if (this.dropOverIndex !== index) {
+        return;
       }
+
+      this.dropOverIndex = null;
+      this.dropOverPos = null;
     },
     onDrop(index) {
       const from = this.draggingIndex;
@@ -499,7 +499,7 @@ export default {
         this.$emit("save", [...this.draft]);
       } else {
         const next = {
-          ...(this.tableColumns ?? {}),
+          ...this.tableColumns,
           [this.topCollection]: this.draft,
         };
         this.setSettings({ tableColumns: next });

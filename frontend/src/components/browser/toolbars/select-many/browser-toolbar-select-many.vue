@@ -46,7 +46,7 @@
             v-if="removeListPk"
             v-tooltip="{ text: 'Remove from List', openDelay: 500 }"
             class="removeFromListButton"
-            :disabled="!selectedComicPks.length"
+            :disabled="selectedComicPks.length === 0"
             density="compact"
             size="small"
             variant="text"
@@ -188,8 +188,7 @@ export default {
     }),
     removeListPk() {
       // Inside a reading list this user may change: remove in place.
-      if (!this.listEditable) return 0;
-      return routeReadingListPk(this.$route?.params);
+      return this.listEditable ? routeReadingListPk(this.$route?.params) : 0;
     },
     selectedComicPks() {
       return this.selectedPksByCollection?.comics || [];
@@ -210,11 +209,15 @@ export default {
     ...mapActions(useReadingListsStore, ["removeFromList"]),
     async removeSelected() {
       const comics = this.selectedComicPks;
-      if (!comics.length) return;
-      if (await this.removeFromList(this.removeListPk, comics)) {
-        this.clearSelection();
-        await this.refreshBrowserPage();
+      if (
+        comics.length === 0 ||
+        !(await this.removeFromList(this.removeListPk, comics))
+      ) {
+        return;
       }
+
+      this.clearSelection();
+      await this.refreshBrowserPage();
     },
     openTags() {
       if (this.compositeItem) {

@@ -28,10 +28,7 @@ export default {
       return cls;
     },
     text() {
-      if (this.item && this.titleKey) {
-        return this.item[this.titleKey];
-      }
-      return "";
+      return this.item && this.titleKey ? this.item[this.titleKey] : "";
     },
     value() {
       if (!this.item) {

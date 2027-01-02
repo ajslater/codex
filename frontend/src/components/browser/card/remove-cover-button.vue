@@ -22,7 +22,7 @@ import { useBrowserStore } from "@/stores/browser";
 import { useCommonStore } from "@/stores/common";
 
 const REMOVE_COLLECTIONS = Object.freeze(
-  new Set(["publishers", "imprints", "series", "volumes", "arcs", "folders"]),
+  new Set(["arcs", "folders", "imprints", "publishers", "series", "volumes"]),
 );
 
 export default {

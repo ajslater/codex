@@ -103,9 +103,9 @@ export default {
        * The touch directive follows a single finger, so a pinch or a pan of
        * a pinch-zoomed page can look like a swipe to it.
        */
-      let hadTwoFingers = false;
+      let hasTwoFingers = false;
       const turn = (direction) => {
-        if (!hadTwoFingers && !this.isPinchZoomed) {
+        if (!hasTwoFingers && !this.isPinchZoomed) {
           this.routeToDirection(direction);
         }
       };
@@ -113,10 +113,10 @@ export default {
         start: ({ originalEvent }) => {
           // As v-window's own start handler, which this one replaces.
           originalEvent.stopPropagation();
-          hadTwoFingers = originalEvent.touches.length > 1;
+          hasTwoFingers = originalEvent.touches.length > 1;
         },
         move: ({ originalEvent }) => {
-          hadTwoFingers ||= originalEvent.touches.length > 1;
+          hasTwoFingers ||= originalEvent.touches.length > 1;
         },
         left: () => turn("next"),
         right: () => turn("prev"),
@@ -128,13 +128,15 @@ export default {
       this.setActivePage(this.storePage, true);
     },
     storePage(to) {
-      if (this.book.pk === this.storePk) {
-        this.activePage = to;
-        const backLimit = this.pages.at(0);
-        const foreLimit = this.pages.at(-1);
-        if (to < backLimit || to > foreLimit) {
-          this.setPages();
-        }
+      if (this.book.pk !== this.storePk) {
+        return;
+      }
+
+      this.activePage = to;
+      const backLimit = this.pages.at(0);
+      const foreLimit = this.pages.at(-1);
+      if (to < backLimit || to > foreLimit) {
+        this.setPages();
       }
     },
   },

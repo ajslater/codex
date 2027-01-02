@@ -136,7 +136,7 @@ export default {
     maybeScroll() {
       if (this.$route.hash !== "#failedImports") return;
       this.$nextTick(() => {
-        const el = document.getElementById("failedImports");
+        const el = document.querySelector("#failedImports");
         if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     },

@@ -88,7 +88,6 @@ import {
   mdiRefresh,
   mdiTrashCanOutline,
 } from "@mdi/js";
-
 import { mapState } from "pinia";
 
 import * as API from "@/api/v4/reading-lists";
@@ -162,14 +161,14 @@ export default {
       );
     },
     async remove(source) {
-      const last = this.sources.length <= 1;
+      const isLast = this.sources.length <= 1;
       await this.call(
         API.removeSource(this.readingList.pk, source.pk),
-        last
+        isLast
           ? "Removed its last source: the list is deleted."
           : `Removed ${this.label(source)}; the list is recomputed without it.`,
       );
-      if (last) this.show = false;
+      if (isLast) this.show = false;
     },
     addSource() {
       // Stays open: the new source shows here once it is imported.

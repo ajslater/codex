@@ -40,7 +40,7 @@ const DISMISS_MS = 24 * 60 * 60 * 1000;
 
 const readDismissedAt = () => {
   try {
-    return Number(globalThis.localStorage.getItem(DISMISSED_KEY)) || 0;
+    return Number(localStorage.getItem(DISMISSED_KEY)) || 0;
   } catch {
     // Private mode or blocked storage: never dismissed.
     return 0;
@@ -49,7 +49,7 @@ const readDismissedAt = () => {
 
 const writeDismissedAt = (value) => {
   try {
-    globalThis.localStorage.setItem(DISMISSED_KEY, String(value));
+    localStorage.setItem(DISMISSED_KEY, String(value));
   } catch {
     // Storage unavailable; the warning returns on the next page load.
   }

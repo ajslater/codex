@@ -95,10 +95,10 @@ import { mdiArrowDown, mdiArrowUp } from "@mdi/js";
 import { mapActions, mapState } from "pinia";
 
 import BROWSER_CHOICES from "@/choices/browser-choices.json";
+import BROWSER_TABLE_COLUMNS from "@/choices/browser-table-columns.json";
 import BrowserEmptyState from "@/components/browser/empty.vue";
 import { interleaveMissing } from "@/components/browser/missing/interleave";
 import BrowserTableCell from "@/components/browser/table/browser-table-cell.vue";
-import BROWSER_TABLE_COLUMNS from "@/choices/browser-table-columns.json";
 import { routeForCollection } from "@/route";
 import { useBrowserStore } from "@/stores/browser";
 import { useBrowserSelectManyStore } from "@/stores/browser-select-many";
@@ -111,7 +111,7 @@ import { useReadingListsStore } from "@/stores/reading-lists";
  * is in here we grey out its label and ignore shift-clicks.
  */
 const _EXTRA_UNSUPPORTED_SORT_KEYS = new Set(
-  BROWSER_CHOICES.EXTRA_SORT_UNSUPPORTED_KEYS ?? [],
+  BROWSER_CHOICES.EXTRA_SORT_UNSUPPORTED_KEYS,
 );
 
 export default {
@@ -213,7 +213,7 @@ export default {
        * behind ``Object.hasOwn`` and the bracket index is acknowledged
        * with the inline disable.
        */
-      if (!Object.hasOwn(BROWSER_TABLE_COLUMNS, column)) return undefined;
+      if (!Object.hasOwn(BROWSER_TABLE_COLUMNS, column)) return;
 
       return BROWSER_TABLE_COLUMNS[column];
     },
@@ -235,8 +235,7 @@ export default {
        * extras tail can't safely express them.
        */
       const key = this.sortKeyFor(column);
-      if (!key) return false;
-      return !_EXTRA_UNSUPPORTED_SORT_KEYS.has(key);
+      return Boolean(key) && !_EXTRA_UNSUPPORTED_SORT_KEYS.has(key);
     },
     isSortedBy(column) {
       const key = this.sortKeyFor(column);
@@ -250,8 +249,9 @@ export default {
        * so the user reads "1, 2, 3, ..." with the primary as 1.
        */
       const key = this.sortKeyFor(column);
-      if (!key) return -1;
-      return this.orderExtraKeys.findIndex((entry) => entry.key === key);
+      return key
+        ? this.orderExtraKeys.findIndex((entry) => entry.key === key)
+        : -1;
     },
     extraReverseFor(column) {
       const key = this.sortKeyFor(column);
@@ -318,12 +318,12 @@ export default {
       let extras;
       if (!existing) {
         extras = [...previous, { key: sortKey, reverse: false }];
-      } else if (!existing.reverse) {
+      } else if (existing.reverse) {
+        extras = previous.filter((e) => e.key !== sortKey);
+      } else {
         extras = previous.map((e) =>
           e.key === sortKey ? { key: sortKey, reverse: true } : e,
         );
-      } else {
-        extras = previous.filter((e) => e.key !== sortKey);
       }
       this.setSettings({ orderExtraKeys: extras });
     },
@@ -375,9 +375,10 @@ export default {
       });
       this.$router.push({
         name: "browser",
-        params: parentIds.length
-          ? { collection, parentIds: parentIds.join(",") }
-          : { collection },
+        params:
+          parentIds.length > 0
+            ? { collection, parentIds: parentIds.join(",") }
+            : { collection },
       });
     },
     cellClasses(column, isHeader) {

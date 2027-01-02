@@ -153,15 +153,11 @@ export default {
       return Boolean(this.readerRoute);
     },
     markReadItem() {
-      let name = "";
       const prefix = COLLECTION_PREFIX_MAP[this.md.collection];
-      if (prefix) {
-        const nameList = this.md[prefix + "List"] || [];
-        const names = nameList.map(({ name }) => name);
-        name = names.join(", ");
-      } else {
-        name = this.md.name;
-      }
+      const nameList = this.md[`${prefix}List`] || [];
+      const name = prefix
+        ? nameList.map((row) => row.name).join(", ")
+        : this.md.name;
       return {
         collection: this.md.collection,
         ids: this.md.ids,

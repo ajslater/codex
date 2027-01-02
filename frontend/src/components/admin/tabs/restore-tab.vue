@@ -46,7 +46,7 @@
       </div>
       <div v-if="dumpReport" class="adminCard">
         <h4 class="resultSubhead">Snapshot Result</h4>
-        <table v-if="dumpRows.length" class="adminKvTable">
+        <table v-if="dumpRows.length > 0" class="adminKvTable">
           <tr v-for="[label, count] in dumpRows" :key="label">
             <td>{{ label }}</td>
             <td>{{ count }}</td>
@@ -71,9 +71,9 @@
           v-model="selectedBackup"
           :items="backupItems"
           label="Backup to restore"
-          :disabled="isRestoring || isDumping || !backupItems.length"
+          :disabled="isRestoring || isDumping || backupItems.length === 0"
           :hint="
-            backupItems.length
+            backupItems.length > 0
               ? ''
               : 'No backups found yet — snapshot one above.'
           "
@@ -115,7 +115,7 @@
     <AdminSection v-if="report" :title="resultTitle">
       <div class="adminCard">
         <h4 class="resultSubhead">Restored</h4>
-        <table v-if="writtenRows.length" class="adminKvTable">
+        <table v-if="writtenRows.length > 0" class="adminKvTable">
           <tr v-for="[label, count] in writtenRows" :key="label">
             <td>{{ label }}</td>
             <td>{{ count }}</td>
@@ -123,7 +123,7 @@
         </table>
         <div v-else class="adminCardDesc">Nothing to restore.</div>
       </div>
-      <div v-if="skippedRows.length" class="adminCard">
+      <div v-if="skippedRows.length > 0" class="adminCard">
         <h4 class="resultSubhead resultSkipped">Skipped</h4>
         <table class="adminKvTable">
           <tr v-for="[label, count] in skippedRows" :key="label">
@@ -131,7 +131,7 @@
             <td>{{ count }}</td>
           </tr>
         </table>
-        <div v-if="report.unmatched && report.unmatched.length">
+        <div v-if="report.unmatched && report.unmatched.length > 0">
           <AdminExpandToggle
             v-model="showUnmatched"
             :label="unmatchedToggleLabel"
@@ -156,8 +156,8 @@
 <script>
 import { mapActions } from "pinia";
 
-import AdminExpandToggle from "@/components/admin/tabs/expand-toggle.vue";
 import AdminSection from "@/components/admin/tabs/admin-section.vue";
+import AdminExpandToggle from "@/components/admin/tabs/expand-toggle.vue";
 import ConfirmDialog from "@/components/confirm-dialog.vue";
 import { useAdminStore } from "@/stores/admin";
 
@@ -274,8 +274,9 @@ export default {
       }
     },
     toRows(counts) {
-      if (!counts) return [];
-      return Object.entries(counts).toSorted(([a], [b]) => a.localeCompare(b));
+      return counts
+        ? Object.entries(counts).toSorted(([a], [b]) => a.localeCompare(b))
+        : [];
     },
   },
 };

@@ -74,11 +74,11 @@ export default {
       updateditems.unshift(search);
       this.items = updateditems.slice(0, MAX_ITEMS);
     },
-    doSearch(clear = false) {
+    doSearch(shouldClear = false) {
       this.menu = false;
       const search = this?.search?.trim() || "";
       const settings = { search };
-      if (clear) {
+      if (shouldClear) {
         settings.orderBy = "sort_name";
         settings.orderReverse = false;
         this.doBlur();

@@ -20,7 +20,7 @@
           <v-btn
             variant="text"
             size="small"
-            :disabled="!pendingPrompts.length"
+            :disabled="pendingPrompts.length === 0"
             @click="skipAll"
           >
             Skip All
@@ -29,7 +29,10 @@
         </div>
       </v-card-title>
       <v-card-text>
-        <v-expansion-panels v-if="pendingPrompts.length" v-model="openPanel">
+        <v-expansion-panels
+          v-if="pendingPrompts.length > 0"
+          v-model="openPanel"
+        >
           <v-expansion-panel
             v-for="prompt in pendingPrompts"
             :key="promptKey(prompt)"
@@ -191,8 +194,9 @@ export default {
     },
     title() {
       const count = this.pendingPrompts.length;
-      if (!count) return "Online Tagging Match Review";
-      return `Online Tagging Match Review — ${count} pending`;
+      return count
+        ? `Online Tagging Match Review — ${count} pending`
+        : "Online Tagging Match Review";
     },
   },
   watch: {
@@ -217,7 +221,7 @@ export default {
     promptFilename(path) {
       if (!path) return "Unknown";
       const parts = path.split("/");
-      return parts[parts.length - 1];
+      return parts.at(-1);
     },
     coveredCount(prompt) {
       return promptComics(prompt).length;
@@ -235,9 +239,9 @@ export default {
       // Absent from a prompt cached before the field existed: no note.
       const comics = promptComics(prompt);
       const tagged = comics.filter((comic) => comic.taggedBy?.length);
-      if (!tagged.length) return "";
+      if (tagged.length === 0) return "";
       const sources = [...new Set(tagged.flatMap((comic) => comic.taggedBy))];
-      const names = SOURCE_LIST.format(sources.map(sourceLabel));
+      const names = SOURCE_LIST.format(sources.map((id) => sourceLabel(id)));
       let which = `${tagged.length} of these ${comics.length} comics`;
       if (comics.length === 1) {
         which = "this comic";

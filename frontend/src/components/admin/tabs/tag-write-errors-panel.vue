@@ -116,7 +116,7 @@ export default {
     maybeScroll() {
       if (this.$route.hash !== "#tagging-errors") return;
       this.$nextTick(() => {
-        const el = document.getElementById("tagging-errors");
+        const el = document.querySelector("#tagging-errors");
         if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     },

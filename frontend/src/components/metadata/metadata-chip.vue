@@ -20,7 +20,7 @@ import { mapActions, mapState } from "pinia";
 import { useBrowserStore } from "@/stores/browser";
 import { useMetadataStore } from "@/stores/metadata";
 
-const COLLECTION_SET = new Set(["publishers", "imprints", "series", "volumes"]);
+const COLLECTION_SET = new Set(["imprints", "publishers", "series", "volumes"]);
 
 export default {
   name: "MetadataTags",
@@ -126,10 +126,9 @@ export default {
       return settings;
     },
     title() {
-      if (this.filter === "identifiers") {
-        return this.identifierSourceTitle(this.item.title);
-      }
-      return this.item.title;
+      return this.filter === "identifiers"
+        ? this.identifierSourceTitle(this.item.title)
+        : this.item.title;
     },
   },
   methods: {

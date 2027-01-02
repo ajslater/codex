@@ -126,7 +126,7 @@ export default {
     maybeScroll() {
       if (this.$route.hash !== "#pendingDeletes") return;
       this.$nextTick(() => {
-        const el = document.getElementById("pendingDeletes");
+        const el = document.querySelector("#pendingDeletes");
         if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     },

@@ -120,9 +120,10 @@ export default {
       });
       return {
         name: "browser",
-        params: parentIds.length
-          ? { collection, parentIds: parentIds.join(",") }
-          : { collection },
+        params:
+          parentIds.length > 0
+            ? { collection, parentIds: parentIds.join(",") }
+            : { collection },
         query: { ts: this.item.mtime },
       };
     },
@@ -142,17 +143,19 @@ export default {
      * change, live-reload, route transition) doesn't fire
      * ``scrollIntoView`` on a detached node.
      */
-    if (this._scrollTimer) {
-      globalThis.clearTimeout(this._scrollTimer);
-      this._scrollTimer = 0;
+    if (!this._scrollTimer) {
+      return;
     }
+
+    clearTimeout(this._scrollTimer);
+    this._scrollTimer = 0;
   },
   methods: {
     ...mapActions(useBrowserSelectManyStore, ["selectItemAt"]),
     scrollToMe() {
       if (
         !this.$route.hash ||
-        this.$route.hash.split("-")[1] !== String(this.ids)
+        this.$route.hash.split("-", 2)[1] !== String(this.ids)
       ) {
         return;
       }
@@ -167,7 +170,7 @@ export default {
        * ``nextTick`` doesn't reliably substitute. Track the id
        * so ``beforeUnmount`` can cancel it.
        */
-      this._scrollTimer = globalThis.setTimeout(() => {
+      this._scrollTimer = setTimeout(() => {
         this._scrollTimer = 0;
         el.scrollIntoView();
       }, SCROLL_DELAY);

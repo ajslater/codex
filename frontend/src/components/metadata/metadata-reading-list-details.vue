@@ -9,7 +9,7 @@
     <MetadataText :value="details.description" :max-height="100" />
     <table class="detailsTable">
       <tbody>
-        <tr v-if="details.sources.length">
+        <tr v-if="details.sources.length > 0">
           <td class="key">Sources</td>
           <td>
             <span

@@ -88,16 +88,16 @@
 
 <script>
 import { mdiPlaylistPlus } from "@mdi/js";
-import { toRaw } from "vue";
 import { mapActions, mapState, mapWritableState } from "pinia";
+import { toRaw } from "vue";
 
 import AppBanner from "@/components/banner.vue";
 import MetadataDialog from "@/components/metadata/metadata-dialog.vue";
 import OnlineTagReviewButton from "@/components/online-tag/review-button.vue";
-import ReadingListMenu from "@/components/reading-list-menu.vue";
 import BookmarkButton from "@/components/reader/bookmarks/bookmark-button.vue";
 import ReaderArcSelect from "@/components/reader/toolbars/top/reader-arc-select.vue";
 import { useReaderKeyUp } from "@/components/reader/use-reader-keyup";
+import ReadingListMenu from "@/components/reading-list-menu.vue";
 import SettingsDrawerButton from "@/components/settings/button.vue";
 import { useAppFullscreen } from "@/components/settings/use-app-fullscreen";
 import { useAuthStore } from "@/stores/auth";
@@ -176,9 +176,7 @@ export default {
       return { ...this.closeBookRoute, params };
     },
     metadataBook() {
-      const book = { ...this.currentBook };
-      book.collection = "comics";
-      book.childCount = 0;
+      const book = { ...this.currentBook, collection: "comics", childCount: 0 };
       // Browser card items carry an ``ids`` array; the reader's book only
       // has a ``pk``. Without ``ids`` the online-tag dialog's ``idTaggable``
       // check fails and its ID inputs never appear for a single comic.
@@ -217,21 +215,24 @@ export default {
     _keyUpListener(event, { isModified }) {
       event.stopPropagation();
       switch (event.key) {
-        case "Escape":
+        case "Escape": {
           this.$refs.closeBook.$el.click();
           break;
+        }
         case "f":
-        case "F":
+        case "F": {
           // Ctrl and Cmd with F are the browser's own Find.
           if (!isModified) {
             this.toggleFullscreen();
           }
           break;
-        case "m":
+        }
+        case "m": {
           if (!this.empty) {
             this.openMetadata();
           }
           break;
+        }
         // No default
       }
     },

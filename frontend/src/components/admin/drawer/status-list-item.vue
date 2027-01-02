@@ -70,7 +70,7 @@ export default {
   },
   computed: {
     showComplete() {
-      return Number.isInteger(this.status.complete);
+      return Number.isSafeInteger(this.status.complete);
     },
     showNumbers() {
       return hasNumbers(this.status);

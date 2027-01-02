@@ -243,8 +243,6 @@ import { mapActions, mapState } from "pinia";
 import { camelCase } from "text-case";
 
 import { ADMIN_JOBS } from "@/choices/admin-jobs.json";
-import AdminSection from "@/components/admin/tabs/admin-section.vue";
-import AdminExpandToggle from "@/components/admin/tabs/expand-toggle.vue";
 import {
   etaRemaining,
   hasNumbers,
@@ -256,6 +254,8 @@ import {
   statusTitle,
   statusUpdatedAgo,
 } from "@/components/admin/status-helpers";
+import AdminSection from "@/components/admin/tabs/admin-section.vue";
+import AdminExpandToggle from "@/components/admin/tabs/expand-toggle.vue";
 import { useNowTimer } from "@/components/admin/use-now-timer";
 import ConfirmDialog from "@/components/confirm-dialog.vue";
 import { useAdminStore } from "@/stores/admin";
@@ -263,6 +263,10 @@ import { useCommonStore } from "@/stores/common";
 
 const SELECT_GROUPS = Object.freeze(["Notify"]);
 const NIGHTLY_JOB_VALUE = "janitor_nightly";
+const NIGHTLY_STATUSES =
+  ADMIN_JOBS.flatMap((group) => group.jobs).find(
+    (job) => job.value === NIGHTLY_JOB_VALUE,
+  )?.statuses ?? [];
 const UPDATE_JOB_VALUE = "codex_update";
 const GHCR_URL = "https://github.com/ajslater/codex/pkgs/container/codex";
 // The placeholder the server sends while the version cache is cold.
@@ -318,11 +322,13 @@ export default {
     groupSelectMaps() {
       const maps = {};
       for (const group of ADMIN_JOBS) {
-        if (SELECT_GROUPS.includes(group.title)) {
-          maps[group.title] = {};
-          for (const item of group.jobs) {
-            maps[group.title][item.value] = item;
-          }
+        if (!SELECT_GROUPS.includes(group.title)) {
+          continue;
+        }
+
+        maps[group.title] = {};
+        for (const item of group.jobs) {
+          maps[group.title][item.value] = item;
         }
       }
       return maps;
@@ -333,20 +339,11 @@ export default {
        * subtask statuses at once. Individual tasks only set active,
        * never preactive, so ≥2 preactive statuses is a reliable signal.
        */
-      let preactiveCount = 0;
-      for (const group of ADMIN_JOBS) {
-        for (const job of group.jobs) {
-          if (job.value !== NIGHTLY_JOB_VALUE) continue;
-          for (const code of job.statuses || []) {
-            const status = this.allStatuses[code];
-            if (status && status.preactive !== null) {
-              preactiveCount++;
-              if (preactiveCount >= 2) return true;
-            }
-          }
-        }
-      }
-      return false;
+      const preactive = NIGHTLY_STATUSES.filter((code) => {
+        const status = this.allStatuses[code];
+        return status && status.preactive !== null;
+      });
+      return preactive.length >= 2;
     },
   },
   watch: {
@@ -359,7 +356,8 @@ export default {
       for (const group of ADMIN_JOBS) {
         if (SELECT_GROUPS.includes(group.title)) continue;
         for (const job of group.jobs) {
-          if (job.value in this.manualExpanded && !this.isJobActive(job)) {
+          const isManual = this.manualExpanded[job.value] !== undefined;
+          if (isManual && !this.isJobActive(job)) {
             delete this.manualExpanded[job.value];
           }
         }
@@ -464,12 +462,11 @@ export default {
       return result;
     },
     isJobActive(job) {
-      if (job.value === NIGHTLY_JOB_VALUE) {
-        return this.isNightlyRunning;
-      }
-      return this.jobStatuses(job).some(
-        (s) => s.active !== null || s.preactive !== null,
-      );
+      return job.value === NIGHTLY_JOB_VALUE
+        ? this.isNightlyRunning
+        : this.jobStatuses(job).some(
+            (s) => s.active !== null || s.preactive !== null,
+          );
     },
     hasActiveOrPreactiveStatuses(job) {
       return this.jobStatuses(job).some(
@@ -477,8 +474,9 @@ export default {
       );
     },
     isExpanded(job) {
-      if (job.value in this.manualExpanded) {
-        return this.manualExpanded[job.value];
+      const manual = this.manualExpanded[job.value];
+      if (manual !== undefined) {
+        return manual;
       }
       if (job.value === NIGHTLY_JOB_VALUE) {
         /*
@@ -491,9 +489,8 @@ export default {
     },
     toggleExpand(value) {
       const current =
-        value in this.manualExpanded
-          ? this.manualExpanded[value]
-          : this.hasActiveOrPreactiveStatuses({ value, statuses: [] });
+        this.manualExpanded[value] ??
+        this.hasActiveOrPreactiveStatuses({ value, statuses: [] });
 
       this.manualExpanded[value] = !current;
     },
@@ -550,16 +547,15 @@ export default {
           // Job is currently running — don't show last run.
           return "";
         }
-        if (status.updatedAt) {
-          const t = new Date(status.updatedAt).getTime();
-          if (t > latest) latest = t;
-        }
+        if (!status.updatedAt) continue;
+        latest = Math.max(latest, new Date(status.updatedAt).getTime());
       }
-      if (!latest) return "";
-      return statusUpdatedAgo(
-        { updatedAt: new Date(latest).toISOString() },
-        this.now,
-      );
+      return latest
+        ? statusUpdatedAgo(
+            { updatedAt: new Date(latest).toISOString() },
+            this.now,
+          )
+        : "";
     },
   },
 };

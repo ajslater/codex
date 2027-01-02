@@ -110,14 +110,14 @@ export default {
   methods: {
     ...mapActions(useReaderStore, ["setScale"]),
     findAnchors() {
+      // A dragged slider zooms again before the last hold is over. Measuring
+      // anew each time would add up the rounding of every scroll.
+      if (!this._zoomPoint && this._anchors) return this._anchors;
       // The double-clicked point, else the centre of the view.
       const point = this._zoomPoint ?? {
         x: window.innerWidth / 2,
         y: window.innerHeight / 2,
       };
-      // A dragged slider zooms again before the last hold is over. Measuring
-      // anew each time would add up the rounding of every scroll.
-      if (!this._zoomPoint && this._anchors) return this._anchors;
       this._zoomPoint = undefined;
       const [x, y] = this.findAnchorsAt(point);
       return x ? [x, this.findVerticalAnchor() ?? y] : [];
@@ -131,7 +131,7 @@ export default {
     findVerticalAnchor() {
       if (this.verticalPage === undefined) return;
       const content = this.$el.querySelector(
-        `.page[data-page="${this.verticalPage}"] > :first-child`,
+        `.page[data-page="${CSS.escape(this.verticalPage)}"] > :first-child`,
       );
       // Still loading, so there is no height to hold a part of.
       if (!content?.getBoundingClientRect().height) return;
@@ -142,7 +142,7 @@ export default {
     },
     holdAnchors(anchors) {
       this._hold?.end();
-      if (!anchors.length) return;
+      if (anchors.length === 0) return;
       this.$emit("zoomStart");
       const hold = holdAnchors(this.$el, this.scrollers(), anchors, () => {
         this._anchors = undefined;
@@ -159,14 +159,12 @@ export default {
     },
     zoomAround(anchors, scale) {
       // For the scale watcher to hold.
-      if (anchors.length) this._anchors = anchors;
+      if (anchors.length > 0) this._anchors = anchors;
       this.setScale(scale);
     },
     clearSelection() {
       // Desktop safari often selects text on double-click.
-      if (globalThis.getSelection) {
-        globalThis.getSelection().removeAllRanges();
-      }
+      document.getSelection()?.removeAllRanges();
     },
     onPointerDown({ pointerType }) {
       this._isTouch = pointerType === "touch";
@@ -187,7 +185,7 @@ export default {
     onPinchStart(point) {
       if (this.$el.closest(HIDDEN_PAGES)) return;
       const anchors = this.findAnchorsAt(point);
-      if (!anchors.length) return;
+      if (anchors.length === 0) return;
       const stage = this.scrollers().x.firstElementChild;
       this._pinch = { anchors, preview: previewPinch(stage), isMoved: false };
       return this.scale;
