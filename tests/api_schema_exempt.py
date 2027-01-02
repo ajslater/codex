@@ -17,7 +17,6 @@ from typing import Final
 
 EXEMPT: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
     {
-        "reader": ("GET /api/v4/comics/{id}/download/{filename} 200",),
         "auth": (
             "GET /api/v4/auth/csrf 200",
             "GET /api/v4/auth/keys 200",
@@ -52,14 +51,6 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
             "GET /api/v4/reading-lists/{id}/entries/{entry_pk}/candidates 200",
             "GET /api/v4/reading-lists/{id}/export 200",
             "PATCH /api/v4/reading-lists/{id}/items 200",
-        ),
-        "browser": (
-            "GET /api/v4/browse/{collection} 200",
-            "GET /api/v4/browse/{collection}/saved-settings/{id} 200",
-            "GET /api/v4/browse/{collection}/settings 200",
-            "PATCH /api/v4/browse/{collection}/settings 200",
-            "GET /api/v4/browse/{collection}/{parent_ids} 200",
-            "GET /api/v4/browse/{collection}/{parent_ids} 303",
         ),
         "metadata and tagging": (
             "GET /api/v4/admin/tag-prompts 200",
@@ -123,10 +114,6 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
             "PATCH /api/v4/admin/users/{id} 400",
             "POST /api/v4/admin/users/{id}/password 202",
             "POST /api/v4/admin/users/{id}/revoke-keys 200",
-        ),
-        "other": (
-            "GET /api/v4/covers/<str:source>/<int:pk> 200",
-            "GET /api/v4/schema 403",
         ),
     }
 )
