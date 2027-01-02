@@ -14,6 +14,7 @@ from drf_spectacular.plumbing import (
     build_object_type,
     force_instance,
 )
+from drf_spectacular.utils import Direction
 from rest_framework.relations import ManyRelatedField
 from rest_framework_json_api.utils import (
     format_field_name,
@@ -130,14 +131,14 @@ class JSONAPIAutoSchema(CodexAutoSchema):
         self, serializer, status_code, media_types=None, direction="response"
     ):
         """Describe the resource, or the array of them: the renderer drops pages."""
-        serializer = force_instance(serializer)
-        data = self._resource(serializer).ref
-        if self._is_list_view(serializer):
+        sent: Any = force_instance(serializer)
+        data = self._resource(sent).ref
+        if self._is_list_view(sent):
             data = build_array_type(data)
         return {"content": self._content(_document(data)), "description": ""}
 
     @override
-    def _get_response_bodies(self, direction="response"):
+    def _get_response_bodies(self, direction: Direction = "response"):
         """Add the refusals."""
         self.registry.register_on_missing(_ERRORS)
         return {

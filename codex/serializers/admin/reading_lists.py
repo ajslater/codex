@@ -37,7 +37,7 @@ ADMIN_READING_LIST_ACTIONS: Final = (
 _VERDICTS: Final = tuple(verdict.value for verdict in Verdict)
 
 
-def _one_of(name: str, *serializers: type[Serializer]) -> PolymorphicProxySerializer:
+def _one_of(name: str, *serializers: type[Serializer]):
     """Describe objects that only their keys tell apart."""
     return PolymorphicProxySerializer(
         component_name=name, serializers=serializers, resource_type_field_name=None
