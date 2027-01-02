@@ -1,5 +1,6 @@
 """Named model Serializers."""
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework.fields import CharField
 from rest_framework.serializers import URLField
 
@@ -25,7 +26,17 @@ from codex.models import (
 )
 from codex.models.identifier import Identifier, IdentifierSource
 from codex.models.named import Universe
+from codex.serializers.fields.base import URL_OR_BLANK
 from codex.serializers.models.base import BaseModelSerializer
+
+
+@extend_schema_field(URL_OR_BLANK)
+class IdentifierURLField(URLField):
+    """
+    A link to an identifier's page, which is blank for some identifiers.
+
+    Where there is no identifier it is left out, so it is declared optional.
+    """
 
 
 class NamedModelSerializer(BaseModelSerializer):
@@ -41,7 +52,7 @@ class NamedModelSerializer(BaseModelSerializer):
 class URLNamedModelSerializer(NamedModelSerializer):
     """A common class for NamedModels with URLs."""
 
-    url = URLField(read_only=True, source="identifier.url")
+    url = IdentifierURLField(read_only=True, required=False, source="identifier.url")
 
     class Meta(NamedModelSerializer.Meta):
         """Abstract."""
@@ -151,7 +162,7 @@ class ReprintSerializer(BaseModelSerializer):
     """Reprint model."""
 
     name = CharField(read_only=True)
-    url = URLField(read_only=True, source="identifier.url")
+    url = IdentifierURLField(read_only=True, required=False, source="identifier.url")
 
     class Meta(BaseModelSerializer.Meta):
         """Configure model."""
@@ -206,7 +217,9 @@ class StoryArcNumberSerializer(BaseModelSerializer):
     # arc back by its own name with its number, so it needs both parts.
     name = CharField(read_only=True)
     arc_name = CharField(read_only=True, source="story_arc.name")
-    url = URLField(read_only=True, source="story_arc.identifier.url")
+    url = IdentifierURLField(
+        read_only=True, required=False, source="story_arc.identifier.url"
+    )
 
     class Meta(BaseModelSerializer.Meta):
         """Configure model."""

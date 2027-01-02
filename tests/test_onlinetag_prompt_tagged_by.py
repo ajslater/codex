@@ -201,6 +201,9 @@ class PromptTaggedByEndpointTests(OnlineTagSessionTestCase):
                     "comics": [comic],
                     "source": "metron",
                     "candidates": [],
+                    "mode": "auto",
+                    "formats": ["COMIC_INFO"],
+                    "delete_original": False,
                 }
                 for fingerprint, comic in (("fp-old", old), ("fp-new", new))
             }

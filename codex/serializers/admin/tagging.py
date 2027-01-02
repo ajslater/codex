@@ -2,6 +2,7 @@
 
 from typing import override
 
+from drf_spectacular.drainage import set_override
 from rest_framework.fields import Field, SerializerMethodField
 from rest_framework.serializers import (
     BooleanField,
@@ -20,6 +21,7 @@ from codex.choices.tagging import NAMED_WRITE_FORMATS, WRITE_FORMATS
 from codex.librarian.onlinetag.credential_validator import KNOWN_SOURCES
 from codex.librarian.onlinetag.sources import configured_sources
 from codex.models import ComicboxTaggingDefaults
+from codex.serializers.fields.base import URL_OR_BLANK
 from codex.serializers.models.base import BaseModelSerializer
 
 
@@ -219,8 +221,8 @@ class TaggingValidateRequestSerializer(Serializer):
 class TaggingRateLimitWindowSerializer(Serializer):
     """One rate-limit window (burst, hourly or sustained) as limit/remaining."""
 
-    limit = IntegerField(allow_null=True, required=False, default=None)
-    remaining = IntegerField(allow_null=True, required=False, default=None)
+    limit = IntegerField(allow_null=True)
+    remaining = IntegerField(allow_null=True)
 
 
 class TaggingRateLimitsSerializer(Serializer):
@@ -235,10 +237,8 @@ class TaggingValidationResultSerializer(Serializer):
     """One source's validation outcome."""
 
     ok = BooleanField()
-    error = CharField(allow_null=True, required=False, default=None)
-    rate_limits = TaggingRateLimitsSerializer(
-        allow_null=True, required=False, default=None
-    )
+    error = CharField(allow_null=True)
+    rate_limits = TaggingRateLimitsSerializer(allow_null=True)
 
 
 class TaggingValidateResponseSerializer(Serializer):
@@ -255,6 +255,15 @@ class ComicboxTaggingDefaultsSerializer(BaseModelSerializer):
     versedb_key = CharField(write_only=True, required=False, allow_blank=True)
 
     configured_sources = SerializerMethodField()
+
+    @override
+    def get_fields(self) -> dict[str, Field]:
+        """Tell the API schema what the JSON columns hold, and of the blank url."""
+        fields = super().get_fields()
+        for name in ("default_formats", "default_sources"):
+            set_override(fields[name], "field", ListField(child=CharField()))
+        set_override(fields["comicvine_url"], "field", URL_OR_BLANK)
+        return fields
 
     @staticmethod
     def get_configured_sources(obj) -> list[str]:

@@ -6,6 +6,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import override
 
+from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.status import HTTP_202_ACCEPTED
@@ -21,6 +22,12 @@ from codex.librarian.scribe.tasks import BulkTagWriteTask
 from codex.models.admin import ComicboxTaggingDefaults
 from codex.models.comic import Comic
 from codex.serializers.admin.tagging import TagWriteRequestSerializer
+from codex.serializers.admin.tagging_responses import (
+    IdentifierURLInputSerializer,
+    IdentifierURLSerializer,
+    TagWritePreflightSerializer,
+    TagWriteQueuedSerializer,
+)
 from codex.views.admin.auth import AdminAPIView
 from codex.views.admin.identifier_parse import parse_identifier_url
 from codex.views.browser.filters.filter import BrowserFilterView
@@ -84,6 +91,9 @@ class FilteredComicPksView(BrowserFilterView):
 class AdminParseIdentifierURLView(AdminAPIView):
     """Parse a URL into an identifier source, type, and key."""
 
+    @extend_schema(
+        request=IdentifierURLInputSerializer, responses={200: IdentifierURLSerializer}
+    )
     def post(self, request):
         """Parse a URL and return identifier components."""
         url = request.data.get("url", "").strip()
@@ -159,6 +169,10 @@ class AdminTagWritePreflightView(FilteredComicPksView):
             )
         return previews
 
+    @extend_schema(
+        request=TagWriteRequestSerializer,
+        responses={200: TagWritePreflightSerializer},
+    )
     def post(self, request):
         """Return conversion stats for the given collection+pks."""
         serializer = TagWriteRequestSerializer(data=request.data)
@@ -204,6 +218,9 @@ class AdminTagWritePreflightView(FilteredComicPksView):
 class AdminTagWriteView(FilteredComicPksView):
     """POST to write tags to comic archives."""
 
+    @extend_schema(
+        request=TagWriteRequestSerializer, responses={202: TagWriteQueuedSerializer}
+    )
     def post(self, request):
         """Validate request and enqueue a BulkTagWriteTask."""
         serializer = TagWriteRequestSerializer(data=request.data)
