@@ -1,3 +1,5 @@
+import type { App } from "vue";
+
 import { createVuetify } from "vuetify";
 import { aliases, mdi } from "vuetify/iconsets/mdi-svg";
 
@@ -119,7 +121,7 @@ const vuetify = createVuetify({
  * createVuetify() does not install the rules plugin; it is a separate Vue
  * plugin that needs the locale instance createVuetify() returns. One
  * composite export keeps `app.use(vuetify)` the single install point for
- * src/main.js AND for every unit test that passes this default export in
+ * src/main.ts AND for every unit test that passes this default export in
  * `global.plugins`. Without it an unresolved ["$alias", …] array is silently
  * skipped by Vuetify's validation and the field validates with no rules at
  * all — a green test over a broken form (tests/unit/rules-plugin.test.js
@@ -129,7 +131,7 @@ const rulesPlugin = createCodexRulesPlugin(vuetify.locale);
 
 export default {
   ...vuetify,
-  install(app) {
+  install(app: App) {
     app.use(vuetify);
     app.use(rulesPlugin);
   },

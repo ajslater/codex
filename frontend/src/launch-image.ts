@@ -8,11 +8,17 @@
  */
 const LOGO_SHARE = 0.4; // of the screen's short side
 
-const drawLaunchImage = (logo, color, width, height) => {
+const drawLaunchImage = (
+  logo: HTMLImageElement,
+  color: string,
+  width: number,
+  height: number,
+) => {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const context = canvas.getContext("2d");
+  // Without a context this throws, and the caller then adds no image.
+  const context = canvas.getContext("2d") as CanvasRenderingContext2D;
   context.fillStyle = color;
   context.fillRect(0, 0, width, height);
   const size = Math.min(width, height) * LOGO_SHARE;
@@ -21,19 +27,24 @@ const drawLaunchImage = (logo, color, width, height) => {
 };
 
 export const addLaunchImages = () => {
-  const { content: color } = document.querySelector('meta[name="theme-color"]');
+  // codex/templates/pwa/headers.html always has it.
+  const { content: color } = document.querySelector(
+    'meta[name="theme-color"]',
+  ) as HTMLMetaElement;
   const { height, width } = screen;
-  const pixels = (side) => Math.round(side * devicePixelRatio);
+  const pixels = (side: number) => Math.round(side * devicePixelRatio);
   const short = pixels(Math.min(width, height));
   const long = pixels(Math.max(width, height));
 
   const logo = new Image();
   logo.addEventListener("load", () => {
     try {
-      const links = [
-        ["portrait", short, long],
-        ["landscape", long, short],
-      ].map(([orientation, ...size]) => {
+      const links = (
+        [
+          ["portrait", short, long],
+          ["landscape", long, short],
+        ] as const
+      ).map(([orientation, ...size]) => {
         const link = document.createElement("link");
         link.rel = "apple-touch-startup-image";
         link.media = `screen and (orientation: ${orientation})`;

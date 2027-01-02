@@ -5,6 +5,10 @@
  * XXX Force to 24 hr is probably superfluous at this point
  * const TWELVE_HOUR_LOCALE = "en-NZ";
  */
+import type { Schemas } from "@/api-schema";
+
+type TwentyFourHourTime = Schemas.BrowserSettings["twentyFourHourTime"];
+
 const TWENTY_FOUR_HOUR_LOCALE = "sv-SE";
 export const DATE_FORMAT = new Intl.DateTimeFormat(TWENTY_FOUR_HOUR_LOCALE);
 /*
@@ -25,14 +29,16 @@ export const DURATION_FORMAT = new Intl.DurationFormat("en", {
 const MINUTE_SECONDS = 60;
 const HOUR_SECONDS = MINUTE_SECONDS * 60;
 const DAY_SECONDS = HOUR_SECONDS * 24;
-export const getTimeFormat = function (twentyFourHourTime) {
+export const getTimeFormat = function (
+  twentyFourHourTime?: TwentyFourHourTime,
+) {
   const locale = twentyFourHourTime ? TWENTY_FOUR_HOUR_LOCALE : undefined;
   return new Intl.DateTimeFormat(locale, {
     timeStyle: "medium",
   });
 };
 
-export const formatCalendarDate = function (value) {
+export const formatCalendarDate = function (value?: null | string) {
   if (!value) return "";
   const date = new Date(value);
   return Number.isNaN(date.getTime())
@@ -41,8 +47,8 @@ export const formatCalendarDate = function (value) {
 };
 
 export const getDateTime = function (
-  dttm,
-  twentyFourHourTime,
+  dttm: Date | string,
+  twentyFourHourTime?: TwentyFourHourTime,
   shouldBreak = false,
 ) {
   const date = new Date(dttm);
@@ -57,7 +63,7 @@ export const getTimestamp = function () {
   return Math.floor(Date.now() / 1000);
 };
 
-export const getFormattedDuration = (fromTime, toTime) => {
+export const getFormattedDuration = (fromTime: number, toTime: number) => {
   const totalSeconds = Math.floor((toTime - fromTime) / 1000);
   const duration = {
     days: Math.floor(totalSeconds / DAY_SECONDS),

@@ -4,16 +4,18 @@
  * skipLibCheck hides the mistakes in those.
  */
 
+import type { Schemas } from "@/api-schema";
+
 declare global {
   /** Set by codex/templates/headers-script-globals.html before the app loads. */
   var CODEX: Readonly<{
     APP_PATH: string;
-    LAST_ROUTE: Readonly<{
-      collection: string;
-      name: string;
-      page: number;
-      parentIds: readonly number[];
-    }>;
+    LAST_ROUTE: Readonly<
+      Omit<Schemas.RouteOutput, "collection"> & {
+        // RouteSerializer sends the root as "publishers".
+        collection: Schemas.BrowseCollectionEnum;
+      }
+    >;
     STATIC: string;
     TITLE: string;
   }>;
@@ -21,5 +23,3 @@ declare global {
   /** Defined by vite.config.ts. */
   const CODEX_PACKAGE_VERSION: string;
 }
-
-export {};

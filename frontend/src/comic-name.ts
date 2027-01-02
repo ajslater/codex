@@ -1,5 +1,28 @@
 // Create comic names
-export const formattedVolumeName = function (name, numberTo) {
+import type { Schemas } from "@/api-schema";
+
+type Book = Schemas.ReaderCurrentComic;
+type Card = Schemas.BrowserBookCard;
+interface Comic extends CountedIssue {
+  seriesName?: Card["seriesName"];
+  volumeName?: Card["volumeName"];
+  volumeNumberTo?: Card["volumeNumberTo"];
+}
+
+interface CountedIssue extends Issue {
+  issueCount?: Book["issueCount"];
+}
+interface Issue {
+  // A number on a card or in the reader, and text in the metadata dialog.
+  issueNumber?: Card["issueNumber"] | string;
+  issueSuffix?: Card["issueSuffix"];
+}
+type Title = Schemas.BrowserTitle;
+
+export const formattedVolumeName = function (
+  name?: Card["volumeName"],
+  numberTo?: Card["volumeNumberTo"],
+) {
   let fmtName;
   if (name == null || Number.isNaN(name)) {
     fmtName = "";
@@ -13,7 +36,10 @@ export const formattedVolumeName = function (name, numberTo) {
   return fmtName;
 };
 
-export const formattedIssue = function ({ issueNumber, issueSuffix }, zeroPad) {
+export const formattedIssue = function (
+  { issueNumber, issueSuffix }: Issue,
+  zeroPad?: number,
+) {
   let issueStr;
   try {
     if (!issueSuffix && issueNumber == undefined) {
@@ -50,8 +76,8 @@ export const formattedIssue = function ({ issueNumber, issueSuffix }, zeroPad) {
 };
 
 export const getIssueName = function (
-  { issueNumber, issueSuffix, issueCount },
-  zeroPad,
+  { issueNumber, issueSuffix, issueCount }: CountedIssue,
+  zeroPad?: number,
 ) {
   let issueName = "#" + formattedIssue({ issueNumber, issueSuffix }, zeroPad);
   if (issueCount) {
@@ -68,8 +94,8 @@ export const getFullComicName = function (
     issueNumber,
     issueSuffix,
     issueCount,
-  },
-  zeroPad,
+  }: Comic,
+  zeroPad?: number,
 ) {
   // Format a full comic name from the series on down.
   const fvn = formattedVolumeName(volumeName, volumeNumberTo);
@@ -80,7 +106,10 @@ export const getFullComicName = function (
   return [seriesName, fvn, issueName].filter(Boolean).join(" ");
 };
 
-export const formattedYearRange = function (start, end) {
+export const formattedYearRange = function (
+  start?: Title["collectionStartYear"],
+  end?: Title["collectionEndYear"],
+) {
   // A series run: "1963–1996", open-ended "1963–", "–1996", or one year.
   if (!start && !end) {
     return "";

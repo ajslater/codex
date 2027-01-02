@@ -11,7 +11,7 @@
  * It is a component now — components/cover-popup.vue — because it was
  * never global styling, only a component nobody had written yet.
  *
- * Imported once from main.js, right after vuetify/styles.
+ * Imported once from main.ts, right after vuetify/styles.
  *
  * Everything here is in `codex-base`, the lower of the two codex layers:
  * after Vuetify's component CSS, so these win without !important, and

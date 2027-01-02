@@ -14,7 +14,7 @@
         stylesheet: a browser fixes a layer's position the first time it
         sees the name, and django-vite links imported chunks' CSS —
         Vuetify component chunks open with `@layer vuetify-components` —
-        before main.js's own CSS. Inline, so it cannot be out of order
+        before main.ts's own CSS. Inline, so it cannot be out of order
         and cannot 404. Keep in sync with frontend/DESIGN.md "Cascade
         layers".
         {% endcomment %}
@@ -34,9 +34,9 @@
                     src="{{ vite_dev_server }}@vite/client"></script>
             <script type="module"
                     nonce="{{ csp_nonce }}"
-                    src="{{ vite_dev_server }}src/main.js"></script>
+                    src="{{ vite_dev_server }}src/main.ts"></script>
         {% else %}
-            {% vite_asset "src/main.js" nonce=csp_nonce %}
+            {% vite_asset "src/main.ts" nonce=csp_nonce %}
         {% endif %}
     </head>
     <body>

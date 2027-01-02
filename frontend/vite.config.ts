@@ -204,7 +204,7 @@ const config = defineConfig(({ mode }) => {
       outDir: path.resolve("../codex/static_build"),
       rolldownOptions: {
         // No need for index.html
-        input: path.resolve("./src/main.js"),
+        input: path.resolve("./src/main.ts"),
         output: {
           codeSplitting: {
             groups: [

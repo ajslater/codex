@@ -725,7 +725,7 @@ export const useReaderStore = defineStore("reader", {
        * only the explicit Mark Unread input un-finishes a comic. A card in
        * that state is honest about it -- the FINISHED end cap carries the
        * boolean and the short fill carries the real position (see
-       * ``read-state.js``) -- and re-reading is not "in progress".
+       * ``read-state.ts``) -- and re-reading is not "in progress".
        */
       await BROWSER_API.updateReadState(collectionParams, {}, updates);
     },

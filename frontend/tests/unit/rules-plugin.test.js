@@ -1,5 +1,5 @@
 /*
- * Guards the composite Vuetify + rules-plugin export in src/plugins/vuetify.js.
+ * Guards the composite Vuetify + rules-plugin export in src/plugins/vuetify.ts.
  *
  *   - Codex's custom aliases ($intRange, $numRange, $notIn) resolve through a
  *     plain mount with the shared plugin, with byte-identical messages.
