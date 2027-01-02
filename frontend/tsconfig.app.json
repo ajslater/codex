@@ -10,6 +10,10 @@
       "@/*": ["./src/*"]
     },
 
+    // Types a choices file from the .d.json.ts that make build-choices puts
+    // beside it.
+    "allowArbitraryExtensions": true,
+
     /* TypeScript may import unconverted modules, which are not checked. */
     "allowJs": true,
     "checkJs": false,

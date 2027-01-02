@@ -23,6 +23,7 @@ export default defineConfig([
       "codex/templates/*.html", // Handled by djlint
       "codex/templates/**/*.html", // Handled by djlint
       "codex/templates/pwa/serviceworker-register.js", // removes eslint-disable that it then complains about
+      "frontend/src/choices/*.d.json.ts", // Made by make build-choices
       "tasks",
       // Manual SSO test harness: authentik blueprints need flow-style
       // custom tags (!Find [...]) and compose needs healthcheck arrays,

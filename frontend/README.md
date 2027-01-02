@@ -25,6 +25,27 @@ is an alpha, pinned to an exact version: update it on purpose.
 rejects any other. When you convert a file, delete its line and run
 `bunx eslint_d stop`, because the ESLint daemon keeps the list it loaded.
 
+### Choices
+
+`make build-choices` writes the enums, defaults and tables the backend shares to
+`src/choices/`, which git ignores. Beside each `<name>.json` it writes
+`<name>.d.json.ts`, so an import has the file's literal types. Name a set of
+choices by deriving it:
+
+```ts
+import BROWSER_CHOICES from "@/choices/browser-choices.json";
+
+export type OrderBy = (typeof BROWSER_CHOICES.ORDER_BY)[number]["value"];
+```
+
+To add a file, add it to a table in `codex/choices/choices_to_json.py`. Its
+types need no other step. If the frontend looks the file up by a string it may
+not hold, such as a code from the server, add it to `_OPEN_TABLES` there too:
+any string is then a valid key, and the result may be `undefined`.
+
+Import a choices file with its `.json` extension. `src/choices-types-check.ts`
+fails the type check when the types are missing or no longer literal.
+
 ### API types
 
 `src/api-schema.ts` holds the types of the backend's API, generated from its
@@ -35,16 +56,18 @@ OpenAPI schema. Git ignores it. `make build-api-types` writes it, and so do
 ```ts
 import type { EndpointByMethod, Schemas } from "@/api-schema";
 
-type Get = EndpointByMethod["get"];
-type Library = Schemas.Library;
-type SessionBody = Get["/api/v4/session"]["responses"][200];
+export type Library = Schemas.Library;
+export type SessionBody =
+    EndpointByMethod["get"]["/api/v4/session"]["responses"][200];
 ```
 
 An endpoint without parameters has `parameters: never`, so reading `path` from a
 union of endpoints needs a conditional type:
 
 ```ts
-type PathParams<E> = E extends { parameters: { path: infer P } } ? P : never;
+export type PathParams<E> = E extends { parameters: { path: infer P } }
+    ? P
+    : never;
 ```
 
 The types leave out `readOnly`, limits such as a maximum length, and the type of

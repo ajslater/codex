@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build json choices for frontend using special script.
+# Build json choices and their types for frontend using special script.
 set -euo pipefail
 THIS_DIR="$(dirname "$0")/.."
 cd "$THIS_DIR" || exit 1
