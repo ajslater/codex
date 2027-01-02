@@ -47,6 +47,7 @@ from django.db.models.query_utils import Q
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
+from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import NotAuthenticated
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import IsAuthenticated
@@ -62,9 +63,10 @@ from codex.models.age_rating import (
 )
 from codex.models.auth import UserAuth
 from codex.serializers.auth import (
+    CSRFSerializer,
+    CurrentUserSerializer,
     ProfileUpdateSerializer,
     TimezoneSerializer,
-    UserSerializer,
 )
 from codex.views.envelope import EnvelopeJSONRenderer as _EnvelopeJSONRenderer
 
@@ -743,6 +745,7 @@ class CSRFView(AuthAPIView):
 
     permission_classes = ()
 
+    @extend_schema(responses=CSRFSerializer)
     def get(self, request) -> Response:
         """Return the active CSRF token; cookie is set as a side effect."""
         return Response({"csrfToken": get_token(request)})
@@ -773,13 +776,15 @@ class ProfileView(AuthAPIView):
 
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(responses=CurrentUserSerializer)
     def get(self, request, *args, **kwargs) -> Response:
         """Return the authenticated user's profile."""
         if not getattr(request.user, "is_authenticated", False):
             raise NotAuthenticated
-        data = UserSerializer(user_payload(request.user)).data
+        data = CurrentUserSerializer(user_payload(request.user)).data
         return Response(data)
 
+    @extend_schema(request=ProfileUpdateSerializer, responses=CurrentUserSerializer)
     def patch(self, request, *args, **kwargs) -> Response:
         """
         Apply a partial profile update.
@@ -809,7 +814,7 @@ class ProfileView(AuthAPIView):
         if updated_fields:
             user.save(update_fields=updated_fields)
 
-        data = UserSerializer(user_payload(user)).data
+        data = CurrentUserSerializer(user_payload(user)).data
         return Response(data)
 
 
@@ -824,6 +829,7 @@ class TimezoneView(AuthAPIView):
     for every request on that session.
     """
 
+    @extend_schema(request=TimezoneSerializer, responses={204: None})
     def put(self, request, *args, **kwargs) -> Response:
         """Validate and save the timezone."""
         serializer = TimezoneSerializer(data=request.data)

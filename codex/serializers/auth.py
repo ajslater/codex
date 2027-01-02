@@ -84,25 +84,37 @@ class AdminFlagsSerializer(Serializer):
     """Admin flags + capability flags relevant to auth/registration."""
 
     banner_text = CharField(read_only=True, allow_blank=True)
-    lazy_import_metadata = BooleanField(read_only=True)
+    # Only for a logged in user.
+    lazy_import_metadata = BooleanField(read_only=True, required=False)
     non_users = BooleanField(read_only=True)
     registration = BooleanField(read_only=True)
     register_verification = BooleanField(read_only=True)
     email_enabled = BooleanField(read_only=True)
-    remote_user_enabled = BooleanField(read_only=True)
+    # Only for a logged in user.
+    remote_user_enabled = BooleanField(read_only=True, required=False)
     oidc_enabled = BooleanField(read_only=True)
-    oidc_provider_name = CharField(read_only=True, allow_blank=True)
-    oidc_login_url = CharField(read_only=True, allow_blank=True)
-    oidc_logout_url = CharField(read_only=True, allow_blank=True)
-    opds = BooleanField(read_only=True)
+    # Only when OIDC is enabled.
+    oidc_provider_name = CharField(read_only=True, allow_blank=True, required=False)
+    oidc_login_url = CharField(read_only=True, allow_blank=True, required=False)
+    # Only for a logged in user, when the identity provider has one.
+    oidc_logout_url = CharField(read_only=True, allow_blank=True, required=False)
+    # Only for a logged in user.
+    opds = BooleanField(read_only=True, required=False)
 
 
-class UserSerializer(Serializer):
-    """User shape served by ``/session`` and ``/auth/profile``."""
+class CSRFSerializer(Serializer):
+    """The token to send as a header with the next request that changes something."""
+
+    csrf_token = CharField(read_only=True)
+
+
+class CurrentUserSerializer(Serializer):
+    """User shape served by ``/session``, ``/auth/profile`` and ``/auth/register``."""
 
     id = IntegerField(read_only=True)
     username = CharField(read_only=True)
-    email = EmailField(read_only=True, allow_blank=True)
+    # Blank for many users, so not an EmailField, whose format a blank breaks.
+    email = CharField(read_only=True, allow_blank=True)
     is_staff = BooleanField(read_only=True)
     is_superuser = BooleanField(read_only=True)
 
@@ -155,12 +167,12 @@ class SessionSerializer(Serializer):
     nothing about the site's browser settings.
     """
 
-    user = UserSerializer(allow_null=True)
+    user = CurrentUserSerializer(allow_null=True)
     admin_flags = AdminFlagsSerializer()
     permissions = PermissionsSerializer()
     version = VersionsSerializer()
-    defaults = SessionDefaultsSerializer(read_only=True)
-    defaults_rev = CharField(read_only=True, allow_blank=True)
+    defaults = SessionDefaultsSerializer(read_only=True, required=False)
+    defaults_rev = CharField(read_only=True, allow_blank=True, required=False)
 
 
 class TimezoneSerializer(Serializer):

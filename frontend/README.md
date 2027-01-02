@@ -77,8 +77,8 @@ a body that is not JSON, which is `unknown`.
 
 `patches/` holds a two-line patch to Vuetify's types. Without it the type check
 accepts misspelled props on Vuetify components. A patch belongs to one version,
-so a new Vuetify drops it, and bun only warns. `make update` and `make lint`
-then fail on `src/vuetify-props-check.vue`:
+so a new Vuetify drops it, and bun only warns. The type check in `make lint`
+then fails on `src/vuetify-props-check.vue`:
 
 ```text
 Unused '@vue-expect-error' directive.

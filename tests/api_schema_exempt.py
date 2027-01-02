@@ -17,25 +17,6 @@ from typing import Final
 
 EXEMPT: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
     {
-        "auth": (
-            "GET /api/v4/auth/csrf 200",
-            "GET /api/v4/auth/keys 200",
-            "POST /api/v4/auth/keys 201",
-            "PATCH /api/v4/auth/keys/{id} 200",
-            "POST /api/v4/auth/login 200",
-            "GET /api/v4/auth/oidc/login 302",
-            "GET /api/v4/auth/oidc/login 404",
-            "POST /api/v4/auth/password/reset 200",
-            "POST /api/v4/auth/password/reset 404",
-            "POST /api/v4/auth/password/reset/confirm 200",
-            "POST /api/v4/auth/password/reset/confirm 400",
-            "POST /api/v4/auth/password/reset/confirm 404",
-            "PATCH /api/v4/auth/profile 200",
-            "POST /api/v4/auth/register 201",
-            "POST /api/v4/auth/register 404",
-            "PUT /api/v4/auth/timezone 204",
-            "GET /api/v4/session 200",
-        ),
         "reading lists": (
             "GET /api/v4/reading-lists/ 200",
             "POST /api/v4/reading-lists/ 201",

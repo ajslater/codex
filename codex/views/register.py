@@ -27,6 +27,7 @@ from typing import override
 
 from django.db import transaction
 from django.http import Http404
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -41,6 +42,8 @@ from rest_registration.utils.users import (
 
 from codex.choices.admin import AdminFlagChoices
 from codex.models import AdminFlag
+from codex.serializers.auth import CurrentUserSerializer
+from codex.serializers.detail import INPUT_REFUSAL
 from codex.settings.db import email_enabled
 
 
@@ -51,6 +54,8 @@ def _admin_flag_on(key: str) -> bool:
 class RegisterView(_RegisterView):
     """Codex register view with runtime AdminFlag toggles."""
 
+    # The output serializer is rest-registration's, and sends the same fields.
+    @extend_schema(responses={201: CurrentUserSerializer, "4XX": INPUT_REFUSAL})
     @override
     def post(self, request: Request) -> Response:
         """Register a new user, honoring ``REGISTRATION`` + ``REGISTER_VERIFICATION``."""

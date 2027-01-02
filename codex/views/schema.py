@@ -16,12 +16,15 @@ from djangorestframework_camel_case.util import camelize_re, underscore_to_camel
 from drf_spectacular.extensions import (
     OpenApiSerializerExtension,
     OpenApiSerializerFieldExtension,
+    OpenApiViewExtension,
 )
 from drf_spectacular.openapi import AutoSchema
 from drf_spectacular.plumbing import ResolvedComponent, force_instance
-from drf_spectacular.utils import OpenApiParameter
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.serializers import Serializer
+from rest_framework.views import APIView
 
+from codex.serializers.detail import INPUT_REFUSAL, DetailSerializer
 from codex.serializers.mixins import JSONFieldSerializer
 from codex.views.envelope import ENVELOPE_KEYS, EnvelopeJSONRenderer
 
@@ -120,6 +123,28 @@ class BrowserRowExtension(OpenApiSerializerExtension):
             self.target, direction, bypass_extensions=True
         )
         return {**schema, "additionalProperties": {}}
+
+
+class RestRegistrationExtension(OpenApiViewExtension):
+    """
+    Describe what rest-registration's views answer with.
+
+    drf-spectacular takes their input serializer for their output. Only the
+    schema generator sees the replacement: requests go to the view itself.
+    """
+
+    target_class = "rest_registration.api.views.base.BaseAPIView"
+    match_subclasses = True
+
+    @override
+    def view_replacement(self) -> type[APIView]:
+        """Describe a message, unless the view's method describes itself."""
+
+        @extend_schema(responses={200: DetailSerializer, "4XX": INPUT_REFUSAL})
+        class Described(self.target):
+            """The view, described."""
+
+        return Described
 
 
 def _camelize(name: str) -> str:
