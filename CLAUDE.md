@@ -128,8 +128,14 @@ side -> `release`.
 
 `/Makefile` includes fragments from `/cfg/*.mk`. devenv ships the feature
 fragments (`common.mk`, `python.mk`, `django.mk`, `frontend.mk`, `docker.mk`,
-`ci.mk`) and `make update-devenv` overwrites them, so change those in devenv.
-`codex.mk` is codex's own and holds its project-specific targets.
+`web.mk`, `vue.mk`, `ci.mk`) and `make update-devenv` overwrites them, so change
+those in devenv. `codex.mk` is codex's own and holds its project-specific
+targets.
+
+`frontend/` has no Makefile. `frontend.mk` runs the scripts of
+`frontend/package.json` with bun: `make build-frontend` (which cleans
+`codex/static_build/` first), `make clean-frontend`, `make test-frontend` and
+`make dev-frontend`.
 
 ### Key Libraries
 
@@ -143,9 +149,10 @@ fragments (`common.mk`, `python.mk`, `django.mk`, `frontend.mk`, `docker.mk`,
 - Released as both a Python wheel (PyPI) and Docker image (GHCR).
 - Config file is TOML (`codex.toml`), not env vars.
 - **Browser floor.** `.browserslistrc` is the one declaration of the oldest
-  supported browsers, and lint and the Vite build target follow it. devenv owns
-  it: change it there. The README's Supported Browsers section mirrors it, and
-  `tests/test_browser_floor_docs.py` fails until the two agree.
+  supported browsers, and lint and the Vite build target follow it. Codex owns
+  it: `make update-devenv` leaves it alone. The README's Supported Browsers
+  section mirrors it, and `tests/test_browser_floor_docs.py` fails until the two
+  agree.
 - Browser API collects comics by: publisher, series, folder, arc, volume — the
   `collection` URL param selects which.
 - Choices/enums are shared between frontend and backend via generated JSON
@@ -175,4 +182,7 @@ skills.
 - **Python:** pytest with Django test runner. Results in `test-results/pytest/`.
 - **Frontend:** vitest. Results in `test-results/`.
 - **Lint:** Ruff (Python), ESLint + Prettier (JS/Vue), shellcheck, hadolint
-  (Dockerfile).
+  (Dockerfile). The root `make fix` and `make lint` cover `frontend/`; its only
+  ESLint config is the root `eslint.config.js` and its Prettier ignores are in
+  the root `.prettierignore`. `make fix-frontend` and `make lint-frontend` do
+  the frontend alone.

@@ -17,7 +17,15 @@ codex/templates/pwa/manifest.webmanifest
 comics
 config
 dist
-frontend
+frontend/components.d.ts
+frontend/coverage
+frontend/public
+frontend/src/choices
+frontend/tests/**/*.json
+frontend/tests/**/*.xml
+frontend/tests/**/*.yaml
+frontend/tests/**/*.yml
+frontend/webpack-stats.json
 node_modules
 tasks
 test-results
