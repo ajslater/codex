@@ -9,13 +9,20 @@ stats key cannot list, create or revoke keys.
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
+from drf_spectacular.utils import extend_schema
 from loguru import logger
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
 from codex.choices.api_key import ApiKeyScope
 from codex.models.api_key import UserApiKey, revoke_api_keys
-from codex.serializers.api_keys import ApiKeyCreateSerializer, ApiKeyNameSerializer
+from codex.serializers.api_keys import (
+    ApiKeyCreatedSerializer,
+    ApiKeyCreateSerializer,
+    ApiKeyListSerializer,
+    ApiKeyNameSerializer,
+    ApiKeySerializer,
+)
 from codex.views.auth import AuthGenericAPIView
 
 _DUPLICATE_NAME = "You already have an API key with that name."
@@ -66,11 +73,13 @@ class ApiKeyListView(_ApiKeyAuthView):
 
     serializer_class = ApiKeyCreateSerializer
 
+    @extend_schema(responses=ApiKeyListSerializer)
     def get(self, *_args, **_kwargs) -> Response:
         """Return ``{keys: [{pk, name, scope, prefix, created_at, last_used_at}]}``."""
         keys = UserApiKey.objects.filter(user=self.request.user).order_by("name", "pk")
         return Response({"keys": [_key_repr(api_key) for api_key in keys]})
 
+    @extend_schema(responses={201: ApiKeyCreatedSerializer})
     def post(self, *_args, **_kwargs) -> Response:
         """Create a key. The response is the only time the key is returned."""
         data = self._validated(ApiKeyCreateSerializer)
@@ -97,6 +106,7 @@ class ApiKeyListView(_ApiKeyAuthView):
 class ApiKeyDetailView(_ApiKeyAuthView):
     """PATCH: rename a key. DELETE: revoke it."""
 
+    @extend_schema(responses=ApiKeySerializer)
     def patch(self, *_args, **_kwargs) -> Response:
         """Rename the key."""
         api_key = self._get_key()
