@@ -8,6 +8,11 @@ import {
   JS_PRESETS,
   PRETTIER_LAST,
 } from "./eslint.config.base.js";
+import frontendConfig, {
+  TS_PARSER,
+  TS_RULES,
+  TS_SYNTAX_ONLY,
+} from "./eslint.config.frontend.js";
 import { WEB_JS_PRESETS } from "./eslint.config.web.js";
 
 export const VUE_FILES = ["**/*.vue"];
@@ -43,28 +48,52 @@ const VUE_SCRIPT_SETUP = {
 };
 
 // Presets for single-file components, for `extends` after JS_PRESETS and
-// WEB_JS_PRESETS. A project's typescript-eslint presets go between those and
-// these: they set a parser for every file, and Vue's has to win on .vue files.
+// WEB_JS_PRESETS. TypeScript presets go between those and these: they set a
+// parser for every file, and Vue's has to win on .vue files.
 export const VUE_PRESETS = Object.freeze([
   eslintPluginVue.configs[FLAT_RECOMMENDED],
   eslintPluginVueScopedCSS.configs.all,
   VUE_IDIOMS, // after JS_PRESETS, which turn these rules on
-  VUE_SCRIPT_SETUP, // its `files` keep it to .vue where a project adds *.ts
+  VUE_SCRIPT_SETUP, // its `files` keep it to .vue, since .ts files get these too
 ]);
 
-// Spread it after baseConfig and webConfig.
+// Lints components as TypeScript all through. vueConfig cannot: ESLint picks
+// rules by file name, which does not say whether a component's script is
+// JavaScript, so it gives every component only what changes nothing in one.
+// These are the rules that do. The core rules that tsc or a typescript-eslint
+// rule replaces go off, no-undef among them, and so do the imports tsc checks.
+//
+// Spread it after vueConfig. A project that still has JavaScript components
+// gives it the globs of those that are TypeScript.
+export function typescriptComponents(files = VUE_FILES) {
+  return [{ files, name: "devenv/typescript-components", rules: TS_RULES }];
+}
+
+// Spread it after baseConfig and webConfig. It includes frontendConfig.
 const vueConfig = defineConfig([
+  ...frontendConfig,
   {
     ...CONFIGS.js,
-    extends: [...JS_PRESETS, ...WEB_JS_PRESETS, ...VUE_PRESETS],
+    extends: [...JS_PRESETS, ...WEB_JS_PRESETS, TS_SYNTAX_ONLY, ...VUE_PRESETS],
     files: VUE_FILES,
+    languageOptions: {
+      ...CONFIGS.js.languageOptions,
+      // By the script's `lang`. One without it is not in the map, and gets the
+      // parser it would get without one.
+      parserOptions: { parser: { ts: TS_PARSER } },
+    },
     name: "devenv/vue",
+  },
+  {
+    // Composables and stores. Their .js twins get no Vue rules.
+    extends: VUE_PRESETS,
+    files: ["frontend/**/*.ts"],
+    name: "devenv/vue-typescript",
   },
   {
     ...VUE_IDIOMS,
     // The stores, routes and mixins beside the components. A pattern ending in
-    // `/**` applies to the files other configs lint and adds none: `*.ts` here
-    // would have a project without a TypeScript parser lint its .ts files.
+    // `/**` applies to the files other configs lint and adds none.
     files: ["frontend/**"],
   },
   ...PRETTIER_LAST,

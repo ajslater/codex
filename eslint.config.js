@@ -5,10 +5,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import baseConfig, { SHARED_RULES } from "./cfg/eslint.config.base.js";
-import vueConfig from "./cfg/eslint.config.vue.js";
+import vueConfig, { typescriptComponents } from "./cfg/eslint.config.vue.js";
 import webConfig, { browserFloor } from "./cfg/eslint.config.web.js";
+import { LEGACY_JS } from "./frontend/legacy-js.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// `const { show: _show, ...query } = settings` strips keys on purpose.
+const UNUSED_VARS = ["error", { ignoreRestSiblings: true }];
 
 export default defineConfig([
   {
@@ -31,10 +35,10 @@ export default defineConfig([
   ...webConfig,
   ...vueConfig,
   {
-    files: ["frontend/**/*.{js,vue}"],
+    files: ["frontend/**/*.{js,ts,vue}"],
     languageOptions: {
       globals: {
-        // Injected by vite `define` in frontend/vite.config.js.
+        // Injected by vite `define` in frontend/vite.config.ts.
         CODEX_PACKAGE_VERSION: "readonly",
       },
     },
@@ -61,18 +65,16 @@ export default defineConfig([
       "import-x/resolver-next": [
         createNodeResolver({
           alias: { "@": [path.resolve(__dirname, "frontend/src")] },
-          extensions: [".js", ".json", ".vue"],
+          extensions: [".js", ".json", ".ts", ".vue"],
         }),
       ],
     },
   },
   {
     // Preset rules that clash with how this codebase is built.
-    files: ["**/*.{js,vue}"],
+    files: ["**/*.{js,ts,vue}"],
     name: "codex/style",
     rules: {
-      // `const { show: _show, ...query } = settings` strips keys on purpose.
-      "no-unused-vars": ["error", { ignoreRestSiblings: true }],
       // Alphabetizing keys would scramble Pinia option stores
       // (state/getters/actions), route tables and the choices maps.
       "perfectionist/sort-objects": "off",
@@ -100,6 +102,16 @@ export default defineConfig([
     },
   },
   {
+    files: ["**/*.{js,vue}"],
+    name: "codex/unused-vars",
+    rules: { "no-unused-vars": UNUSED_VARS },
+  },
+  {
+    files: ["**/*.ts"],
+    name: "codex/typescript-unused-vars",
+    rules: { "@typescript-eslint/no-unused-vars": UNUSED_VARS },
+  },
+  {
     // Preset rules that clash with Options API components.
     files: ["**/*.vue"],
     name: "codex/vue-style",
@@ -112,14 +124,43 @@ export default defineConfig([
     },
   },
   /*
+   * The move to TypeScript: a file under frontend/src is TypeScript unless
+   * LEGACY_JS lists it. After the style blocks, which turn a core rule on that
+   * these components get from typescript-eslint.
+   */
+  {
+    extends: typescriptComponents(),
+    files: ["frontend/src/**/*.vue"],
+    ignores: LEGACY_JS,
+    name: "codex/typescript-components",
+    rules: {
+      "@typescript-eslint/no-unused-vars": UNUSED_VARS,
+      "vue/block-lang": ["error", { script: { lang: "ts" } }],
+    },
+  },
+  {
+    files: ["frontend/src/**/*.{cjs,js,jsx,mjs}"],
+    ignores: LEGACY_JS,
+    name: "codex/no-new-javascript",
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          message: "New files under frontend/src are TypeScript: use .ts.",
+          selector: "Program",
+        },
+      ],
+    },
+  },
+  /*
    * Holds browser code to the oldest browsers in .browserslistrc. The rule that
    * matters most bans the RegExp `v` flag while the floor lacks it: the bundler
    * turns each `v` literal into a RegExp() call that throws on older Safari,
    * several of them at startup, so the app never loads. Use `u`.
    */
-  ...browserFloor(["codex/templates/**/*.js", "frontend/src/**/*.{js,vue}"]),
+  ...browserFloor(["codex/templates/**/*.js", "frontend/src/**/*.{js,ts,vue}"]),
   {
-    files: ["frontend/tests/**/*.js"],
+    files: ["frontend/tests/**/*.{js,ts}"],
     name: "codex/tests-style",
     rules: {
       // Tests stub globals (fetch, matchMedia, ...) on purpose.

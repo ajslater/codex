@@ -65,6 +65,9 @@ Django app served by Granian (ASGI). Key subsystems:
 
 Vue 3 + Vite + Vuetify 4 SPA.
 
+- **Language:** moving from JavaScript to TypeScript 7. New files are `.ts` or
+  `<script lang="ts">`; `frontend/legacy-js.js` lists the files not converted
+  yet. `src/globals.ts` declares the page's globals.
 - **`src/stores/`** — Pinia stores: `browser`, `reader`, `auth`, `metadata`,
   `socket`, `admin`.
 - **`src/api/v4/`** — HTTP client (xior) with automatic CSRF token injection.
@@ -192,3 +195,14 @@ skills.
   ESLint config is the root `eslint.config.js` and its Prettier ignores are in
   the root `.prettierignore`. `make fix-frontend` and `make lint-frontend` do
   the frontend alone.
+- **Types:** `make lint` runs `make typecheck-frontend`, which is TypeScript 7's
+  `tsc` reading components through the alpha `@vue/content-mapper`. The root
+  keeps TypeScript 6, for ESLint only.
+- **TypeScript ratchet:** lint rejects a `.js` file or a component without
+  `lang="ts"` under `frontend/src` unless `frontend/legacy-js.js` lists it. A
+  conversion deletes the file's line; never add one. Run `bunx eslint_d stop`
+  after editing the list. `frontend/tests` stays JavaScript for now.
+- **Vuetify patch:** `frontend/patches/` makes the type check report misspelled
+  props on Vuetify components. Any Vuetify version change, `make update`
+  included, drops it, and the type check then fails on
+  `vuetify-props-check.vue`. `frontend/README.md` says how to carry it over.
