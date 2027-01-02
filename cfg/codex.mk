@@ -46,7 +46,7 @@ dev-module:
 	./bin/dev-module.sh $(M)
 
 .PHONY: build-choices
-## Build JSON choices for frontend
+## Build JSON choices and their types for frontend
 ## @category Build
 build-choices:
 	./bin/build-choices.sh
