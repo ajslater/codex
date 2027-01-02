@@ -208,7 +208,7 @@ class SettingsDefaultsAppliedSerializer(Serializer):
 
     @override
     def get_fields(self) -> dict[str, Field]:
-        """The settings that were changed, and the last route if that followed."""
+        """Give the settings that changed, and the last route if that followed."""
         return {
             name: IntegerField(read_only=True, required=False)
             for name in (*_CATCH_UP_SETTINGS, "last_route")

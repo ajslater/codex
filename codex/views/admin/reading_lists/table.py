@@ -7,6 +7,7 @@ from typing import Any, Final
 
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
@@ -48,6 +49,22 @@ from codex.models.readinglist import (
     ReadingListSource,
     ReadingListSourceKind,
 )
+from codex.serializers.admin.reading_lists import (
+    ADMIN_READING_LIST_ACTIONS,
+    AdminReadingListActionSerializer,
+    AdminReadingListBulkInputSerializer,
+    AdminReadingListErrorsClearedSerializer,
+    AdminReadingListErrorSerializer,
+    AdminReadingListInputSerializer,
+    AdminReadingListOrderInputSerializer,
+    AdminReadingListPkSerializer,
+    AdminReadingListSerializer,
+    AdminReadingListSourceDeletedSerializer,
+    AdminReadingListSourceQueuedSerializer,
+    AdminReadingListsSerializer,
+)
+from codex.serializers.detail import DetailSerializer
+from codex.serializers.reading_lists import ReadingListDeletedSerializer
 from codex.views.admin.auth import AdminAPIView
 from codex.views.readinglists.access import to_pks
 
@@ -152,6 +169,7 @@ def list_row(reading_list, sources, pointers) -> dict[str, Any]:
 class AdminReadingListsView(AdminAPIView):
     """GET every reading list for the admin table."""
 
+    @extend_schema(responses=AdminReadingListsSerializer)
     def get(self, *_args, **_kwargs) -> Response:
         """Return the table rows, with sources, coverage and review counts."""
         sources: defaultdict[int, list[ReadingListSource]] = defaultdict(list)
@@ -192,6 +210,7 @@ def get_list(pk) -> ReadingList:
 class AdminReadingListDetailView(AdminAPIView):
     """GET, PATCH or DELETE one list."""
 
+    @extend_schema(responses=AdminReadingListSerializer)
     def get(self, *_args, pk: int, **_kwargs) -> Response:
         """Return a list's row and its description."""
         reading_list = _annotated_lists().filter(pk=pk).first()
@@ -214,6 +233,9 @@ class AdminReadingListDetailView(AdminAPIView):
             raise ValidationError(reason)
         reading_list.user = owner
 
+    @extend_schema(
+        request=AdminReadingListInputSerializer, responses=AdminReadingListPkSerializer
+    )
     def patch(self, *_args, pk: int, **_kwargs) -> Response:
         """Rename a list, or make it private to this admin or global again."""
         reading_list = get_list(pk)
@@ -237,6 +259,7 @@ class AdminReadingListDetailView(AdminAPIView):
         notify_lists_changed()
         return Response({"pk": reading_list.pk})
 
+    @extend_schema(responses={200: ReadingListDeletedSerializer})
     def delete(self, *_args, pk: int, **_kwargs) -> Response:
         """Delete a list. A list from tags comes back on the next sync."""
         get_list(pk).delete()
@@ -403,6 +426,17 @@ def _act(action: str, reading_lists: list[ReadingList]) -> dict[str, int]:
 class AdminReadingListActionView(AdminAPIView):
     """POST an action on one list: refresh, complete, rematch, recombine."""
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "action",
+                location=OpenApiParameter.PATH,
+                enum=ADMIN_READING_LIST_ACTIONS,
+            )
+        ],
+        request=None,
+        responses=AdminReadingListActionSerializer,
+    )
     def post(self, *_args, pk: int, action: str, **_kwargs) -> Response:
         """Queue the action."""
         return Response(_act(action, [get_list(pk)]))
@@ -411,6 +445,10 @@ class AdminReadingListActionView(AdminAPIView):
 class AdminReadingListBulkView(AdminAPIView):
     """POST an action on several lists: ``{action, pks}``."""
 
+    @extend_schema(
+        request=AdminReadingListBulkInputSerializer,
+        responses=AdminReadingListActionSerializer,
+    )
     def post(self, *_args, **_kwargs) -> Response:
         """Queue the action for every list named."""
         action = str(self.request.data.get("action") or "")
@@ -435,6 +473,7 @@ class AdminReadingListSourceView(AdminAPIView):
             raise NotFound(reason)
         return source
 
+    @extend_schema(request=None, responses=AdminReadingListSourceQueuedSerializer)
     def post(self, *_args, pk: int, source_pk: int, **_kwargs) -> Response:
         """Fetch the source again; the import after recombines on a change."""
         source = self._source(pk, source_pk)
@@ -444,6 +483,7 @@ class AdminReadingListSourceView(AdminAPIView):
         _queue_fetch([refresh_request(source)])
         return Response({"queued": 1})
 
+    @extend_schema(responses={200: AdminReadingListSourceDeletedSerializer})
     def delete(self, *_args, pk: int, source_pk: int, **_kwargs) -> Response:
         """Remove the source; a list left with nothing is deleted."""
         survived = remove_source(self._source(pk, source_pk))
@@ -453,6 +493,10 @@ class AdminReadingListSourceView(AdminAPIView):
 class AdminReadingListSourcesView(AdminAPIView):
     """PUT a list's source order: ``{order: [source pk, ...]}``, primary first."""
 
+    @extend_schema(
+        request=AdminReadingListOrderInputSerializer,
+        responses=AdminReadingListPkSerializer,
+    )
     def put(self, *_args, pk: int, **_kwargs) -> Response:
         """Rank the sources and recombine."""
         reading_list = get_list(pk)
@@ -464,10 +508,14 @@ class AdminReadingListSourcesView(AdminAPIView):
 class AdminReadingListErrorsView(AdminAPIView):
     """GET or DELETE the reading list fetch and import errors."""
 
+    pagination_class = None  # pyright: ignore[reportIncompatibleUnannotatedOverride]
+
+    @extend_schema(responses=AdminReadingListErrorSerializer(many=True))
     def get(self, *_args, **_kwargs) -> Response:
         """Return the recorded errors, newest first, as a bare list."""
         return Response(list(reversed(get_reading_list_errors())))
 
+    @extend_schema(responses={200: AdminReadingListErrorsClearedSerializer})
     def delete(self, *_args, **_kwargs) -> Response:
         """Forget the errors."""
         clear_reading_list_errors()
@@ -477,6 +525,7 @@ class AdminReadingListErrorsView(AdminAPIView):
 class AdminReadingListAbortView(AdminAPIView):
     """POST: cancel the reading list fetch under way."""
 
+    @extend_schema(request=None, responses=DetailSerializer)
     def post(self, *_args, **_kwargs) -> Response:
         """Cancel it from the librarian's routing thread."""
         LIBRARIAN_QUEUE.put(ReadingListFetchAbortTask())
