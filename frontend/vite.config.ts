@@ -73,6 +73,12 @@ const BASE_PATH = `${rootPath}/${STATIC_DIR_NAME}/`;
 const IS_TEST_ENV = process.env.NODE_ENV === "test";
 // Vite's and django-vite's own default.
 const DEFAULT_VITE_PORT = 5173;
+// What the choices JSON is made from.
+const CHOICES_DIR = path.resolve(import.meta.dirname, "../codex/choices");
+const CHOICES_SCRIPT = path.resolve(
+  import.meta.dirname,
+  "../bin/build-choices.sh",
+);
 
 const defineObj: Record<string, unknown> = {
   CODEX_PACKAGE_VERSION: JSON.stringify(package_json.version),
@@ -265,14 +271,17 @@ const config = defineConfig(({ mode }) => {
       run([
         {
           name: "Choices to JSON",
-          run: ["../bin/build-choices.sh"],
-          pattern: [
-            "../codex/choices.py",
-            "../codex/choices_to_json.py",
-            "../bin/build-choices.sh",
-          ],
+          run: [CHOICES_SCRIPT],
+          pattern: [`${CHOICES_DIR}/*.py`, CHOICES_SCRIPT],
         },
       ]),
+      {
+        // Vite watches only frontend/, so the rule above would see no change.
+        name: "watch-choices",
+        configureServer({ watcher }) {
+          watcher.add([CHOICES_DIR, CHOICES_SCRIPT]);
+        },
+      },
       Unhead(),
       /*
        * Bundle-size visualizer. Treemap output goes next to the
