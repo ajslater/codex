@@ -1,3 +1,4 @@
+// @ts-check
 import eslintPluginComments from "@eslint-community/eslint-plugin-eslint-comments/configs";
 import eslintJs from "@eslint/js";
 import eslintJson from "@eslint/json";
@@ -22,8 +23,16 @@ import eslintPluginYml from "eslint-plugin-yml";
 import { defineConfig } from "eslint/config";
 import globals from "globals";
 
+/**
+@import { Linter } from "eslint"
+@import { Config } from "eslint/config"
+*/
+
+/** @typedef {Exclude<Parameters<typeof defineConfig>[number], unknown[]>} ConfigWithExtends What defineConfig takes. */
+
 export const FLAT_RECOMMENDED = "flat/recommended";
 
+/** @type {Linter.RulesRecord} */
 export const SHARED_RULES = {
   "@stylistic/multiline-comment-style": "off",
   "max-params": ["warn", 4],
@@ -51,23 +60,27 @@ const MATH_RECOMMENDED = {
 // languageOptions survive. Spreading them into one object made the last spread
 // win and silently discarded everything but SHARED_RULES. `extends` also throws
 // on an undefined entry, so a preset name that does not exist fails loudly.
+/** @type {readonly Config[]} */
 export const JS_PRESETS = Object.freeze([
   eslintJs.configs.recommended,
   eslintPluginComments.recommended,
   eslintPluginDeMorgan.configs.recommended,
-  eslintPluginDepend.configs[FLAT_RECOMMENDED],
+  /** @type {typeof import("eslint-plugin-depend")} */ (eslintPluginDepend)
+    .configs[FLAT_RECOMMENDED],
   eslintPluginImport.flatConfigs.recommended, // no `all` preset exists
   MATH_RECOMMENDED,
   eslintPluginPerfectionist.configs["recommended-natural"],
   eslintPluginPromise.configs[FLAT_RECOMMENDED], // no `flat/all` preset exists
   eslintPluginRegexp.configs.all,
-  eslintPluginSonarjs.configs.recommended, // no `all` preset exists
+  /** @type {typeof import("eslint-plugin-sonarjs")} */ (eslintPluginSonarjs)
+    .configs.recommended, // no `all` preset exists
   eslintPluginUnicorn.configs.recommended, // `all` adds the opinionated tail
 ]);
 
+/** @type {{ readonly js: ConfigWithExtends }} */
 export const CONFIGS = Object.freeze({
   js: {
-    extends: JS_PRESETS,
+    extends: /** @type {Config[]} */ (JS_PRESETS),
     languageOptions: {
       ecmaVersion: "latest",
     },
@@ -87,6 +100,7 @@ export const CONFIGS = Object.freeze({
 // lib/linter/linter.js); eslint-plugin-mdx and antfu/eslint-config rely on
 // the same mechanism.
 const codeBlocks = markdown.processors.markdown;
+/** @type {Linter.Processor} */
 export const markdownAndCodeBlocks = {
   meta: { name: "devenv/markdown-and-code-blocks", version: "1.0.0" },
   postprocess: ([fileMessages, ...blockMessages], filename) => [
@@ -100,6 +114,7 @@ export const markdownAndCodeBlocks = {
   supportsAutofix: true,
 };
 
+/** @type {ConfigWithExtends[]} */
 export const MARKDOWN_CONFIGS = [
   {
     extends: ["markdown/recommended"],
@@ -162,6 +177,7 @@ export const MARKDOWN_CONFIGS = [
 
 // Turns off the rules Prettier owns. A config that turns more rules on after
 // the base config, as cfg/eslint.config.web.js does, ends with it again.
+/** @type {readonly Config[]} */
 export const PRETTIER_LAST = Object.freeze([
   eslintConfigPrettier,
   {
@@ -256,7 +272,9 @@ const baseConfig = defineConfig([
     plugins: {
       json: eslintJson,
     },
-    ...eslintJson.configs.recommended,
+    // Cast because its own type always sets `plugins`, and tsc reports the line
+    // above as overwritten.
+    .../** @type {Config} */ (eslintJson.configs.recommended),
     language: "json/json",
   },
   {

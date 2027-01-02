@@ -5,7 +5,6 @@
     :aria-label="selectLabel"
     class="toolbarSelect"
     density="compact"
-    full-width
     :list-props="listProps"
     :menu-props="{ maxHeight: undefined }"
     hide-details="auto"

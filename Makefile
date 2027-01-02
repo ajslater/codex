@@ -2,6 +2,7 @@ SHELL := /usr/bin/env bash
 
 include cfg/codex.mk
 include cfg/django.mk
+include cfg/api_types.mk
 include cfg/frontend.mk
 include cfg/python.mk
 include cfg/docker.mk

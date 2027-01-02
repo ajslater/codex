@@ -10,7 +10,6 @@
     clearable
     density="compact"
     :error-messages="searchError"
-    full-width
     hide-details="auto"
     hide-selected
     :menu-props="{ maxHeight: undefined }"

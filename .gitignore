@@ -69,6 +69,7 @@ env/
 frontend/bundle-stats.html
 frontend/components.d.ts
 frontend/coverage
+frontend/src/api-schema.ts
 frontend/src/choices/
 htmlcov/
 instance/

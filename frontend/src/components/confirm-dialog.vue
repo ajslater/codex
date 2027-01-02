@@ -4,7 +4,6 @@
     transition="fab-transition"
     min-width="320"
     width="auto"
-    overlay-opacity="0.5"
   >
     <template v-if="!controlled" #activator="{ props }">
       <v-btn

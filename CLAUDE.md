@@ -71,6 +71,11 @@ Vue 3 + Vite + Vuetify 4 SPA.
 - **`src/stores/`** — Pinia stores: `browser`, `reader`, `auth`, `metadata`,
   `socket`, `admin`.
 - **`src/api/v4/`** — HTTP client (xior) with automatic CSRF token injection.
+- **`src/api-schema.ts`** — TypeScript types of the API, generated from the
+  OpenAPI schema. Git ignores the file, and `make lint`, `typecheck-frontend`,
+  `test-frontend` and `build-frontend` bring it up to date.
+  `make build-api-types` only builds it. `frontend/README.md` shows how to use
+  it.
 - **`src/components/`** — Organized by view: `browser/`, `reader/`, `admin/`,
   `metadata/`, `settings/`.
 - **`src/plugins/`** — Vue Router, Vuetify, drag-scroll.
@@ -131,9 +136,9 @@ side -> `release`.
 
 `/Makefile` includes fragments from `/cfg/*.mk`. devenv ships the feature
 fragments (`common.mk`, `python.mk`, `django.mk`, `frontend.mk`, `docker.mk`,
-`web.mk`, `vue.mk`, `ci.mk`) and `make update-devenv` overwrites them, so change
-those in devenv. `codex.mk` is codex's own and holds its project-specific
-targets.
+`web.mk`, `vue.mk`, `ci.mk`, `api_types.mk`) and `make update-devenv` overwrites
+them, so change those in devenv. `codex.mk` is codex's own and holds its
+project-specific targets.
 
 `frontend/` has no Makefile. `frontend.mk` runs the scripts of
 `frontend/package.json` with bun: `make build-frontend` (which cleans

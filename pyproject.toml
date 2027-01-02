@@ -196,7 +196,7 @@ reportUnusedParameter = false
 [tool.codespell]
 builtin = "clear,code,rare"
 ignore-words-list = "asend,assertin,coverd,crate,deque,falsy,iam,iff,notin,ro,searchd,ser,thead,uis,versio,waitfor,wan,warmup,ws"
-skip = "*.pdf,*.svg,*~,./codex/static,./codex/static_build,./frontend/src/choices,./tests/schema,.claude,.coverage*,.git,.github,.venv,__pycache__,bun.lock,comics,config,dist,htmlcov,node_modules,package.json,site,tasks,test-results,typings,uv.lock"
+skip = "*.pdf,*.svg,*~,./codex/static,./codex/static_build,./frontend/src/choices,./tests/schema,.claude,.coverage*,.git,.github,.venv,__pycache__,bun.lock,comics,config,dist,htmlcov,node_modules,package.json,site,tasks,test-results,typings,uv.lock,./frontend/src/api-schema.ts"
 
 [tool.complexipy]
 failed = true
@@ -226,6 +226,10 @@ omit = [
 # check combos. test-frontend's make prerequisite builds the choices JSON.
 # Neither django-check nor pytest needs the frontend or static files. The wheel
 # ships codex/static, so Build Dist collects it.
+[tool.devenv.api-types]
+schema-command = "bin/pm spectacular --format openapi-json"
+committed = false
+
 [tool.devenv.ci]
 target = "codex-ci"
 docker-release = true

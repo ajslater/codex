@@ -2,7 +2,7 @@
   <!-- eslint-disable vue/no-v-html, sonarjs/no-vue-bypass-sanitization -->
   <div
     v-if="orderValue"
-    class="orderCaption text-caption"
+    class="orderCaption text-body-small"
     v-html="orderValue"
   />
   <!--eslint-enable-->

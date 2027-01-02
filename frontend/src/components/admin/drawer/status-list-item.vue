@@ -39,7 +39,6 @@
       v-if="status.active"
       :indeterminate="indeterminate"
       :model-value="progress"
-      bottom
     />
   </div>
 </template>

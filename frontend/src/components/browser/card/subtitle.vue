@@ -1,5 +1,5 @@
 <template>
-  <div class="browserLink cardSubtitle text-caption">
+  <div class="browserLink cardSubtitle text-body-small">
     <!--
       A reading list leads with its name, bold; its sources and how much
       of it is here follow in grey. Other cards lead with their context

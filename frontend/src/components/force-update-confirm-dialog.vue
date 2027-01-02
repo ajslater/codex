@@ -4,7 +4,6 @@
     transition="fab-transition"
     min-width="320"
     width="auto"
-    overlay-opacity="0.5"
   >
     <div class="confirmDialog">
       <div class="title">Force Update Tags</div>

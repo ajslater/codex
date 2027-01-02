@@ -46,6 +46,33 @@ any string is then a valid key, and the result may be `undefined`.
 Import a choices file with its `.json` extension. `src/choices-types-check.ts`
 fails the type check when the types are missing or no longer literal.
 
+### API types
+
+`src/api-schema.ts` holds the types of the backend's API, generated from its
+OpenAPI schema. Git ignores it. `make build-api-types` writes it, and so do
+`make lint`, `make typecheck-frontend`, `make test-frontend` and
+`make build-frontend` when the API has changed.
+
+```ts
+import type { EndpointByMethod, Schemas } from "@/api-schema";
+
+export type Library = Schemas.Library;
+export type SessionBody =
+    EndpointByMethod["get"]["/api/v4/session"]["responses"][200];
+```
+
+An endpoint without parameters has `parameters: never`, so reading `path` from a
+union of endpoints needs a conditional type:
+
+```ts
+export type PathParams<E> = E extends { parameters: { path: infer P } }
+    ? P
+    : never;
+```
+
+The types leave out `readOnly`, limits such as a maximum length, and the type of
+a body that is not JSON, which is `unknown`.
+
 ### After a Vuetify version change
 
 `patches/` holds a two-line patch to Vuetify's types. Without it the type check
