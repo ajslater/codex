@@ -91,7 +91,7 @@ lint = [
   "codespell~=2.4",
   "complexipy~=9.0",
   "django-schema-graph~=3.1",
-  "django-types~=0.22",
+  "django-types~=0.25",
   "djangorestframework-types~=0.9",
   "djlint~=1.39",
   "icecream~=2.1",
@@ -107,7 +107,7 @@ test = [
   "jsonschema~=4.26",
   "lxml~=6.1",
   "pytest-cov~=7.0",
-  "pytest-django~=4.1",
+  "pytest-django~=4.14",
   "pytest-xdist~=3.8",
   "rnc2rng~=2.7",
 ]

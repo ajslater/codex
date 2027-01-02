@@ -28,6 +28,20 @@ const VUE_IDIOMS = {
   },
 };
 
+// `<script setup>` is the body of the component's setup function. These rules
+// read it as the top of a module.
+const VUE_SCRIPT_SETUP = {
+  files: VUE_FILES,
+  name: "devenv/vue-script-setup",
+  rules: {
+    // State declared there belongs to one component, and its functions set it.
+    "unicorn/no-top-level-assignment-in-function": "off",
+    // An await there makes the component async, and an async component renders
+    // nothing without a <Suspense> around it.
+    "unicorn/prefer-top-level-await": "off",
+  },
+};
+
 // Presets for single-file components, for `extends` after JS_PRESETS and
 // WEB_JS_PRESETS. A project's typescript-eslint presets go between those and
 // these: they set a parser for every file, and Vue's has to win on .vue files.
@@ -35,6 +49,7 @@ export const VUE_PRESETS = Object.freeze([
   eslintPluginVue.configs[FLAT_RECOMMENDED],
   eslintPluginVueScopedCSS.configs.all,
   VUE_IDIOMS, // after JS_PRESETS, which turn these rules on
+  VUE_SCRIPT_SETUP, // its `files` keep it to .vue where a project adds *.ts
 ]);
 
 // Spread it after baseConfig and webConfig.
