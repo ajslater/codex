@@ -28,6 +28,10 @@ border-radius: 128px;
   without serving.
 - The API documentation shows names and response bodies as Codex sends them.
 
+### 🔒 Security
+
+- Registering an account can no longer make it an admin.
+
 ### 🧑‍💻 Developer
 
 - `.browserslistrc` declares the oldest supported browsers, and lint and the
