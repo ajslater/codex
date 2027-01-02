@@ -1,5 +1,5 @@
 /*
- * Pure-function tests for ``read-state.js``. No store and no mounting — the
+ * Pure-function tests for ``read-state.ts``. No store and no mounting — the
  * module only reads ``finished``, ``progress`` and ``collection`` off a card
  * or metadata payload.
  *

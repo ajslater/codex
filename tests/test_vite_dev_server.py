@@ -59,5 +59,5 @@ def test_dev_page_loads_both_scripts_from_the_pages_host(client: Client) -> None
     page = response.content.decode()
     base = f"http://box.local:{_VITE_PORT}/static/"
     assert f'src="{base}@vite/client"' in page
-    assert f'src="{base}src/main.js"' in page
+    assert f'src="{base}src/main.ts"' in page
     assert page.count('<script type="module"') == 2  # noqa: PLR2004

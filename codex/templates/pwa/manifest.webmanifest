@@ -69,7 +69,7 @@
   ],
   "display": "standalone",
   "lang": "en-US",
-  {# Both are surface-light in frontend/src/plugins/vuetify.js; theme_color is the app bar, not an accent. #}
+  {# Both are surface-light in frontend/src/plugins/vuetify.ts; theme_color is the app bar, not an accent. #}
   "background_color": "#2A2A2A",
   "theme_color": "#2A2A2A",
   "dir": "auto",

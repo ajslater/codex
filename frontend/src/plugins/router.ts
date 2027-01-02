@@ -1,4 +1,16 @@
-import { createRouter, createWebHistory } from "vue-router";
+import {
+  createRouter,
+  createWebHistory,
+  type ParamValue,
+  type ParamValueZeroOrMore,
+  type ParamValueZeroOrOne,
+  type RouteLocationRaw,
+  type RouteRecordInfo,
+  type RouteRecordName,
+  type RouteRecordRaw,
+} from "vue-router";
+
+import type { Schemas } from "@/api-schema";
 
 import { lastRoute } from "@/choices/browser-defaults.json";
 import { normalizeParentIds } from "@/route";
@@ -29,11 +41,102 @@ const ResetPasswordConfirm = () =>
   import("@/components/auth/reset-password-confirm.vue");
 const SsoError = () => import("@/components/auth/sso-error.vue");
 
+type AdminTab =
+  | "auth"
+  | "custom-covers"
+  | "defaults"
+  | "doctor"
+  | "email"
+  | "groups"
+  | "jobs"
+  | "libraries"
+  | "reading-lists"
+  | "restore"
+  | "settings"
+  | "stats"
+  | "tagging"
+  | "users";
+type AdminTabRoutes = {
+  [Tab in AdminTab as `admin-${Tab}`]: RouteRecordInfo<
+    `admin-${Tab}`,
+    `/admin/${Tab}`,
+    NoParams,
+    NoParams
+  >;
+};
+type Collection = Schemas.BrowseCollectionEnum;
+type NoParams = Record<never, never>;
+
+/*
+ * The names and params of the routes below, which is how ``$route``,
+ * ``$router`` and ``router-link`` know them. Each entry gives a route's name,
+ * its path, the params it is pushed with and the params it is read with.
+ * Keep it in step with the table.
+ */
+interface RouteNamedMap extends AdminTabRoutes {
+  "404": RouteRecordInfo<
+    "404",
+    "/:pathMatch(.*)*",
+    { pathMatch?: ParamValueZeroOrMore<true> },
+    { pathMatch: ParamValue<false>[] }
+  >;
+  admin: RouteRecordInfo<
+    "admin",
+    "/admin",
+    NoParams,
+    NoParams,
+    keyof AdminTabRoutes
+  >;
+  browser: RouteRecordInfo<
+    "browser",
+    "/:collection/:parentIds?",
+    { collection: Collection; parentIds?: ParamValueZeroOrOne<true> },
+    { collection: Collection; parentIds?: ParamValueZeroOrOne<false> }
+  >;
+  error: RouteRecordInfo<
+    "error",
+    "/error/:code",
+    { code: ParamValue<true> },
+    { code: ParamValue<false> }
+  >;
+  home: RouteRecordInfo<"home", "/", NoParams, NoParams>;
+  reader: RouteRecordInfo<
+    "reader",
+    "/read/:pk",
+    { pk: ParamValue<true> },
+    { pk: ParamValue<false> }
+  >;
+  "reset-password": RouteRecordInfo<
+    "reset-password",
+    "/auth/reset-password",
+    NoParams,
+    NoParams
+  >;
+  "sso-error": RouteRecordInfo<
+    "sso-error",
+    "/auth/sso-error",
+    NoParams,
+    NoParams
+  >;
+}
+
+declare module "vue-router" {
+  interface TypesConfig {
+    RouteNamedMap: RouteNamedMap;
+  }
+}
+
+// A name that RouteNamedMap lacks is an error in the table.
+type NamedRoute = RouteRecordRaw & {
+  children?: NamedRoute[];
+  name: RouteRecordName;
+};
+
 // Both CODEX.LAST_ROUTE (server-injected) and the browser-defaults fallback
 // speak the v4 {collection, parentIds} route dialect now.
 const _lr = globalThis.CODEX.LAST_ROUTE || lastRoute;
 const _lrParentIds = normalizeParentIds(_lr.parentIds);
-const LAST_ROUTE = {
+const LAST_ROUTE: RouteLocationRaw = {
   name: "browser",
   params:
     _lrParentIds.length > 0
@@ -42,7 +145,7 @@ const LAST_ROUTE = {
   query: _lr.page && Number(_lr.page) !== 1 ? { page: Number(_lr.page) } : {},
 };
 
-const routes = [
+const routes: NamedRoute[] = [
   {
     name: "home",
     path: "/",
@@ -118,7 +221,7 @@ const routes = [
   { name: "404", path: "/:pathMatch(.*)*", redirect: "/error/404" },
 ];
 
-const router = new createRouter({
+const router = createRouter({
   history: createWebHistory(globalThis.CODEX.APP_PATH),
   routes,
 });
@@ -154,8 +257,10 @@ const CHUNK_ERROR_PATTERNS = [
 ];
 const CHUNK_RELOAD_KEY = "codex-chunk-reload-path";
 
-const isChunkLoadError = (error) => {
-  const message = error?.message ?? String(error ?? "");
+const isChunkLoadError = (error: unknown) => {
+  const message =
+    (error as null | Partial<Error> | undefined)?.message ??
+    String(error ?? "");
   return CHUNK_ERROR_PATTERNS.some((re) => re.test(message));
 };
 

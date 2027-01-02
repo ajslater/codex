@@ -1,8 +1,44 @@
 // Shared functions for most metadata components.
 import { VUETIFY_NULL_CODE } from "@/choices/browser-choices.json";
-export const NULL_PKS = new Set(["", null, undefined, VUETIFY_NULL_CODE]);
 
-const toVuetifyItem = function (item, copyKeys) {
+export type VuetifyItem = CopiedFields & {
+  title: string;
+  url?: string;
+  value: number | string;
+};
+// The fields a caller may copy from a row to its item.
+type CopiedFields = {
+  filter?: string;
+  index?: null | number;
+  metronName?: string;
+};
+
+type NullPk = "" | null | typeof VUETIFY_NULL_CODE | undefined;
+// A pk that passes ``has`` is known to be null, and one that fails is not.
+interface NullPks extends Set<unknown> {
+  has: (pk: unknown) => pk is NullPk;
+}
+type Pk = null | number | string | undefined;
+
+// What is read of a filter choice or a tag. The API schema has no type for a
+// choice: BrowserChoicesFilter's are ``unknown``.
+type Row = CopiedFields &
+  ({ ids: readonly Pk[] } | { pk?: Pk }) & {
+    name: string;
+    url?: null | string;
+  };
+
+export const NULL_PKS = new Set<unknown>([
+  "",
+  null,
+  undefined,
+  VUETIFY_NULL_CODE,
+]) as NullPks;
+
+const toVuetifyItem = function (
+  item: Pk | Row,
+  copyKeys?: readonly (keyof CopiedFields)[],
+): undefined | VuetifyItem {
   /*
    * Translate a raw value or item into a vuetify item.
    *
@@ -20,7 +56,7 @@ const toVuetifyItem = function (item, copyKeys) {
     // Scalar (e.g. a year). Numbers + strings only — null was caught above.
     return { value: item, title: item.toString() };
   }
-  let vuetifyItem;
+  let vuetifyItem: VuetifyItem;
   if ("ids" in item) {
     /*
      * ``ids`` comes from ``JsonGroupArray("id")`` over PK columns, so
@@ -42,25 +78,35 @@ const toVuetifyItem = function (item, copyKeys) {
   }
   if (copyKeys) {
     for (const key of copyKeys) {
-      vuetifyItem[key] = item[key];
+      (vuetifyItem as Record<string, unknown>)[key] = item[key];
     }
   }
   return vuetifyItem;
 };
 
-const vuetifyItemCompareTitle = function (itemA, itemB) {
+const vuetifyItemCompareTitle = function (
+  itemA: VuetifyItem,
+  itemB: VuetifyItem,
+) {
   return itemA.title.localeCompare(itemB.title);
 };
 
-const vuetifyItemCompareNumeric = function (itemA, itemB) {
+const vuetifyItemCompareNumeric = function (
+  itemA: VuetifyItem,
+  itemB: VuetifyItem,
+) {
   return Number(itemA.title) - Number(itemB.title);
 };
 /*
  * A tagged age rating with no Metron mapping has a null index. parseFloat
  * made that NaN where Number(null) is 0, so keep it NaN.
  */
-const metronIndexNumber = (index) => (index === null ? NaN : Number(index));
-const vuetifyItemCompareMetronIndex = function (itemA, itemB) {
+const metronIndexNumber = (index: CopiedFields["index"]) =>
+  index === null ? NaN : Number(index);
+const vuetifyItemCompareMetronIndex = function (
+  itemA: VuetifyItem,
+  itemB: VuetifyItem,
+) {
   return metronIndexNumber(itemA.index) - metronIndexNumber(itemB.index);
 };
 
@@ -75,6 +121,11 @@ export const toVuetifyItems = function ({
   filter,
   sortBy = "title",
   copyKeys,
+}: {
+  copyKeys?: readonly (keyof CopiedFields)[];
+  filter?: null | string;
+  items?: null | readonly (Pk | Row)[];
+  sortBy?: "" | keyof typeof SORT_BY_FUNC_MAP;
 }) {
   /*
    * Map a list of raw items to vuetify items, filter by ``filter``,
@@ -84,7 +135,7 @@ export const toVuetifyItems = function ({
   const sourceItems = items || [];
   const lowerCaseFilter = filter ? filter.toLowerCase() : filter;
 
-  const computedItems = [];
+  const computedItems: VuetifyItem[] = [];
   let noneItem;
   for (const item of sourceItems) {
     const vuetifyItem = toVuetifyItem(item, copyKeys);

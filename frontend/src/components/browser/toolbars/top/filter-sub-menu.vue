@@ -497,7 +497,7 @@ export default {
        * Perf note: only the ``.length`` is used, but ``toVuetifyItems``
        * still allocates the full mapped array (and the "None" prepend).
        * If filter typing ever feels laggy on large choice lists, expose
-       * a count-only helper from ``vuetify-items.js`` that walks the
+       * a count-only helper from ``vuetify-items.ts`` that walks the
        * source and increments a counter without allocating.
        */
       return toVuetifyItems({

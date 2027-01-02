@@ -1,7 +1,22 @@
 // v-drag-scroll directive
+import type { ObjectDirective } from "vue";
+
 const DRAG_THRESHOLD = 4; // pixels before we commit to a drag
 
-const dragScrollDirective = {
+interface DragScrollElement extends HTMLElement {
+  // Set when mounted, for unmounted to remove.
+  _dragScroll: {
+    onPointerDown: (e: PointerEvent) => void;
+    onPointerMove: (e: PointerEvent) => void;
+    onPointerUp: () => void;
+  };
+}
+
+const dragScrollDirective: ObjectDirective<
+  DragScrollElement,
+  undefined,
+  "onlyX" | "onlyY"
+> = {
   mounted(el, binding) {
     const onlyX = binding.modifiers.onlyX;
     const onlyY = binding.modifiers.onlyY;
@@ -9,17 +24,18 @@ const dragScrollDirective = {
     let startY = 0;
     let scrollLeft = 0;
     let scrollTop = 0;
-    let pointerId = null;
+    let pointerId: null | number = null;
     let isDragging = false;
 
-    const onPointerDown = (e) => {
+    const onPointerDown = (e: PointerEvent) => {
       // A second finger is a pinch, not a drag.
       if (!e.isPrimary) {
         onPointerUp();
         return;
       }
       // Don't intercept clicks on interactive children
-      if (e.target.closest("button, a, input, [role=button]")) return;
+      if ((e.target as Element).closest("button, a, input, [role=button]"))
+        return;
       startX = e.clientX;
       startY = e.clientY;
       scrollLeft = el.scrollLeft;
@@ -28,7 +44,7 @@ const dragScrollDirective = {
       isDragging = false; // not committed yet
     };
 
-    const onPointerMove = (e) => {
+    const onPointerMove = (e: PointerEvent) => {
       if (pointerId === null) return;
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;

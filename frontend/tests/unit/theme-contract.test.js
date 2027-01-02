@@ -2,7 +2,7 @@
  * The theme and style contract.
  *
  * Deliberately a contract test, not a rendering test: it pins what
- * src/plugins/vuetify.js declares and what the style blocks are allowed
+ * src/plugins/vuetify.ts declares and what the style blocks are allowed
  * to say, so a rename, a stray hex or a typo is caught by name instead
  * of by someone noticing a colour looks wrong.
  *

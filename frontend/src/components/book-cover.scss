@@ -7,7 +7,7 @@ $small-cover-height: math.round(calc($cover-ratio * $small-cover-width));
 
 // Stacked-cover shadow tones, progressively darker so the eye reads
 // a deck of pages. Tuned for the codex dark theme (always-dark by
-// design, see plugins/vuetify.js).
+// design, see plugins/vuetify.ts).
 $stack-shadow-1: #606060;
 $stack-shadow-2: #404040;
 $stack-shadow-3: #202020;

@@ -11,7 +11,7 @@ from scratch.
 Scope: `frontend/src/components/admin/` for layout, spacing, radius and type.
 **§9 (Colour) and §10 (Cascade layers) apply to the whole frontend** — they
 record how the app as a whole uses the theme, not an admin-only convention. The
-tokens themselves live in `src/plugins/vuetify.js`.
+tokens themselves live in `src/plugins/vuetify.ts`.
 
 ---
 
@@ -162,7 +162,7 @@ compact rows.
 
 ## 9. Colour (whole frontend)
 
-Every colour in the app comes from the theme in `src/plugins/vuetify.js`. There
+Every colour in the app comes from the theme in `src/plugins/vuetify.ts`. There
 are exactly two ways to reach one, and a short list of things not to do.
 
 **In SCSS**, read the CSS variable:
@@ -183,13 +183,13 @@ is dropped in silence.
 <v-btn color="primary" />
 ```
 
-Same for component defaults in `plugins/vuetify.js` — `color: "primary"`, not
+Same for component defaults in `plugins/vuetify.ts` — `color: "primary"`, not
 `codexTheme.colors.primary`. A resolved hex lands as an inline style on the
 element and stops following the theme; the contract test fails on one.
 
 **Do not:**
 
-- Write a hex literal anywhere outside `plugins/vuetify.js` and
+- Write a hex literal anywhere outside `plugins/vuetify.ts` and
   `book-cover.scss`. (The reader's `$stack-shadow-*` values and the
   `rgba(0, 0, 0, ·)` scrims are deliberate exceptions: they are dark-theme
   constants, not theme colours.)
@@ -218,7 +218,7 @@ The order is declared once, inline, in `codex/templates/index.html`:
 It lives there and nowhere else. A browser fixes a layer's position the first
 time it sees the name, and django-vite links imported chunks' CSS — Vuetify
 component chunks open with `@layer vuetify-components` — before the entry's own.
-A declaration shipped through `main.js` would arrive second. Inline in the
+A declaration shipped through `main.ts` would arrive second. Inline in the
 template cannot be out of order and cannot 404.
 
 **Where each kind of stylesheet goes:**

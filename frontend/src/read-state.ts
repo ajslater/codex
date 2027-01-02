@@ -10,6 +10,13 @@
  * check at the end of its bar), and the fill length is always the real read
  * position — so a finished comic never has to claim it was read to the end.
  */
+import type { Schemas } from "@/api-schema";
+
+// A collection's fields hold a comic's too: only its ``finished`` may be null.
+type Card = Schemas.BrowserCollectionCard;
+type LabeledProgress = Pick<Card, "collection" | "finished" | "progress">;
+type Progress = Pick<Card, "finished" | "progress">;
+
 export const READ_STATE = Object.freeze({
   UNREAD: "unread",
   READING: "reading",
@@ -32,7 +39,7 @@ const READING_FILL_MIN = 6;
 const READING_LABEL_MIN = 1;
 const READING_LABEL_MAX = 99;
 
-const readingPercent = (progress) =>
+const readingPercent = (progress: number) =>
   Math.min(
     Math.max(Math.round(progress), READING_LABEL_MIN),
     READING_LABEL_MAX,
@@ -49,7 +56,7 @@ const readingPercent = (progress) =>
  * ``finished`` is strictly true|false on a comic, and true|false|null on a
  * collection where null means some children are finished and some are not.
  */
-export const getReadState = (item) => {
+export const getReadState = (item: Progress) => {
   if (item.finished === true) {
     return READ_STATE.FINISHED;
   }
@@ -71,7 +78,7 @@ export const getReadState = (item) => {
  * No floor on the finished state: a comic marked read but never opened is
  * genuinely at 0, and a bare track with its cap is how the card says so.
  */
-export const getReadFillPercent = (item) => {
+export const getReadFillPercent = (item: Progress) => {
   const progress = Number(item.progress) || 0;
   switch (getReadState(item)) {
     case READ_STATE.FINISHED: {
@@ -86,7 +93,7 @@ export const getReadFillPercent = (item) => {
   }
 };
 
-export const getReadStateLabel = (item) => {
+export const getReadStateLabel = (item: LabeledProgress) => {
   const isComic = item.collection === "comics";
   switch (getReadState(item)) {
     case READ_STATE.FINISHED: {
