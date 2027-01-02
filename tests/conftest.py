@@ -5,6 +5,13 @@ from unittest.mock import patch
 import pytest
 from rest_registration.settings import registration_settings
 
+from tests.api_schema_check import PLUGIN_NAME, ResponseCheck
+
+
+def pytest_configure(config):
+    """Register the check of API responses against the schema."""
+    config.pluginmanager.register(ResponseCheck(config), PLUGIN_NAME)
+
 
 def pytest_sessionfinish(session, exitstatus):  # noqa: ARG001
     """
@@ -29,6 +36,17 @@ def pytest_sessionfinish(session, exitstatus):  # noqa: ARG001
 
     for queue in (LIBRARIAN_QUEUE, BROADCAST_QUEUE):
         queue.cancel_join_thread()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _check_api_responses(request):
+    """
+    Check every API response that a test receives against the schema.
+
+    For the session, since ``setUpClass`` makes requests too.
+    """
+    with request.config.pluginmanager.get_plugin(PLUGIN_NAME).watch():
+        yield
 
 
 @pytest.fixture(autouse=True)

@@ -2,14 +2,17 @@
 The served OpenAPI schema, for tests that hold it to the truth.
 
 * ``api_schema().findings`` is what drf-spectacular reports, by view area.
-* :func:`assert_matches_schema` checks one test-client response against the
-  schema's description of that operation and status::
+* :func:`schema_violations` compares one test-client response with the schema's
+  description of that operation and status. It is strict: a key that the schema
+  does not name is a mismatch too, or an optional field under the wrong name
+  would pass.
 
-      response = self.client.get("/api/v4/session")
-      assert_matches_schema(response)
+Tests need not call it: :mod:`tests.api_schema_check` does, for every response
+under ``/api/v4/`` that any test receives. :func:`assert_matches_schema` is for
+a test that checks against a schema of its own.
 
-  It is strict: a key that the schema does not name is a mismatch too, or an
-  optional field under the wrong name would pass.
+What a violation says goes to test output, so it names keys and types and never
+quotes a value: a body can hold library contents.
 """
 
 import json
@@ -18,12 +21,14 @@ from collections import defaultdict
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from functools import cache, cached_property
+from http import HTTPStatus
 from typing import Any, Final, NamedTuple
 
 from drf_spectacular.drainage import GENERATOR_STATS
 from drf_spectacular.generators import SchemaGenerator
 from drf_spectacular.renderers import OpenApiJsonRenderer
 from jsonschema import Draft202012Validator
+from jsonschema.exceptions import ValidationError
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
@@ -50,6 +55,10 @@ OTHER_AREA: Final = "other"
 _VIEW_RE: Final = re.compile(r"(?:Error|Warning) \[(\w+)")
 _PATH_RE: Final = re.compile(r"\('(/[^']*)', '\w+'\)")
 _URI: Final = "urn:codex:api"
+_JSON: Final = "application/json"
+_INDEX_RE: Final = re.compile(r"\[\d+\]")
+# These messages name properties, not values.
+_VALUELESS_MESSAGES: Final = frozenset({"required", "additionalProperties"})
 
 
 def area_of(path: str) -> str:
@@ -144,20 +153,85 @@ def _pointer(*tokens: str) -> str:
     return "/".join(("#", *escaped))
 
 
+def _type_name(value: Any) -> str:
+    """Name a value's JSON type."""
+    match value:
+        case None:
+            return "null"
+        case bool():
+            return "boolean"
+        case int() | float():
+            return "number"
+        case str():
+            return "string"
+        case list():
+            return "array"
+        case _:
+            return "object"
+
+
+def _explain(error: ValidationError) -> Iterator[str]:
+    """Say what is wrong and where, without the value."""
+    if error.context:
+        # None of the alternatives fits: say what is wrong with each.
+        for alternative in error.context:
+            yield from _explain(alternative)
+        return
+    if error.validator in _VALUELESS_MESSAGES:
+        message = error.message
+    else:
+        found = _type_name(error.instance)
+        message = f"a {found} breaks {error.validator} {error.validator_value!r:.300}"
+    # Without its index, since every row of a list tends to say the same.
+    yield f"{_INDEX_RE.sub('[]', error.json_path)}: {message}"
+
+
 def _violations(registry: Registry, pointer: str, body: Any) -> Iterator[str]:
     validator = Draft202012Validator({"$ref": _URI + pointer}, registry=registry)
     for error in validator.iter_errors(body):
-        yield f"{error.json_path}: {error.message[:300]}"
+        yield from _explain(error)
+
+
+def _body_violations(
+    response, described: Mapping[str, Any], registry: Registry, pointer: str
+) -> list[str]:
+    """Compare a response's body with the media types described for it."""
+    # A stream is left for the test to read.
+    if not response.streaming and not response.content:
+        return [f"no body, but {sorted(described)} is described"] if described else []
+    media_type = response.get("Content-Type", "").split(";")[0]
+    if media_type not in described:
+        return [f"a {media_type} body, but {sorted(described)} is described"]
+    if media_type != _JSON or response.streaming:
+        return []
+    pointer += _pointer(media_type, "schema").removeprefix("#")
+    return list(_violations(registry, pointer, response.json()))
+
+
+def _schema_path(response, schema: ApiSchema) -> str:
+    """Return the path in the schema, or else the route, that a response is for."""
+    route = response.resolver_match.route
+    return schema.paths.get(route, f"/{route}")
+
+
+def operation_of(response, schema: ApiSchema | None = None) -> str:
+    """Name what a response answers: its method, schema path and status."""
+    path = _schema_path(response, schema or api_schema())
+    return f"{response.request['REQUEST_METHOD']} {path} {response.status_code}"
 
 
 def schema_violations(response, schema: ApiSchema | None = None) -> list[str]:
     """Compare a test-client response with the schema; an empty list is a match."""
     schema = schema or api_schema()
     method = response.request["REQUEST_METHOD"].lower()
-    path = schema.paths.get(response.resolver_match.route, "")
-    operation = schema.document["paths"].get(path, {}).get(method)
+    path = _schema_path(response, schema)
+    operations = schema.document["paths"].get(path, {})
+    operation = operations.get(method)
     if operation is None:
-        return [f"{method} {response.request['PATH_INFO']} is not in the schema"]
+        if operations and response.status_code == HTTPStatus.METHOD_NOT_ALLOWED:
+            # The schema and the server agree that there is no such method.
+            return []
+        return [f"{method} {path} is not in the schema"]
 
     status = str(response.status_code)
     responses = operation["responses"]
@@ -165,21 +239,20 @@ def schema_violations(response, schema: ApiSchema | None = None) -> list[str]:
     if code not in responses:
         return [f"{status} is not among the documented {sorted(responses)}"]
     described = responses[code].get("content", {})
-    media_type = response.get("Content-Type", "").split(";")[0]
-    if not response.content:
-        return [f"no body, but {sorted(described)} is described"] if described else []
-    if media_type not in described:
-        return [f"a {media_type} body, but {sorted(described)} is described"]
-    pointer = _pointer(
-        "paths", path, method, "responses", code, "content", media_type, "schema"
-    )
-    return list(_violations(schema.registry, pointer, response.json()))
+    pointer = _pointer("paths", path, method, "responses", code, "content")
+    return _body_violations(response, described, schema.registry, pointer)
+
+
+def mismatch(response, schema: ApiSchema | None = None) -> str:
+    """Explain how a response differs from the schema; empty if it does not."""
+    violations = schema_violations(response, schema)
+    if not violations:
+        return ""
+    heading = f"{operation_of(response, schema)} is not as the schema describes it:"
+    return "\n  ".join((heading, *dict.fromkeys(violations)))
 
 
 def assert_matches_schema(response, schema: ApiSchema | None = None) -> None:
     """Fail unless the response is what the schema, codex's own by default, says."""
-    violations = schema_violations(response, schema)
-    request = response.request
-    sent = f"{request['REQUEST_METHOD']} {request['PATH_INFO']} sent"
-    heading = f"{sent} {response.status_code}, which the schema does not describe:"
-    assert not violations, "\n".join((heading, *violations))
+    message = mismatch(response, schema)
+    assert not message, message
