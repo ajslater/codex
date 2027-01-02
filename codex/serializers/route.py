@@ -4,7 +4,8 @@ from collections.abc import Iterable
 from dataclasses import asdict
 from typing import override
 
-from rest_framework.fields import CharField, IntegerField
+from drf_spectacular.utils import extend_schema_field
+from rest_framework.fields import CharField, IntegerField, ListField
 from rest_framework.serializers import Serializer
 
 from codex.collection import Collection
@@ -74,6 +75,16 @@ class SimpleRouteSerializer(Serializer):
         return instance
 
 
+class RouteOutputSerializer(Serializer):
+    """What ``RouteSerializer.to_representation`` emits, for the API schema."""
+
+    collection = BrowserRouteCollectionField(read_only=True)
+    parent_ids = ListField(child=IntegerField(), read_only=True)
+    page = IntegerField(read_only=True)
+    name = CharField(read_only=True)
+
+
+@extend_schema_field(RouteOutputSerializer)
 class RouteSerializer(SimpleRouteSerializer):
     """A vue route for the browser."""
 

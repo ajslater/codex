@@ -197,7 +197,7 @@ class BrowserSettingsView(BrowserSettingsBaseView):
         serializer = self.get_serializer(params)
         return Response(serializer.data)
 
-    @extend_schema(responses=None)
+    @extend_schema(responses=BrowserSettingsSerializer)
     def patch(self, *args, **kwargs) -> Response:
         """Update session settings."""
         data = self.request.data
@@ -210,7 +210,7 @@ class BrowserSettingsView(BrowserSettingsBaseView):
         serializer = self.get_serializer(params)
         return Response(serializer.data)
 
-    @extend_schema(responses=BrowserSettingsSerializer)
+    @extend_schema(responses={200: BrowserSettingsSerializer})
     def delete(self, *args, **kwargs) -> Response:
         """Reset browser settings to the site defaults."""
         params = self.reset_browser_settings()

@@ -13,6 +13,7 @@ from codex.models import Comic, Folder, Series
 from codex.models.readinglist import ReadingList
 from codex.models.settings import ClientChoices, SettingsReader
 from codex.serializers.reader import (
+    ReaderScopedSettingsSerializer,
     ReaderScopedUpdateSerializer,
     ReaderSettingsSerializer,
 )
@@ -301,7 +302,7 @@ class ReaderSettingsView(ReaderSettingsBaseView):
 
     # ── HTTP methods ────────────────────────────────────────────────
 
-    @extend_schema(responses=None)
+    @extend_schema(responses=ReaderScopedSettingsSerializer)
     def get(self, *args, **kwargs) -> Response:
         """Return settings for one or more scopes."""
         scopes_str = self.request.GET.get("scopes", _GLOBAL_SCOPE)
@@ -362,7 +363,7 @@ class ReaderSettingsView(ReaderSettingsBaseView):
 
     @extend_schema(
         request=ReaderScopedUpdateSerializer,
-        responses=ReaderSettingsSerializer,
+        responses={200: ReaderSettingsSerializer},
     )
     def delete(self, *args, **kwargs) -> Response:
         """Reset settings for a single scope to model defaults."""

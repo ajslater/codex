@@ -30,9 +30,23 @@ class ReaderSettingsSerializer(Serializer):
     reading_direction = ReadingDirectionField(
         allow_blank=True, allow_null=True, required=False
     )
-    mtime = TimestampField(read_only=True)
+    mtime = TimestampField(read_only=True, required=False)
     page_transition = BooleanField(allow_null=True, required=False)
     cache_book = BooleanField(allow_null=True, required=False)
+
+
+class ReaderScopeInfoSerializer(Serializer):
+    """What a scope's settings apply to."""
+
+    pk = IntegerField(read_only=True)
+    name = CharField(read_only=True)
+
+
+class ReaderScopedSettingsSerializer(Serializer):
+    """The settings of each requested scope; null where it has none."""
+
+    scopes = DictField(child=ReaderSettingsSerializer(allow_null=True), read_only=True)
+    scope_info = DictField(child=ReaderScopeInfoSerializer(), read_only=True)
 
 
 class ReaderScopedUpdateSerializer(ReaderSettingsSerializer):
@@ -53,7 +67,8 @@ class ReaderComicSerializer(Serializer):
     """Prev, Next and Current Comic info."""
 
     pk = IntegerField(read_only=True)
-    settings = ReaderSettingsSerializer(read_only=True)
+    # Null where the comic has no settings of its own.
+    settings = ReaderSettingsSerializer(read_only=True, allow_null=True)
     read_state = ReaderReadStateSerializer(
         read_only=True, required=False, allow_null=True
     )
@@ -92,17 +107,18 @@ class ReaderCurrentComicSerializer(ReaderComicSerializer):
 
     # For title
     series_name = CharField(read_only=True, required=False)
-    volume_name = CharField(read_only=True, required=False)
-    volume_number_to = CharField(read_only=True, required=False)
+    volume_name = CharField(read_only=True, required=False, allow_null=True)
+    volume_number_to = CharField(read_only=True, required=False, allow_null=True)
     issue_number = DecimalField(
         max_digits=None,
         decimal_places=3,
         read_only=True,
         coerce_to_string=False,
         required=False,
+        allow_null=True,
     )
     issue_suffix = CharField(read_only=True, required=False)
-    issue_count = IntegerField(read_only=True, required=False)
+    issue_count = IntegerField(read_only=True, required=False, allow_null=True)
     file_type = CharField(read_only=True, required=False)
     filename = CharField(read_only=True, required=False)
     name = CharField(read_only=True, required=False)

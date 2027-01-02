@@ -190,6 +190,13 @@ class SavedBrowserSettingsListView(_SavedSettingsOwnerMixin, AuthFilterGenericAP
         tgt_route.page = src_route.page
         tgt_route.save()
 
+    @extend_schema(
+        request=SavedBrowserSettingsSaveSerializer,
+        responses={
+            200: SavedBrowserSettingsSaveSerializer,
+            201: SavedBrowserSettingsSaveSerializer,
+        },
+    )
     def post(self, *args, **kwargs) -> Response:
         """Save current settings with a name.  Overwrites if name exists."""
         serializer = SavedBrowserSettingsSaveSerializer(data=self.request.data)

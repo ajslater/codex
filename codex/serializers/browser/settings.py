@@ -154,7 +154,7 @@ class BrowserSettingsSerializer(BrowserSettingsSerializerBase):
         | {"table_columns", "order_extra_keys", "collection_order_memory"}
     )
 
-    mtime = TimestampField(read_only=True)
+    mtime = TimestampField(read_only=True, required=False)
     twenty_four_hour_time = BooleanField(required=False)
     always_show_filename = BooleanField(required=False)
     show_missing_issues = BooleanField(required=False)
