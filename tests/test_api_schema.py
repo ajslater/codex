@@ -56,7 +56,6 @@ _JSON: Final = "application/json"
 _EXEMPT: Final[Mapping[str, tuple[int, int]]] = MappingProxyType(
     {
         "admin": (32, 0),
-        "auth": (4, 1),
         "metadata and tagging": (15, 2),
         "reading lists": (11, 0),
     }

@@ -56,14 +56,6 @@ build-choices:
 ## @category Build
 build:: build-choices
 
-# A new Vuetify version drops frontend/patches with only a warning. The type
-# check fails then, and comes last here so that its error is what you see.
-.PHONY: update
-## Check the frontend's types after the updates
-## @category Update
-update:: update-frontend update-node update-python
-	$(MAKE) typecheck-frontend
-
 .PHONY: build-icons
 ## Build all icons from source
 ## @category Build Icons

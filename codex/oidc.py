@@ -40,10 +40,12 @@ from django.core.cache import cache
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import redirect
 from django.urls import reverse
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from loguru import logger
 from rest_framework.views import APIView
 
 from codex.failed_login_log import log_failed_login
+from codex.serializers.detail import DETAIL_REFUSAL
 from codex.settings import GRANIAN_URL_PATH_PREFIX
 from codex.settings.db import get_oidc_settings, oidc_enabled
 from codex.throttling import ScopedRateThrottle
@@ -383,6 +385,12 @@ class OIDCLoginRedirectView(APIView):
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "oidc_login"
 
+    @extend_schema(
+        responses={
+            302: OpenApiResponse(description="Go on to the identity provider."),
+            "4XX": DETAIL_REFUSAL,
+        }
+    )
     def get(self, request: "HttpRequest") -> HttpResponseRedirect:
         """Redirect to allauth's provider login view."""
         del request
