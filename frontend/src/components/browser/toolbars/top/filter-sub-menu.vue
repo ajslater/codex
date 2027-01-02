@@ -56,7 +56,7 @@
             v-model="search"
             placeholder="Filter"
             density="compact"
-            filled
+            variant="filled"
             rounded
             hide-details="auto"
             @keydown="onSearchKeydown"
