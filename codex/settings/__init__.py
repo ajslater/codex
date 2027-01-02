@@ -975,7 +975,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": (
         "djangorestframework_camel_case.parser.CamelCaseJSONParser",
     ),
-    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_SCHEMA_CLASS": "codex.views.schema.CodexAutoSchema",
     "EXCEPTION_HANDLER": "codex.views.error.codex_exception_handler",
     "DEFAULT_THROTTLE_CLASSES": _THROTTLE_CLASSES,
     "DEFAULT_THROTTLE_RATES": _THROTTLE_RATES,
@@ -1081,6 +1081,11 @@ SPECTACULAR_SETTINGS = {
         "url": "https://github.com/ajslater/codex?tab=readme-ov-file#-support",
     },
     "PREPROCESSING_HOOKS": ["codex.urls.spectacular.allow_list"],
+    # Replaces drf-spectacular's default list, so its enum hook is named too.
+    "POSTPROCESSING_HOOKS": [
+        "drf_spectacular.hooks.postprocess_schema_enums",
+        "drf_spectacular.contrib.djangorestframework_camel_case.camelize_serializer_fields",
+    ],
     "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAdminUser"],
     "EXTERNAL_DOCS": {
         "url": "https://codex-comic-reader.readthedocs.io/",
@@ -1093,8 +1098,8 @@ SPECTACULAR_SETTINGS = {
         # reading_direction
         # The model choices, shared by Comic, SettingsReader and SettingsDefaults.
         "ModelReadingDirectionEnum": "codex.models.choices.ReadingDirectionChoices.choices",
+        # The bare values, which the reader and the browser filter fields share.
         "ReaderReadingDirectionEnum": "codex.serializers.fields.reader.ReadingDirectionField.class_choices",
-        "VuetifyReadingDirectionEnum": "codex.serializers.fields.vuetify.VuetifyReadingDirectionChoiceField.class_choices",
     },
 }
 
