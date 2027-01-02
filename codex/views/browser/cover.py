@@ -197,7 +197,14 @@ class CoverView(_CoverBaseView):
 
     TARGET: str = "cover"
 
-    @extend_schema(responses={(200, _WEBP_CONTENT_TYPE): OpenApiTypes.BINARY})
+    @extend_schema(
+        responses={
+            (200, _WEBP_CONTENT_TYPE): OpenApiTypes.BINARY,
+            202: None,
+            304: None,
+            404: None,
+        }
+    )
     def get(self, *_args, pk: int, **_kwargs) -> HttpResponse:
         """Get the cover for a single comic pk."""
         try:

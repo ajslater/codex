@@ -9,8 +9,10 @@ The schema is generated in this process, not with ``manage.py spectacular``: a
 subprocess would start Django again, and its output would have to be parsed to
 learn which view a finding is about.
 
-The other tests hold real responses against the schema. To do that in any test,
-call :func:`tests.api_schema.assert_matches_schema` on a test-client response.
+The findings do not say whether the schema is right, only whether
+drf-spectacular could make one. :mod:`tests.api_schema_check` holds every
+response that any test receives against it, so the other tests here only make
+the requests that no other test does, and check the comparison itself.
 """
 
 from collections import Counter
@@ -36,6 +38,7 @@ from tests.api_schema import (
     generate,
     schema_violations,
 )
+from tests.api_schema_check import unchecked_responses
 from tests.reader_fixtures import PASSWORD, ReaderFixture
 from tests.tmp_dirs import tmp_dir
 
@@ -174,7 +177,8 @@ class OwnEnvelopeTests(SimpleTestCase):
 
     def test_own_envelope(self) -> None:
         schema = generate(urlpatterns[1:])
-        response = self.client.get("/api/v4/browse/own-envelope")
+        with unchecked_responses():
+            response = self.client.get("/api/v4/browse/own-envelope")
         assert response.json() == {"data": "x", "meta": {"total": 1}, "errors": []}
         assert_matches_schema(response, schema)
 

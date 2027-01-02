@@ -182,8 +182,10 @@ skills.
 - **Python:** pytest with Django test runner. Results in `test-results/pytest/`.
 - **API schema:** `tests/test_api_schema.py` is a ratchet: an area's
   drf-spectacular findings may only go down, and its `_EXEMPT` with them.
-- **API tests:** `assert_matches_schema(response)` from `tests/api_schema.py`
-  checks a test-client response against the schema; use it in new API tests.
+- **API responses:** every `/api/v4/` response a test receives is checked
+  against the schema (`tests/api_schema_check.py`), and its test fails on a
+  mismatch. The operations still exempt are in `tests/api_schema_exempt.py`,
+  which only shrinks: a full run fails on an entry that is no longer needed.
 - **Frontend:** vitest. Results in `test-results/`.
 - **Lint:** Ruff (Python), ESLint + Prettier (JS/Vue), shellcheck, hadolint
   (Dockerfile). The root `make fix` and `make lint` cover `frontend/`; its only
