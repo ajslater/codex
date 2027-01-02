@@ -24,7 +24,7 @@
     "pinia": "^4.1.1",
     "pretty-bytes": "^7.2.0",
     "text-case": "^1.2.11",
-    "vue": "^3.5.48",
+    "vue": "^3.5.49",
     "vue-pdf-embed": "^2.1.7",
     "vue-router": "^5.7.7",
     "vuetify": "^4.4.3",
