@@ -1,6 +1,6 @@
 """Codex Auth Serializers."""
 
-from typing import override
+from typing import ClassVar, override
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -14,7 +14,10 @@ from rest_framework.fields import (
     ListField,
 )
 from rest_framework.serializers import Serializer
-from rest_registration.api.serializers import DefaultUserProfileSerializer
+from rest_registration.api.serializers import (
+    DefaultRegisterUserSerializer,
+    DefaultUserProfileSerializer,
+)
 
 from codex.oidc import user_is_oidc_managed
 from codex.serializers.fields.auth import TimezoneField
@@ -33,6 +36,28 @@ def _username_locked(serializer: Serializer) -> bool:
         return True
     request = serializer.context.get("request") if serializer.context else None
     return user_is_oidc_managed(getattr(request, "user", None))
+
+
+class RegisterSerializer(DefaultRegisterUserSerializer):
+    """
+    Input for registering an account: these fields and no others.
+
+    rest-registration makes an input of every user field that is not in
+    ``USER_HIDDEN_FIELDS``, and does not apply ``USER_EDITABLE_FIELDS`` here.
+    """
+
+    INPUT_FIELDS: ClassVar[frozenset[str]] = frozenset(
+        {"username", "email", "password", "password_confirm"}
+    )
+
+    @override
+    def get_fields(self):
+        """Drop every other user field."""
+        return {
+            name: field
+            for name, field in super().get_fields().items()
+            if name in self.INPUT_FIELDS
+        }
 
 
 class CodexProfileSerializer(DefaultUserProfileSerializer):

@@ -31,6 +31,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.serializers import Serializer
 from rest_registration import signals
 from rest_registration.api.views.register import RegisterView as _RegisterView
 from rest_registration.exceptions import UserWithoutEmailNonverifiable
@@ -42,7 +43,7 @@ from rest_registration.utils.users import (
 
 from codex.choices.admin import AdminFlagChoices
 from codex.models import AdminFlag
-from codex.serializers.auth import CurrentUserSerializer
+from codex.serializers.auth import CurrentUserSerializer, RegisterSerializer
 from codex.serializers.detail import INPUT_REFUSAL
 from codex.settings.db import email_enabled
 
@@ -53,6 +54,11 @@ def _admin_flag_on(key: str) -> bool:
 
 class RegisterView(_RegisterView):
     """Codex register view with runtime AdminFlag toggles."""
+
+    @override
+    def get_serializer_class(self) -> type[Serializer]:
+        """Take codex's own fields, whatever ``REST_REGISTRATION`` says."""
+        return RegisterSerializer
 
     # The output serializer is rest-registration's, and sends the same fields.
     @extend_schema(responses={201: CurrentUserSerializer, "4XX": INPUT_REFUSAL})
