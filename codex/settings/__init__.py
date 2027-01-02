@@ -568,7 +568,7 @@ def _get_installed_apps(features: FeatureFlags) -> tuple[str, ...]:
     if features.silk:
         apps.append("silk")
     apps += [
-        "servestatic.runserver_nostatic",
+        "servestatic",
         "django.contrib.staticfiles",
         "rest_framework",
         "rest_registration",
