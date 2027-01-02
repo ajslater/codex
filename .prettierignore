@@ -20,6 +20,7 @@ dist
 frontend/components.d.ts
 frontend/coverage
 frontend/public
+frontend/src/api-schema.ts
 frontend/src/choices
 frontend/tests/**/*.json
 frontend/tests/**/*.xml
