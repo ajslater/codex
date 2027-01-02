@@ -1,13 +1,14 @@
 """Browser Page Serializer."""
 
-from typing import override
+from typing import ClassVar, override
 
 import pycountry
+from drf_spectacular.utils import extend_schema_field
 from rest_framework.fields import (
     BooleanField,
     CharField,
     DecimalField,
-    DictField,
+    Field,
     IntegerField,
     ListField,
     SerializerMethodField,
@@ -97,25 +98,44 @@ def _apply_transform(col: str, value):
     return transform(value) if transform else value
 
 
-class BrowserCardSerializer(BrowserAggregateSerializerMixin, Serializer):
-    """Browse card displayed in the browser."""
+@extend_schema_field(CharField(allow_null=True))
+class _SometimesNullCharField(CharField):
+    """
+    A string that can be null, on a card that can also lack it.
+
+    DRF's ``allow_null`` would send null for the attribute a card lacks, in
+    place of leaving the key out, so only the API schema is told of the null.
+    """
+
+
+class _BrowserCardSerializer(BrowserAggregateSerializerMixin, Serializer):
+    """
+    The fields of both kinds of browse card, in the order they are sent.
+
+    A field whose attribute the row lacks is left out. So each kind of card
+    names the fields its rows never have, and declares optional those that
+    only some of its rows have.
+    """
+
+    ABSENT_FIELDS: ClassVar[frozenset[str]] = frozenset()
 
     pk = IntegerField(read_only=True)
     publisher_name = CharField(read_only=True)
     series_name = CharField(read_only=True)
-    volume_name = CharField(read_only=True)
-    volume_number_to = CharField(read_only=True)
+    volume_name = CharField(read_only=True, allow_null=True)
+    volume_number_to = CharField(read_only=True, allow_null=True)
     file_name = CharField(read_only=True)
     name = CharField(read_only=True)
-    number_to = CharField(read_only=True)
+    number_to = _SometimesNullCharField(read_only=True, required=False)
     issue_number = DecimalField(
         max_digits=16,
         decimal_places=3,
         read_only=True,
+        allow_null=True,
         coerce_to_string=False,
     )
     issue_suffix = CharField(read_only=True)
-    order_value = CharField(read_only=True)
+    order_value = CharField(read_only=True, allow_null=True)
     page_count = IntegerField(read_only=True)
     reading_direction = CharField(read_only=True)
     has_metadata = BooleanField(read_only=True)
@@ -132,6 +152,15 @@ class BrowserCardSerializer(BrowserAggregateSerializerMixin, Serializer):
     # entries. Absent on every other card.
     list_in_library = IntegerField(read_only=True, required=False)
     list_total = IntegerField(read_only=True, required=False)
+
+    @override
+    def get_fields(self) -> dict[str, Field]:
+        """Drop the fields that this kind of card never has."""
+        return {
+            name: field
+            for name, field in super().get_fields().items()
+            if name not in self.ABSENT_FIELDS
+        }
 
     def get_list_sources(self, obj) -> str:
         """Return the sources label a reading list card shows."""
@@ -152,6 +181,64 @@ class BrowserCardSerializer(BrowserAggregateSerializerMixin, Serializer):
         return int(dt.timestamp() * 1000) if dt else 0
 
 
+class BrowserCollectionCardSerializer(_BrowserCardSerializer):
+    """A card for a publisher, imprint, series, volume, folder or reading list."""
+
+    ABSENT_FIELDS = frozenset(
+        {
+            "page",
+            "volume_name",
+            "volume_number_to",
+            "file_name",
+            "issue_number",
+            "issue_suffix",
+            "page_count",
+            "reading_direction",
+            "has_metadata",
+        }
+    )
+
+    # Null when the viewer has read some of the comics and not others.
+    finished = BooleanField(read_only=True, allow_null=True)
+    # Only an imprint's.
+    publisher_name = CharField(read_only=True, required=False)
+    # Only a volume's.
+    series_name = CharField(read_only=True, required=False)
+    # Null for a volume with no name.
+    name = CharField(read_only=True, allow_null=True)
+
+
+class BrowserBookCardSerializer(_BrowserCardSerializer):
+    """A card for a comic."""
+
+    ABSENT_FIELDS = frozenset(
+        {"child_count", "number_to", "list_in_library", "list_total"}
+    )
+
+
+class BrowserRowSerializer(Serializer):
+    """A table row: these keys, and one for each of the viewer's columns."""
+
+    # Describes what _row_repr builds; it renders nothing.
+
+    pk = IntegerField(read_only=True)
+    collection = BrowseCollectionField(read_only=True)
+    ids = ListField(child=IntegerField(), read_only=True)
+    # Only a comic's, inside a reading list in Reading Order.
+    position = IntegerField(read_only=True, required=False, allow_null=True)
+
+
+class BrowserMissingEntrySerializer(Serializer):
+    """A reading list's issue that the library lacks."""
+
+    pk = IntegerField(read_only=True)
+    position = IntegerField(read_only=True)
+    series_name = CharField(read_only=True)
+    issue = CharField(read_only=True)
+    year = IntegerField(read_only=True, allow_null=True)
+    entry_type = CharField(read_only=True)
+
+
 class BrowserAdminFlagsSerializer(Serializer):
     """These choices change with browse context."""
 
@@ -162,7 +249,8 @@ class BrowserAdminFlagsSerializer(Serializer):
 class BrowserTitleSerializer(Serializer):
     """Elements for constructing the browse title."""
 
-    collection_name = CharField(read_only=True)
+    # Null for a volume with no name.
+    collection_name = CharField(read_only=True, allow_null=True)
     collection_number_to = CharField(read_only=True, allow_null=True)
     collection_count = IntegerField(read_only=True, allow_null=True)
     collection_start_year = IntegerField(read_only=True, allow_null=True)
@@ -287,10 +375,10 @@ class BrowserPageSerializer(Serializer):
     # filtered-view membership change (a comic leaving the filter) reloads even
     # when the mtime alone wouldn't move. See BrowserHeadSerializer.
     count = IntegerField(read_only=True)
-    collections = BrowserCardSerializer(
+    collections = BrowserCollectionCardSerializer(
         allow_empty=True, read_only=True, required=False, many=True
     )
-    books = BrowserCardSerializer(
+    books = BrowserBookCardSerializer(
         allow_empty=True, read_only=True, required=False, many=True
     )
     rows = SerializerMethodField(required=False)
@@ -299,7 +387,9 @@ class BrowserPageSerializer(Serializer):
     mtime = TimestampField(read_only=True)
     # Inside a reading list in Reading Order: the list's missing issues
     # that fall on this page, and how many the list is missing.
-    missing_entries = ListField(child=DictField(), read_only=True, required=False)
+    missing_entries = BrowserMissingEntrySerializer(
+        many=True, read_only=True, required=False
+    )
     # Inside one reading list: whether the viewer may change it.
     list_editable = BooleanField(read_only=True, required=False)
 
@@ -312,6 +402,7 @@ class BrowserPageSerializer(Serializer):
             row["position"] = None if order_value is None else int(order_value)
         return row
 
+    @extend_schema_field(BrowserRowSerializer(many=True))
     def get_rows(self, obj) -> list:
         """Project collections + books through ``columns`` if requested."""
         columns = obj.get("columns") if isinstance(obj, dict) else None
