@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dump choices to JSON."""
+"""Dump choices to JSON, with a TypeScript declaration beside each file."""
 
 import json
 from collections.abc import Mapping
@@ -39,6 +39,7 @@ from codex.choices.tagging import (
     SERIES_STATUSES,
     WRITE_FORMATS,
 )
+from codex.choices.typescript import declaration
 
 _DEFAULTS = MappingProxyType(
     {
@@ -102,6 +103,22 @@ _MAP_DUMPS = MappingProxyType(
     }
 )
 
+# The files typed as open tables; see ``codex.choices.typescript``. Every other
+# file's declaration holds its literal values. A map belongs here when the
+# frontend looks it up by a string it may not hold and handles the miss, and a
+# list when its rows are outside data, as the ISO countries and languages are.
+_OPEN_TABLES = frozenset(
+    {
+        "admin-status-titles.json",
+        "browser-table-column-costs.json",
+        "countries.json",
+        "format-field-support.json",
+        "format-field-values.json",
+        "identifier-type-by-codex-name.json",
+        "languages.json",
+    }
+)
+
 
 def _to_vuetify_choices(defaults, key: str, obj_map) -> list:
     """Transform a dict into a list of vuetify choices."""
@@ -155,7 +172,7 @@ def _to_vuetify_dict(fn: str, data) -> dict:
 def _dump(
     parent_path: Path, fn: str, data, *, vuetify: bool, jsonize_keys: bool
 ) -> None:
-    """Dump data to json file."""
+    """Dump data to a json file and its types to a declaration beside it."""
     include_keys = _INCLUDE_KEYS.get(fn)
     if include_keys is not None and isinstance(data, Mapping):
         data = {k: v for k, v in data.items() if k in include_keys}
@@ -165,9 +182,11 @@ def _dump(
         else _make_json_serializable(data, jsonize_keys=jsonize_keys)
     )
     path = parent_path / fn
-    with path.open("w") as json_file:
-        json.dump(vuetify_data, json_file, indent=2)
-        json_file.write("\n")
+    json_text = json.dumps(vuetify_data, indent=2) + "\n"
+    path.write_text(json_text)
+    path.with_suffix(".d.json.ts").write_text(
+        declaration(json_text, is_open=fn in _OPEN_TABLES)
+    )
 
 
 def _make_websocket_messages() -> MappingProxyType:
