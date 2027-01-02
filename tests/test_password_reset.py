@@ -11,6 +11,7 @@ from rest_registration.signers.reset_password import ResetPasswordSigner
 
 from codex.choices.admin import AdminFlagChoices
 from codex.models import AdminFlag
+from codex.views.register import RegisterView
 
 _TEST_PASSWORD: Final = "test-pw-hush-S106"  # noqa: S105
 _NEW_PASSWORD: Final = "new-pw-hush-S106"  # noqa: S105
@@ -338,6 +339,27 @@ class ProfileUpdateTests(TestCase):
         self.client = Client()
         self.client.force_login(self.user)
 
+    def test_own_account_edits_keep_staff_fields(self) -> None:
+        """What users change about themselves never changes what they may do."""
+        user = User.objects.create_user(username="grace", password=_TEST_PASSWORD)
+        self.client.force_login(user)
+        staff = {"isStaff": True, "isSuperuser": True}
+        new_password = {
+            "oldPassword": _TEST_PASSWORD,
+            "password": _NEW_PASSWORD,
+            "passwordConfirm": _NEW_PASSWORD,
+        }
+        for method, url, data in (
+            (self.client.patch, _PROFILE_URL, staff),
+            (self.client.post, "/api/v4/auth/password/change", staff | new_password),
+        ):
+            with self.subTest(url=url):
+                response = method(url, data=data, content_type="application/json")
+                assert response.status_code == _HTTP_OK, response.content
+                user.refresh_from_db()
+                assert not user.is_staff
+                assert not user.is_superuser
+
     def test_email_update(self) -> None:
         """Self-service email update persists to the DB."""
         response = self.client.patch(
@@ -443,6 +465,37 @@ class RegisterVerificationTests(TestCase):
         user = User.objects.get(username="dave")
         assert not user.is_active
         assert len(mail.outbox) == 1
+
+    def test_register_takes_only_its_own_fields(self) -> None:
+        """Whatever else a request names, the account is an ordinary one."""
+        extra = ("isStaff", "is_staff", "isSuperuser", "is_superuser")
+        payload = {
+            "username": "frank",
+            "password": _TEST_PASSWORD,
+            "passwordConfirm": _TEST_PASSWORD,
+            **dict.fromkeys(extra, True),
+        }
+        response = self.client.post(
+            _REGISTER_URL, data=payload, content_type="application/json"
+        )
+        assert response.status_code == _HTTP_CREATED, response.content
+        body = response.json()
+        assert body.keys() == {"id", "username", "email", "isStaff", "isSuperuser"}
+        assert not body["isStaff"]
+        assert not body["isSuperuser"]
+        user = User.objects.get(username="frank")
+        assert not user.is_staff
+        assert not user.is_superuser
+        assert user.check_password(_TEST_PASSWORD)
+
+    def test_register_serializer_lists_its_fields(self) -> None:
+        """A field that the user model gains does not become an input."""
+        assert set(RegisterView().get_serializer_class()().fields) == {
+            "username",
+            "email",
+            "password",
+            "password_confirm",
+        }
 
     def test_register_404_when_registration_disabled(self) -> None:
         """Turning the existing REGISTRATION flag off disables the endpoint."""
