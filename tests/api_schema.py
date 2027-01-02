@@ -56,6 +56,7 @@ _VIEW_RE: Final = re.compile(r"(?:Error|Warning) \[(\w+)")
 _PATH_RE: Final = re.compile(r"\('(/[^']*)', '\w+'\)")
 _URI: Final = "urn:codex:api"
 _JSON: Final = "application/json"
+_INDEX_RE: Final = re.compile(r"\[\d+\]")
 # These messages name properties, not values.
 _VALUELESS_MESSAGES: Final = frozenset({"required", "additionalProperties"})
 
@@ -181,7 +182,8 @@ def _explain(error: ValidationError) -> Iterator[str]:
     else:
         found = _type_name(error.instance)
         message = f"a {found} breaks {error.validator} {error.validator_value!r:.300}"
-    yield f"{error.json_path}: {message}"
+    # Without its index, since every row of a list tends to say the same.
+    yield f"{_INDEX_RE.sub('[]', error.json_path)}: {message}"
 
 
 def _violations(registry: Registry, pointer: str, body: Any) -> Iterator[str]:

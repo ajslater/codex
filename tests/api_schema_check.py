@@ -222,8 +222,9 @@ class ResponseCheck:
             )
         return bool(unlisted or unneeded)
 
+    @pytest.hookimpl(trylast=True)
     def pytest_terminal_summary(self, terminalreporter: Any) -> None:
-        """Say what was judged."""
+        """Say what was judged, below the long coverage report."""
         terminalreporter.section("API schema")
         for line in self._summary:
             terminalreporter.write_line(line)
